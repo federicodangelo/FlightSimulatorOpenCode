@@ -7,7 +7,7 @@ window.SIM namespace, no package.json, no build step. Bun 1.4.3 installed.
 Git policy: one commit per phase; this file kept up to date with progress
 markers [ ] pending / [x] done.
 
-PHASE 1 — Project scaffolding                                      [ ]
+PHASE 1 — Project scaffolding                                      [x]
 1. bun init at repo root -> package.json + tsconfig.json.
 2. Configure tsconfig.json: strict: true, target: esnext,
    lib: ["dom", "dom.iterable", "esnext"], module: "esnext",
@@ -17,6 +17,10 @@ PHASE 1 — Project scaffolding                                      [ ]
    "dev": "bun --hot index.html"   (Bun dev server transpiles TS on the fly)
    "build": "bun build src/main.ts --outdir dist --minify"
    "typecheck": "tsc --noEmit"
+Notes after execution: typescript@7.0.2 (native tsc) installed; removed
+bun-init's index.ts/README.md and @types/bun (pure browser app); tsconfig
+lib includes DOM/DOM.Iterable, noUncheckedIndexedAccess left off to keep
+array-heavy render code manageable.
 
 PHASE 2 — Restructure to ES modules                                [ ]
 1. Move js/ -> src/, rename each .js -> .ts.

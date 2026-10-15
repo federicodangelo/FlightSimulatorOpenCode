@@ -1,0 +1,14 @@
+{
+  "name": "flightsimulator",
+  "module": "src/main.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "bun --hot index.html",
+    "build": "bun build src/main.ts --outdir dist --minify",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}
