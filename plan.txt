@@ -22,7 +22,7 @@ bun-init's index.ts/README.md and @types/bun (pure browser app); tsconfig
 lib includes DOM/DOM.Iterable, noUncheckedIndexedAccess left off to keep
 array-heavy render code manageable.
 
-PHASE 2 — Restructure to ES modules                                [ ]
+PHASE 2 — Restructure to ES modules                                [x]
 1. Move js/ -> src/, rename each .js -> .ts.
 2. Delete "var SIM = window.SIM || (window.SIM = {});" boilerplate;
    convert SIM.x assignments into export function / export class / export const.
@@ -32,6 +32,13 @@ PHASE 2 — Restructure to ES modules                                [ ]
 4. Replace the 9 <script> tags in index.html with one:
    <script type="module" src="src/main.ts"></script>
 5. Break the game.ts <-> hud.ts cycle with "import type { Game }" in hud.ts.
+Notes after execution: js/ -> src/ via git mv; single module script tag in
+index.html; src/types.ts created early (pulled forward from Phase 3) because
+plane.ts needed InputState/Vec3; typing of most files also pulled forward so
+tsc --noEmit already passes. Biome added as formatter/linter (biome.json:
+2-space indent, single quotes, lineWidth 100, organizeImports on,
+noNonNullAssertion off; scripts "lint"/"format"; code formatted with
+biome check --write, useTemplate fixes applied).
 
 PHASE 3 — Typing (file by file, smallest first)                    [ ]
 - Shared types (src/types.ts): type Vec3 = [number, number, number],

@@ -1,19 +1,29 @@
-var SIM = window.SIM || (window.SIM = {});
-
-SIM.Audio = class Audio {
-  constructor() {
-    this.ready = false;
-    this.muted = false;
-    this.musicTimer = null;
-    this.nextChord = 0;
-    this.chordIdx = 0;
-  }
+export class Audio {
+  ready = false;
+  muted = false;
+  musicTimer: ReturnType<typeof setInterval> | null = null;
+  nextChord = 0;
+  chordIdx = 0;
+  ac!: AudioContext;
+  master!: GainNode;
+  engineGain!: GainNode;
+  engineFilter!: BiquadFilterNode;
+  osc1!: OscillatorNode;
+  osc2!: OscillatorNode;
+  noiseBuf!: AudioBuffer;
+  windSrc!: AudioBufferSourceNode;
+  windFilter!: BiquadFilterNode;
+  windGain!: GainNode;
+  musicGain!: GainNode;
 
   init() {
     if (this.ready) return;
-    const AC = window.AudioContext || window.webkitAudioContext;
+    const AC =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
-    const ac = this.ac = new AC();
+    const ac = new AC();
+    this.ac = ac;
 
     this.master = ac.createGain();
     this.master.gain.value = this.muted ? 0 : 0.8;
@@ -90,12 +100,12 @@ SIM.Audio = class Audio {
     }
   }
 
-  setMuted(m) {
+  setMuted(m: boolean) {
     this.muted = m;
     if (this.ready) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ac.currentTime, 0.05);
   }
 
-  setEngine(speed, throttle) {
+  setEngine(speed: number, throttle: number) {
     if (!this.ready) return;
     const t = this.ac.currentTime;
     const f = 55 + throttle * 90 + speed * 0.6;
@@ -106,7 +116,7 @@ SIM.Audio = class Audio {
     this.windGain.gain.setTargetAtTime((speed / 120) * 0.16, t, 0.15);
   }
 
-  blip(freq, dur, type, gain, delay) {
+  blip(freq: number, dur: number, type?: OscillatorType, gain?: number, delay?: number) {
     if (!this.ready) return;
     const t = this.ac.currentTime + (delay || 0);
     const o = this.ac.createOscillator();
@@ -121,13 +131,17 @@ SIM.Audio = class Audio {
     o.stop(t + dur + 0.05);
   }
 
-  click() { this.blip(700, 0.07, 'square', 0.12); }
+  click() {
+    this.blip(700, 0.07, 'square', 0.12);
+  }
   ring() {
     this.blip(880, 0.35, 'sine', 0.25);
     this.blip(1318.5, 0.4, 'sine', 0.2, 0.09);
     this.blip(1760, 0.5, 'sine', 0.12, 0.18);
   }
-  stallBeep() { this.blip(620, 0.13, 'square', 0.1); }
+  stallBeep() {
+    this.blip(620, 0.13, 'square', 0.1);
+  }
 
   crash() {
     if (!this.ready) return;
@@ -141,8 +155,11 @@ SIM.Audio = class Audio {
     const g = this.ac.createGain();
     g.gain.setValueAtTime(0.7, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
-    src.connect(f); f.connect(g); g.connect(this.master);
-    src.start(t); src.stop(t + 0.9);
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.master);
+    src.start(t);
+    src.stop(t + 0.9);
     const o = this.ac.createOscillator();
     o.type = 'sine';
     o.frequency.setValueAtTime(150, t);
@@ -150,8 +167,10 @@ SIM.Audio = class Audio {
     const og = this.ac.createGain();
     og.gain.setValueAtTime(0.5, t);
     og.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
-    o.connect(og); og.connect(this.master);
-    o.start(t); o.stop(t + 0.9);
+    o.connect(og);
+    og.connect(this.master);
+    o.start(t);
+    o.stop(t + 0.9);
   }
 
   silenceEngine() {
@@ -160,4 +179,4 @@ SIM.Audio = class Audio {
     this.engineGain.gain.setTargetAtTime(0, t, 0.1);
     this.windGain.gain.setTargetAtTime(0, t, 0.1);
   }
-};
+}

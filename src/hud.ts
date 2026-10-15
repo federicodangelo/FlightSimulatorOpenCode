@@ -1,6 +1,6 @@
-var SIM = window.SIM || (window.SIM = {});
+import type { Game } from './game.ts';
 
-function rr(ctx, x, y, w, h, r) {
+function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -12,14 +12,17 @@ function rr(ctx, x, y, w, h, r) {
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
-SIM.drawHUD = function (ctx, game) {
+export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const plane = game.plane;
-  const W = game.renderer.W, H = game.renderer.H;
+  const W = game.renderer.W,
+    H = game.renderer.H;
 
   ctx.fillStyle = 'rgba(10, 16, 24, 0.6)';
-  rr(ctx, 14, 14, 180, 140, 10); ctx.fill();
+  rr(ctx, 14, 14, 180, 140, 10);
+  ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-  rr(ctx, 14, 14, 180, 140, 10); ctx.stroke();
+  rr(ctx, 14, 14, 180, 140, 10);
+  ctx.stroke();
 
   ctx.font = '14px Consolas, monospace';
   ctx.textAlign = 'left';
@@ -30,13 +33,13 @@ SIM.drawHUD = function (ctx, game) {
   ctx.fillText('VSI', 28, 104);
   ctx.fillText('THR', 28, 126);
   ctx.fillStyle = '#eef6ff';
-  ctx.fillText((plane.v * 1.944).toFixed(0).padStart(4) + ' kt', 70, 38);
-  ctx.fillText((plane.y * 3.281).toFixed(0).padStart(6) + ' ft', 70, 60);
-  const hdg = ((plane.yaw * 180 / Math.PI) % 360 + 360) % 360;
-  ctx.fillText(hdg.toFixed(0).padStart(3) + '° ' + COMPASS[Math.round(hdg / 45) % 8], 70, 82);
+  ctx.fillText(`${(plane.v * 1.944).toFixed(0).padStart(4)} kt`, 70, 38);
+  ctx.fillText(`${(plane.y * 3.281).toFixed(0).padStart(6)} ft`, 70, 60);
+  const hdg = ((((plane.yaw * 180) / Math.PI) % 360) + 360) % 360;
+  ctx.fillText(`${hdg.toFixed(0).padStart(3)}° ${COMPASS[Math.round(hdg / 45) % 8]}`, 70, 82);
   const vsi = game.vsi || 0;
   ctx.fillStyle = Math.abs(vsi) > 500 ? '#ffb040' : '#eef6ff';
-  ctx.fillText((vsi >= 0 ? '+' : '') + vsi.toFixed(0).padStart(6) + ' f/m', 70, 104);
+  ctx.fillText(`${(vsi >= 0 ? '+' : '') + vsi.toFixed(0).padStart(6)} f/m`, 70, 104);
   ctx.fillStyle = '#39434f';
   ctx.fillRect(70, 118, 108, 8);
   ctx.fillStyle = '#7fd4ff';
@@ -45,16 +48,18 @@ SIM.drawHUD = function (ctx, game) {
   ctx.textAlign = 'right';
   ctx.font = 'bold 20px Consolas, monospace';
   ctx.fillStyle = '#ffd24d';
-  ctx.fillText('RINGS ' + game.score, W - 16, 34);
+  ctx.fillText(`RINGS ${game.score}`, W - 16, 34);
   if (game.combo >= 2) {
     ctx.font = 'bold 15px Consolas, monospace';
     ctx.fillStyle = '#7fff9f';
-    ctx.fillText('COMBO x' + game.combo, W - 16, 56);
+    ctx.fillText(`COMBO x${game.combo}`, W - 16, 56);
   }
 
   const rad = 64;
   ctx.save();
-  ctx.beginPath(); ctx.arc(W / 2, H / 2, rad, 0, Math.PI * 2); ctx.clip();
+  ctx.beginPath();
+  ctx.arc(W / 2, H / 2, rad, 0, Math.PI * 2);
+  ctx.clip();
   ctx.translate(W / 2, H / 2);
   ctx.rotate(plane.roll);
   const off = plane.pitch * 68;
@@ -64,26 +69,34 @@ SIM.drawHUD = function (ctx, game) {
   ctx.fillRect(-rad * 2, off, rad * 4, rad * 2);
   ctx.strokeStyle = 'rgba(255,255,255,0.9)';
   ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-rad * 2, off); ctx.lineTo(rad * 2, off); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-rad * 2, off);
+  ctx.lineTo(rad * 2, off);
+  ctx.stroke();
   ctx.font = '10px Consolas, monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
   for (const d of [-20, -10, 10, 20]) {
-    const y = off - d * Math.PI / 180 * 68;
-    ctx.beginPath(); ctx.moveTo(-14, y); ctx.lineTo(14, y); ctx.stroke();
-    ctx.fillText(Math.abs(d), 26, y + 3);
+    const y = off - ((d * Math.PI) / 180) * 68;
+    ctx.beginPath();
+    ctx.moveTo(-14, y);
+    ctx.lineTo(14, y);
+    ctx.stroke();
+    ctx.fillText(String(Math.abs(d)), 26, y + 3);
   }
   ctx.restore();
 
   ctx.strokeStyle = 'rgba(255,255,255,0.55)';
   ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(W / 2, H / 2, rad, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(W / 2, H / 2, rad, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.save();
   ctx.translate(W / 2, H / 2);
   ctx.rotate(plane.roll);
   ctx.strokeStyle = 'rgba(255,255,255,0.7)';
   for (const d of [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]) {
-    const a = (d - 90) * Math.PI / 180;
+    const a = ((d - 90) * Math.PI) / 180;
     const len = d === 0 ? 8 : 5;
     ctx.beginPath();
     ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
@@ -94,16 +107,19 @@ SIM.drawHUD = function (ctx, game) {
 
   ctx.strokeStyle = '#7fff9f';
   ctx.beginPath();
-  ctx.moveTo(W / 2 - 24, H / 2); ctx.lineTo(W / 2 - 10, H / 2);
-  ctx.moveTo(W / 2 + 10, H / 2); ctx.lineTo(W / 2 + 24, H / 2);
-  ctx.moveTo(W / 2, H / 2 - 7); ctx.lineTo(W / 2, H / 2 + 7);
+  ctx.moveTo(W / 2 - 24, H / 2);
+  ctx.lineTo(W / 2 - 10, H / 2);
+  ctx.moveTo(W / 2 + 10, H / 2);
+  ctx.lineTo(W / 2 + 24, H / 2);
+  ctx.moveTo(W / 2, H / 2 - 7);
+  ctx.lineTo(W / 2, H / 2 + 7);
   ctx.stroke();
   ctx.lineWidth = 1;
 
   ctx.textAlign = 'center';
   ctx.font = 'bold 22px Consolas, monospace';
   if (plane.isStalled() && !game.crashed) {
-    ctx.fillStyle = (Date.now() % 600 < 300) ? '#ff5555' : '#aa2222';
+    ctx.fillStyle = Date.now() % 600 < 300 ? '#ff5555' : '#aa2222';
     ctx.fillText('STALL', W / 2, H / 2 - 92);
   }
   const clearance = plane.y - plane.groundHeight();
@@ -112,44 +128,64 @@ SIM.drawHUD = function (ctx, game) {
     ctx.fillText('PULL UP', W / 2, H / 2 + 112);
   }
 
-  const mr = 72, mcx = W - mr - 18, mcy = H - mr - 18;
+  const mr = 72,
+    mcx = W - mr - 18,
+    mcy = H - mr - 18;
   ctx.fillStyle = 'rgba(8, 12, 20, 0.55)';
-  ctx.beginPath(); ctx.arc(mcx, mcy, mr, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath();
+  ctx.arc(mcx, mcy, mr, 0, Math.PI * 2);
+  ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-  ctx.beginPath(); ctx.arc(mcx, mcy, mr, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(mcx, mcy, mr, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.save();
-  ctx.beginPath(); ctx.arc(mcx, mcy, mr - 1, 0, Math.PI * 2); ctx.clip();
+  ctx.beginPath();
+  ctx.arc(mcx, mcy, mr - 1, 0, Math.PI * 2);
+  ctx.clip();
   const s = (mr * 2) / 5200;
   for (const r of game.world.rings) {
     const rx = mcx + (r.x - plane.x) * s;
     const ry = mcy - (r.z - plane.z) * s;
     ctx.fillStyle = r.flash > 0 ? '#6f6' : '#ffd24d';
-    ctx.beginPath(); ctx.arc(rx, ry, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(rx, ry, 3, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.translate(mcx, mcy);
   ctx.rotate(plane.yaw);
   ctx.fillStyle = '#fff';
   ctx.beginPath();
-  ctx.moveTo(0, -7); ctx.lineTo(-5, 5); ctx.lineTo(5, 5);
-  ctx.closePath(); ctx.fill();
+  ctx.moveTo(0, -7);
+  ctx.lineTo(-5, 5);
+  ctx.lineTo(5, 5);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
   ctx.font = '11px Consolas, monospace';
   ctx.textAlign = 'center';
   ctx.fillText('N', mcx, mcy - mr + 14);
 
-  let nr = null, nd = Infinity;
+  let nr = null,
+    nd = Infinity;
   for (const r of game.world.rings) {
     const d = Math.hypot(r.x - plane.x, r.y - plane.y, r.z - plane.z);
-    if (d < nd) { nd = d; nr = r; }
+    if (d < nd) {
+      nd = d;
+      nr = r;
+    }
   }
   if (nr) {
     const R2 = game.renderer;
     ctx.textAlign = 'right';
     ctx.font = '13px Consolas, monospace';
     ctx.fillStyle = 'rgba(255,210,77,0.8)';
-    ctx.fillText('NEXT RING ' + Math.round(nd) + ' m', W - 16, 76);
-    const dx = nr.x - R2.camPos[0], dy = nr.y - R2.camPos[1], dz = nr.z - R2.camPos[2];
+    ctx.fillText(`NEXT RING ${Math.round(nd)} m`, W - 16, 76);
+    const cam = R2.camPos ?? [0, 0, 0];
+    const dx = nr.x - cam[0],
+      dy = nr.y - cam[1],
+      dz = nr.z - cam[2];
     const zc = dx * R2.F[0] + dy * R2.F[1] + dz * R2.F[2];
     const xc = dx * R2.R[0] + dy * R2.R[1] + dz * R2.R[2];
     const yc = dx * R2.U[0] + dy * R2.U[1] + dz * R2.U[2];
@@ -158,21 +194,29 @@ SIM.drawHUD = function (ctx, game) {
       ctx.strokeStyle = 'rgba(255,210,77,0.85)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(onScreen[0], onScreen[1] - 10); ctx.lineTo(onScreen[0] + 7, onScreen[1]);
-      ctx.lineTo(onScreen[0], onScreen[1] + 10); ctx.lineTo(onScreen[0] - 7, onScreen[1]);
-      ctx.closePath(); ctx.stroke();
+      ctx.moveTo(onScreen[0], onScreen[1] - 10);
+      ctx.lineTo(onScreen[0] + 7, onScreen[1]);
+      ctx.lineTo(onScreen[0], onScreen[1] + 10);
+      ctx.lineTo(onScreen[0] - 7, onScreen[1]);
+      ctx.closePath();
+      ctx.stroke();
       ctx.lineWidth = 1;
     } else {
       const ang = Math.atan2(-yc, zc < 0 ? -xc : xc) + (zc < 0 ? Math.PI : 0);
       const rad2 = Math.min(W, H) * 0.36;
-      const ax = W / 2 + Math.cos(ang) * rad2, ay = H / 2 + Math.sin(ang) * rad2;
+      const ax = W / 2 + Math.cos(ang) * rad2,
+        ay = H / 2 + Math.sin(ang) * rad2;
       ctx.save();
       ctx.translate(ax, ay);
       ctx.rotate(ang);
       ctx.fillStyle = 'rgba(255,210,77,0.9)';
       ctx.beginPath();
-      ctx.moveTo(10, 0); ctx.lineTo(-6, -7); ctx.lineTo(-2, 0); ctx.lineTo(-6, 7);
-      ctx.closePath(); ctx.fill();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(-6, -7);
+      ctx.lineTo(-2, 0);
+      ctx.lineTo(-6, 7);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
   }
@@ -181,9 +225,12 @@ SIM.drawHUD = function (ctx, game) {
     ctx.strokeStyle = 'rgba(18, 24, 32, 0.55)';
     ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(0, 22); ctx.lineTo(W, 22);
-    ctx.moveTo(W * 0.14, 0); ctx.lineTo(W * 0.24, H * 0.5);
-    ctx.moveTo(W * 0.86, 0); ctx.lineTo(W * 0.76, H * 0.5);
+    ctx.moveTo(0, 22);
+    ctx.lineTo(W, 22);
+    ctx.moveTo(W * 0.14, 0);
+    ctx.lineTo(W * 0.24, H * 0.5);
+    ctx.moveTo(W * 0.86, 0);
+    ctx.lineTo(W * 0.76, H * 0.5);
     ctx.stroke();
     ctx.lineWidth = 1;
   }
@@ -193,16 +240,18 @@ SIM.drawHUD = function (ctx, game) {
   const alpha = game.helpTimer > 0 ? 0.9 : 0.35;
   const lines = [
     'W/S throttle   Arrows pitch/roll   A/D rudder   C camera   T turbulence',
-    'Fly through the golden rings   ESC pause   R reset'
+    'Fly through the golden rings   ESC pause   R reset',
   ];
   let maxW = 0;
   for (const l of lines) maxW = Math.max(maxW, ctx.measureText(l).width);
   const bw = maxW + 28;
-  ctx.fillStyle = 'rgba(10, 16, 24, ' + (0.5 * alpha).toFixed(2) + ')';
-  rr(ctx, 14, H - 76, bw, 62, 10); ctx.fill();
+  ctx.fillStyle = `rgba(10, 16, 24, ${(0.5 * alpha).toFixed(2)})`;
+  rr(ctx, 14, H - 76, bw, 62, 10);
+  ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-  rr(ctx, 14, H - 76, bw, 62, 10); ctx.stroke();
-  ctx.fillStyle = 'rgba(220, 235, 250, ' + alpha.toFixed(2) + ')';
+  rr(ctx, 14, H - 76, bw, 62, 10);
+  ctx.stroke();
+  ctx.fillStyle = `rgba(220, 235, 250, ${alpha.toFixed(2)})`;
   ctx.fillText(lines[0], 28, H - 54);
   ctx.fillText(lines[1], 28, H - 34);
-};
+}

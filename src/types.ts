@@ -1,0 +1,51 @@
+export type Vec3 = [number, number, number];
+
+export interface InputState {
+  throttleUp?: boolean;
+  throttleDown?: boolean;
+  throttleHold?: number;
+  pitch?: number;
+  roll?: number;
+  rudder?: number;
+  turbPitch?: number;
+  turbRoll?: number;
+}
+
+export interface Ring {
+  x: number;
+  y: number;
+  z: number;
+  nx: number;
+  nz: number;
+  r: number;
+  flash: number;
+}
+
+export interface CloudPuff {
+  dx: number;
+  dy: number;
+  dz: number;
+  r: number;
+}
+
+export interface Cloud {
+  x: number;
+  y: number;
+  z: number;
+  puffs: CloudPuff[];
+}
+
+export interface Particle {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  max: number;
+  r: number;
+  kind: number;
+}
+
+export type GameState = 'menu' | 'playing' | 'paused';

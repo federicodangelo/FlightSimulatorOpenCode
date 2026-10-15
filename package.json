@@ -6,9 +6,12 @@
   "scripts": {
     "dev": "bun --hot index.html",
     "build": "bun build src/main.ts --outdir dist --minify",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check src",
+    "format": "biome check --write src"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
     "typescript": "^7.0.2"
   }
 }
