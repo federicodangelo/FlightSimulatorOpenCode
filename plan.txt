@@ -1,0 +1,59 @@
+SKYDRIFT — MIGRATION PLAN: Vanilla JS -> TypeScript with Bun
+=============================================================
+
+Current state: 9 classic <script> files (~1,650 lines) sharing a global
+window.SIM namespace, no package.json, no build step. Bun 1.4.3 installed.
+
+Git policy: one commit per phase; this file kept up to date with progress
+markers [ ] pending / [x] done.
+
+PHASE 1 — Project scaffolding                                      [ ]
+1. bun init at repo root -> package.json + tsconfig.json.
+2. Configure tsconfig.json: strict: true, target: esnext,
+   lib: ["dom", "dom.iterable", "esnext"], module: "esnext",
+   moduleResolution: "bundler", noEmit: true (Bun transpiles, tsc checks).
+3. bun add -d typescript for tsc.
+4. Scripts:
+   "dev": "bun --hot index.html"   (Bun dev server transpiles TS on the fly)
+   "build": "bun build src/main.ts --outdir dist --minify"
+   "typecheck": "tsc --noEmit"
+
+PHASE 2 — Restructure to ES modules                                [ ]
+1. Move js/ -> src/, rename each .js -> .ts.
+2. Delete "var SIM = window.SIM || (window.SIM = {});" boilerplate;
+   convert SIM.x assignments into export function / export class / export const.
+3. Add imports in dependency order (order no longer matters once modularized):
+   noise.ts -> terrain.ts -> plane.ts -> world.ts -> audio.ts ->
+   renderer.ts -> hud.ts -> game.ts -> main.ts
+4. Replace the 9 <script> tags in index.html with one:
+   <script type="module" src="src/main.ts"></script>
+5. Break the game.ts <-> hud.ts cycle with "import type { Game }" in hud.ts.
+
+PHASE 3 — Typing (file by file, smallest first)                    [ ]
+- Shared types (src/types.ts): type Vec3 = [number, number, number],
+  InputState, Ring, Cloud, CloudPuff, GameState = 'menu'|'playing'|'paused',
+  particle shape.
+- noise/terrain/plane/world (~150 lines): trivial — annotate params/returns,
+  Vec3 for vectors.
+- audio.ts: fields (ac, master, oscillators...) declared with ! or nullable;
+  handle webkitAudioContext via declare global window augmentation.
+- hud.ts: CanvasRenderingContext2D param types; needs Renderer public
+  surface typed (W, H, camPos, F/R/U, project, viewMode).
+- renderer.ts (761 lines, bulk of the work): type gl as
+  WebGLRenderingContext | null and guard it; GL objects (progMain, buffers,
+  textures) get ! definite-assignment (set in initGL()); shader sources
+  stay string[]; keep the existing if (this.gl) fallback path.
+- game.ts: DOM lookups via mustGetEl<T>(id): T helper;
+  keys: Record<string, boolean>; class fields fully declared
+  (strictPropertyInitialization).
+
+PHASE 4 — Verify                                                   [ ]
+1. bun run typecheck until clean.
+2. bun run dev -> playtest: menu, flight, rings/combo, stall, crash, pause,
+   camera toggle, turbulence, audio.
+3. bun run build -> serve dist/ and confirm minified bundle runs identically.
+
+Estimated effort: ~2-3 hours; renderer.ts is ~60% of it.
+Riskiest spots: strict null checks on the WebGL context and the SIM global
+removal (stray cross-file references surface as compile errors, which is
+what tsc --noEmit catches incrementally).
