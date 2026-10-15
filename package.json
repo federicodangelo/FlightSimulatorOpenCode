@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "bun --hot index.html",
-    "build": "bun build src/main.ts --outdir dist --minify",
+    "build": "bun build index.html --outdir dist --minify",
     "typecheck": "tsc --noEmit",
     "lint": "biome check src",
     "format": "biome check --write src"

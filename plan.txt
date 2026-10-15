@@ -65,11 +65,20 @@ in buildClouds, explicit Ring | null in hud.ts. hud fillText(number) fixed to
 String(...). audio.ts split the this.ac = new AC() inline assignment
 (biome noAssignInExpressions).
 
-PHASE 4 — Verify                                                   [ ]
+PHASE 4 — Verify                                                   [x]
 1. bun run typecheck until clean.
 2. bun run dev -> playtest: menu, flight, rings/combo, stall, crash, pause,
    camera toggle, turbulence, audio.
 3. bun run build -> serve dist/ and confirm minified bundle runs identically.
+Notes after execution: tsc --noEmit and biome check both exit 0. Dev server
+verified: bun --hot index.html serves the page, rewrites the entry to a
+pre-bundled /_bun/client script; executable code is transpiled JS (TS only
+in inline source maps). Build script changed to "bun build index.html
+--outdir dist --minify" so Bun also processes and rewrites the HTML + CSS
+assets; dist/ contains index.html + hashed .js (37 KB min) + hashed .css.
+dist/ is gitignored. Remaining: manual in-browser playtest (menu, flight,
+rings/combo, stall, crash, pause, camera, turbulence, audio) — automated
+checks cannot cover gameplay feel.
 
 Estimated effort: ~2-3 hours; renderer.ts is ~60% of it.
 Riskiest spots: strict null checks on the WebGL context and the SIM global
