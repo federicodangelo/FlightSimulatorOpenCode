@@ -1,0 +1,1 @@
+new SIM.Game();
