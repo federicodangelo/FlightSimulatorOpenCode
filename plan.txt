@@ -40,7 +40,7 @@ tsc --noEmit already passes. Biome added as formatter/linter (biome.json:
 noNonNullAssertion off; scripts "lint"/"format"; code formatted with
 biome check --write, useTemplate fixes applied).
 
-PHASE 3 — Typing (file by file, smallest first)                    [ ]
+PHASE 3 — Typing (file by file, smallest first)                    [x]
 - Shared types (src/types.ts): type Vec3 = [number, number, number],
   InputState, Ring, Cloud, CloudPuff, GameState = 'menu'|'playing'|'paused',
   particle shape.
@@ -57,6 +57,13 @@ PHASE 3 — Typing (file by file, smallest first)                    [ ]
 - game.ts: DOM lookups via mustGetEl<T>(id): T helper;
   keys: Record<string, boolean>; class fields fully declared
   (strictPropertyInitialization).
+Notes after execution: most typing was pulled forward into Phase 2 (files
+converted and annotated in one pass, tsc already green). This phase tightened
+remaining loose types: Vec3/RGBA tuples for colors (terrainColor/waterColor/
+fogCol return Vec3, MeshTri.c: Vec3, ring colors: RGBA), Cloud used directly
+in buildClouds, explicit Ring | null in hud.ts. hud fillText(number) fixed to
+String(...). audio.ts split the this.ac = new AC() inline assignment
+(biome noAssignInExpressions).
 
 PHASE 4 — Verify                                                   [ ]
 1. bun run typecheck until clean.

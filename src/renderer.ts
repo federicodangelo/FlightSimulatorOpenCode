@@ -1,7 +1,7 @@
 import { clamp, cross, dot, hash, norm, terrainHeight } from './noise.ts';
 import type { Plane } from './plane.ts';
 import { terrainColor, waterColor } from './terrain.ts';
-import type { Particle, Vec3 } from './types.ts';
+import type { Cloud, Particle, RGBA, Vec3 } from './types.ts';
 import type { World } from './world.ts';
 
 const TS = 70,
@@ -55,7 +55,7 @@ const FS_SPR = [
 interface MeshTri {
   v: Vec3[];
   n: Vec3;
-  c: number[];
+  c: Vec3;
   glass: boolean;
 }
 
@@ -322,7 +322,7 @@ export class Renderer {
     return clamp((d - 700) / 1400, 0, 0.92);
   }
 
-  fogCol(rgb: number[], d: number): number[] {
+  fogCol(rgb: Vec3, d: number): Vec3 {
     const t = this.fogT(d);
     return [rgb[0] + (200 - rgb[0]) * t, rgb[1] + (222 - rgb[1]) * t, rgb[2] + (238 - rgb[2]) * t];
   }
@@ -605,7 +605,7 @@ export class Renderer {
           if (n[1] < 0) n = [-n[0], -n[1], -n[2]];
         }
         const shade = 0.42 + 0.58 * Math.max(0, dot(n, L));
-        let cols: number[][];
+        let cols: Vec3[];
         if (water) {
           cols = [
             waterColor(x0, z0, time),
@@ -621,13 +621,13 @@ export class Renderer {
             terrainColor(h01, shade, x0, z1),
           ];
         }
-        const P = [
+        const P: Vec3[] = [
           [x0, h00, z0],
           [x1, h10, z0],
           [x1, h11, z1],
           [x0, h01, z1],
         ];
-        const C: number[][] = [];
+        const C: Vec3[] = [];
         for (let i = 0; i < 4; i++) {
           const dist = Math.hypot(P[i][0] - cam[0], P[i][1] - cam[1], P[i][2] - cam[2]);
           const fc = this.fogCol(cols[i], dist);
@@ -687,7 +687,7 @@ export class Renderer {
         v: Vec3 = [0, 1, 0];
       const ax = norm(cross(u, v));
       const flash = r.flash > 0;
-      let col: number[];
+      let col: RGBA;
       if (glow) col = flash ? [0.35, 1, 0.55, 0.2] : [1, 0.75, 0.24, 0.2];
       else col = flash ? [0.47, 1, 0.63, 1] : [1, 0.83, 0.35, 1];
       if (glow) {
@@ -754,7 +754,7 @@ export class Renderer {
 
   makePlaneMesh(): MeshTri[] {
     const tris: MeshTri[] = [];
-    const push = (v: Vec3[], c: number[], glass?: boolean) => {
+    const push = (v: Vec3[], c: Vec3, glass?: boolean) => {
       for (let i = 1; i < v.length - 1; i++) {
         const a = v[0],
           b = v[i],
@@ -783,7 +783,7 @@ export class Renderer {
       push([Np, B[i], B[j]], [84, 86, 92]);
     }
 
-    const bodyCols = [
+    const bodyCols: Vec3[] = [
       [240, 242, 246],
       [216, 52, 52],
       [168, 38, 38],
@@ -934,7 +934,7 @@ export class Renderer {
       const a1 = [nose[0] - perp[0] * w0, nose[1] - perp[1] * w0, nose[2] - perp[2] * w0];
       const b0 = [tip[0] + perp[0] * w1, tip[1] + perp[1] * w1, tip[2] + perp[2] * w1];
       const b1 = [tip[0] - perp[0] * w1, tip[1] - perp[1] * w1, tip[2] - perp[2] * w1];
-      const col = [0.1, 0.1, 0.11, 1];
+      const col: RGBA = [0.1, 0.1, 0.11, 1];
       o = this.pushV(d, o, a0[0], a0[1], a0[2], col[0], col[1], col[2], col[3]);
       o = this.pushV(d, o, b0[0], b0[1], b0[2], col[0], col[1], col[2], col[3]);
       o = this.pushV(d, o, b1[0], b1[1], b1[2], col[0], col[1], col[2], col[3]);
@@ -983,7 +983,7 @@ export class Renderer {
 
   buildClouds(world: World, d: Float32Array, o: number): number {
     const cam = this.camPos!;
-    const list: { c: World['clouds'][number]; dist: number }[] = [];
+    const list: { c: Cloud; dist: number }[] = [];
     for (const c of world.clouds) {
       const dist = Math.hypot(c.x - cam[0], c.z - cam[2]);
       if (dist > 3000) continue;

@@ -1,4 +1,5 @@
 import type { Game } from './game.ts';
+import type { Ring } from './types.ts';
 
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -167,7 +168,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.textAlign = 'center';
   ctx.fillText('N', mcx, mcy - mr + 14);
 
-  let nr = null,
+  let nr: Ring | null = null,
     nd = Infinity;
   for (const r of game.world.rings) {
     const d = Math.hypot(r.x - plane.x, r.y - plane.y, r.z - plane.z);

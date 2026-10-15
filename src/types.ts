@@ -1,4 +1,5 @@
 export type Vec3 = [number, number, number];
+export type RGBA = [number, number, number, number];
 
 export interface InputState {
   throttleUp?: boolean;

@@ -1,4 +1,5 @@
 import { clamp, fbm } from './noise.ts';
+import type { Vec3 } from './types.ts';
 
 const BANDS: [number, [number, number, number]][] = [
   [0, [196, 186, 130]],
@@ -10,7 +11,7 @@ const BANDS: [number, [number, number, number]][] = [
   [780, [240, 240, 246]],
 ];
 
-export function terrainColor(h: number, shade: number, x: number, z: number): number[] {
+export function terrainColor(h: number, shade: number, x: number, z: number): Vec3 {
   let c0 = BANDS[0],
     c1 = BANDS[BANDS.length - 1];
   for (let i = 0; i < BANDS.length - 1; i++) {
@@ -29,7 +30,7 @@ export function terrainColor(h: number, shade: number, x: number, z: number): nu
   ];
 }
 
-export function waterColor(x: number, z: number, time: number): number[] {
+export function waterColor(x: number, z: number, time: number): Vec3 {
   const s = Math.sin(time * 1.2 + x * 0.09 + z * 0.07);
   return [38 + 14 * s, 92 + 18 * s, 160 + 22 * s];
 }
