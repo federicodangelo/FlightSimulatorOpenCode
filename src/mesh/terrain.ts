@@ -3,7 +3,7 @@ import type { Plane } from '../plane.ts';
 import { terrainColor, waterColor } from '../terrain.ts';
 import type { Vec3 } from '../types.ts';
 import type { World } from '../world.ts';
-import { AMB, gridAxis, L, type MeshCtx, quadVisible, TS, VIEW } from './common.ts';
+import { AMB, gridAxis, L, LOD_B0, LOD_B1, type MeshCtx, quadVisible, TS, VIEW } from './common.ts';
 
 function shadowFactor(world: World, x: number, z: number): number {
   const cx = Math.floor(x / 512),
@@ -29,6 +29,20 @@ function shadowFactor(world: World, x: number, z: number): number {
   return f;
 }
 
+const MORPH = 560;
+
+function coarseH(x: number, z: number, s: number): number {
+  const x0 = Math.floor(x / s) * s,
+    z0 = Math.floor(z / s) * s;
+  const tx = (x - x0) / s,
+    tz = (z - z0) / s;
+  const h00 = terrainHeight(x0, z0),
+    h10 = terrainHeight(x0 + s, z0);
+  const h01 = terrainHeight(x0, z0 + s),
+    h11 = terrainHeight(x0 + s, z0 + s);
+  return (h00 + (h10 - h00) * tx) * (1 - tz) + (h01 + (h11 - h01) * tx) * tz;
+}
+
 export function buildTerrain(
   ctx: MeshCtx,
   world: World,
@@ -46,6 +60,27 @@ export function buildTerrain(
   const hgt = new Float32Array(nx * nz);
   for (let a = 0; a < nx; a++)
     for (let b = 0; b < nz; b++) hgt[a * nz + b] = terrainHeight(xs[a], zs[b]);
+
+  for (let a = 0; a < nx; a++) {
+    const dx = xs[a] - plane.x;
+    for (let b = 0; b < nz; b++) {
+      const dz = zs[b] - plane.z;
+      const dd = Math.sqrt(dx * dx + dz * dz);
+      let t = 0,
+        s = 0;
+      if (dd > LOD_B0 - MORPH && dd < LOD_B0 + TS * 4) {
+        t = (dd - (LOD_B0 - MORPH)) / MORPH;
+        s = TS * 2;
+      } else if (dd > LOD_B1 - MORPH && dd < LOD_B1 + TS * 4) {
+        t = (dd - (LOD_B1 - MORPH)) / MORPH;
+        s = TS * 4;
+      }
+      if (t <= 0) continue;
+      if (t > 1) t = 1;
+      const i = a * nz + b;
+      hgt[i] += (coarseH(xs[a], zs[b], s) - hgt[i]) * t;
+    }
+  }
 
   const vbase = o / 7;
   for (let a = 0; a < nx; a++) {

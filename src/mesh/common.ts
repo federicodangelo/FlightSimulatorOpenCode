@@ -70,18 +70,21 @@ export function setTod(t: number) {
   TINT = d.TINT as Vec3;
 }
 
+export const LOD_B0 = 1400,
+  LOD_B1 = 3080;
+
 export function gridAxis(c: number, view: number, ts: number): Float32Array {
   const q = Math.round(c / (ts * 4)) * (ts * 4);
   const rings: [number, number][] = [
-    [1400, ts],
-    [3080, ts * 2],
+    [LOD_B0, ts],
+    [LOD_B1, ts * 2],
     [view, ts * 4],
   ];
   const pts = [q];
   let prev = q;
   for (const [R, s] of rings) {
     let p = Math.floor(prev / s) * s + s;
-    const lim = q + R;
+    const lim = q + R + ts * 4;
     while (p <= lim) {
       pts.push(p);
       prev = p;
