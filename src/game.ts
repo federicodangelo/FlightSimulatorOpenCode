@@ -30,6 +30,7 @@ export class Game {
   prevY: number | null = null;
   vsi = 0;
   units: 'm' | 'ft' = 'm';
+  invertY = false;
   vaporAcc = 0;
   best = 0;
   lastT = 0;
@@ -44,6 +45,8 @@ export class Game {
     turbBtnPause: HTMLElement;
     unitsBtnMain: HTMLElement;
     unitsBtnPause: HTMLElement;
+    invertYBtnMain: HTMLElement;
+    invertYBtnPause: HTMLElement;
     bestLine: HTMLElement;
   };
 
@@ -85,6 +88,8 @@ export class Game {
       turbBtnPause: mustGetEl('btnTurbPause'),
       unitsBtnMain: mustGetEl('btnUnitsMain'),
       unitsBtnPause: mustGetEl('btnUnitsPause'),
+      invertYBtnMain: mustGetEl('btnInvertYMain'),
+      invertYBtnPause: mustGetEl('btnInvertYPause'),
       bestLine: mustGetEl('bestLine'),
     };
     this.el.bestLine.textContent = `best: ${this.best} rings`;
@@ -139,6 +144,14 @@ export class Game {
       this.audio.click();
       this.toggleUnits();
     });
+    this.bind('btnInvertYMain', () => {
+      this.audio.click();
+      this.toggleInvertY();
+    });
+    this.bind('btnInvertYPause', () => {
+      this.audio.click();
+      this.toggleInvertY();
+    });
 
     this.lastT = performance.now();
     requestAnimationFrame((t) => this.loop(t));
@@ -160,6 +173,13 @@ export class Game {
     const label = `Units: ${this.units === 'm' ? 'Meters' : 'Feet'}`;
     this.el.unitsBtnMain.textContent = label;
     this.el.unitsBtnPause.textContent = label;
+  }
+
+  toggleInvertY() {
+    this.invertY = !this.invertY;
+    const label = `Invert Y: ${this.invertY ? 'On' : 'Off'}`;
+    this.el.invertYBtnMain.textContent = label;
+    this.el.invertYBtnPause.textContent = label;
   }
 
   startFlight() {
@@ -219,7 +239,7 @@ export class Game {
     const inp: InputState = {
       throttleUp: !!k.w,
       throttleDown: !!k.s,
-      pitch: (k.arrowup ? 1 : 0) - (k.arrowdown ? 1 : 0),
+      pitch: (this.invertY ? -1 : 1) * ((k.arrowup ? 1 : 0) - (k.arrowdown ? 1 : 0)),
       roll: (k.arrowright ? 1 : 0) - (k.arrowleft ? 1 : 0),
       rudder: (k.d ? 1 : 0) - (k.a ? 1 : 0),
     };
