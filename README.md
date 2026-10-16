@@ -38,8 +38,6 @@ Opens a hot-reloading dev server (default `http://localhost:3000`).
 | `Arrow keys`   | Pitch / roll            |
 | `A` / `D`      | Rudder                  |
 | `C`            | Change camera           |
-| `T`            | Toggle turbulence       |
-| `U`            | Toggle meters / feet    |
 | `R`            | Reset plane             |
 | `Esc`          | Pause / resume          |
 

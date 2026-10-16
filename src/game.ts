@@ -41,6 +41,9 @@ export class Game {
     helpBox: HTMLElement;
     muteBtn: HTMLElement;
     turbBtn: HTMLElement;
+    turbBtnPause: HTMLElement;
+    unitsBtn: HTMLElement;
+    unitsBtnPause: HTMLElement;
     bestLine: HTMLElement;
   };
 
@@ -66,8 +69,6 @@ export class Game {
         this.renderer.viewMode = this.renderer.viewMode === 'chase' ? 'cockpit' : 'chase';
         this.renderer.camPos = null;
       }
-      if (k === 't') this.toggleTurbulence();
-      if (k === 'u') this.units = this.units === 'm' ? 'ft' : 'm';
     });
     window.addEventListener('keyup', (e) => {
       this.keys[e.key.toLowerCase()] = false;
@@ -81,6 +82,9 @@ export class Game {
       helpBox: mustGetEl('helpBox'),
       muteBtn: mustGetEl('btnMute'),
       turbBtn: mustGetEl('btnTurb'),
+      turbBtnPause: mustGetEl('btnTurbPause'),
+      unitsBtn: mustGetEl('btnUnits'),
+      unitsBtnPause: mustGetEl('btnUnitsPause'),
       bestLine: mustGetEl('bestLine'),
     };
     this.el.bestLine.textContent = `best: ${this.best} rings`;
@@ -123,6 +127,18 @@ export class Game {
       this.audio.click();
       this.toggleTurbulence();
     });
+    this.bind('btnTurbPause', () => {
+      this.audio.click();
+      this.toggleTurbulence();
+    });
+    this.bind('btnUnits', () => {
+      this.audio.click();
+      this.toggleUnits();
+    });
+    this.bind('btnUnitsPause', () => {
+      this.audio.click();
+      this.toggleUnits();
+    });
 
     this.lastT = performance.now();
     requestAnimationFrame((t) => this.loop(t));
@@ -134,8 +150,16 @@ export class Game {
 
   toggleTurbulence() {
     this.turbulence = !this.turbulence;
-    if (this.el.turbBtn)
-      this.el.turbBtn.textContent = `Turbulence: ${this.turbulence ? 'On' : 'Off'}`;
+    const label = `Turbulence: ${this.turbulence ? 'On' : 'Off'}`;
+    this.el.turbBtn.textContent = label;
+    this.el.turbBtnPause.textContent = label;
+  }
+
+  toggleUnits() {
+    this.units = this.units === 'm' ? 'ft' : 'm';
+    const label = `Units: ${this.units === 'm' ? 'Meters' : 'Feet'}`;
+    this.el.unitsBtn.textContent = label;
+    this.el.unitsBtnPause.textContent = label;
   }
 
   startFlight() {

@@ -258,7 +258,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.font = '12.5px Consolas, monospace';
   const alpha = game.helpTimer > 0 ? 0.9 : 0.35;
   const lines = [
-    'W/S throttle   Arrows pitch/roll   A/D rudder   C camera   T turbulence   U units',
+    'W/S throttle   Arrows pitch/roll   A/D rudder   C camera',
     'Fly through the golden rings   ESC pause   R reset',
   ];
   let maxW = 0;
