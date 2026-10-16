@@ -11,11 +11,12 @@ import {
 import { buildRain } from './mesh/rain.ts';
 import { buildRings } from './mesh/rings.ts';
 import { buildClouds, buildFogs, buildParticles } from './mesh/sprites.ts';
-import { buildTerrain, buildTrees, buildWater } from './mesh/terrain.ts';
+import { buildTerrain, buildTrees } from './mesh/terrain.ts';
 import { clamp, dot } from './noise.ts';
 import type { Plane } from './plane.ts';
 import { Sky } from './sky.ts';
 import type { Particle, Vec3 } from './types.ts';
+import { Water } from './water.ts';
 import type { World } from './world.ts';
 
 const VS_MAIN = [
@@ -120,6 +121,7 @@ export class Renderer implements MeshCtx {
   texPuff!: WebGLTexture;
   texFire!: WebGLTexture;
   sky!: Sky;
+  water!: Water;
   statVerts = 0;
   statTris = 0;
   statCalls = 0;
@@ -179,6 +181,7 @@ export class Renderer implements MeshCtx {
     this.texPuff = this.makeTexture(this.makePuffSprites()[0]);
     this.texFire = this.makeTexture(this.makeFireSprite());
     this.sky = new Sky(gl);
+    this.water = new Water(gl);
   }
 
   resize() {
@@ -478,7 +481,6 @@ export class Renderer implements MeshCtx {
     const pl = frustumPlanes(view, proj);
     let k = 0;
     [o, k] = buildTerrain(this, world, plane, pl, od, o, this.idxData, k);
-    [o, k] = buildWater(this, world, plane, pl, od, o, this.idxData, k);
     const indexed = o / 7;
     o = buildTrees(this, plane, cam, od, o);
     o = buildBirds(this, world, plane, time, od, o);
@@ -492,6 +494,8 @@ export class Renderer implements MeshCtx {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufIdx);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.idxData.subarray(0, k), gl.STREAM_DRAW);
     this.drawMain(view, proj, this.bufOpaque, od, o / 7, k, indexed);
+
+    const [wVerts, wTris] = this.water.draw(this, world, plane, pl, view, proj, cam, time);
 
     let b = 0;
     const bd = this.blendData;
@@ -549,13 +553,14 @@ export class Renderer implements MeshCtx {
     let calls = 0;
     if (k) calls++;
     if (o / 7 > indexed) calls++;
+    if (wTris) calls++;
     if (b) calls++;
     if (sprFireEnd > 0) calls++;
     if (sprFogEnd > sprCloudEnd) calls++;
     if (sprPuffEnd > sprFogEnd) calls++;
     if (sprFireEnd > sprPuffEnd) calls++;
-    this.statVerts = o / 7 + b / 7 + sprVerts;
-    this.statTris = k / 3 + (o / 7 - indexed) / 3 + b / 21 + (sprVerts * 2) / 3;
+    this.statVerts = o / 7 + wVerts + b / 7 + sprVerts;
+    this.statTris = k / 3 + (o / 7 - indexed) / 3 + wTris + b / 21 + (sprVerts * 2) / 3;
     this.statCalls = calls;
 
     this.ctx.fillStyle = this.vignette;

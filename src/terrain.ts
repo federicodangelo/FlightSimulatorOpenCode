@@ -29,6 +29,10 @@ export function terrainColor(h: number, shade: number, x: number, z: number, slo
   return [mix(0) * shade * vary, mix(1) * shade * vary, mix(2) * shade * vary];
 }
 
-export function waterColor(): Vec3 {
-  return [40, 95, 165];
+export function waterDeep(): Vec3 {
+  return [22, 62, 122];
+}
+
+export function waterShallow(): Vec3 {
+  return [58, 132, 178];
 }

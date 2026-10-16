@@ -1,33 +1,9 @@
 import { dot, hash, norm, terrainHeight, treeSeed } from '../noise.ts';
 import type { Plane } from '../plane.ts';
-import { terrainColor, waterColor } from '../terrain.ts';
+import { terrainColor } from '../terrain.ts';
 import type { Vec3 } from '../types.ts';
 import type { World } from '../world.ts';
-import { AMB, gridAxis, L, type MeshCtx, quadVisible, TS, VIEW } from './common.ts';
-
-function shadowFactor(world: World, x: number, z: number): number {
-  const cx = Math.floor(x / 512),
-    cz = Math.floor(z / 512);
-  let f = 1;
-  for (let i = -1; i <= 1; i++)
-    for (let j = -1; j <= 1; j++) {
-      const list = world.shadowCells.get((cx + i) * 8192 + (cz + j));
-      if (!list) continue;
-      for (const idx of list) {
-        const ccx = world.shadowCircles[idx * 3],
-          ccz = world.shadowCircles[idx * 3 + 1],
-          r = world.shadowCircles[idx * 3 + 2];
-        const dx = x - ccx,
-          dz = z - ccz;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < r * r) {
-          const s = 0.72 + 0.28 * (Math.sqrt(d2) / r);
-          if (s < f) f = s;
-        }
-      }
-    }
-  return f;
-}
+import { AMB, gridAxis, L, type MeshCtx, quadVisible, shadowFactor, TS, VIEW } from './common.ts';
 
 export function buildTerrain(
   ctx: MeshCtx,
@@ -93,67 +69,6 @@ export function buildTerrain(
       const h11 = hgt[(a + 1) * nz + b + 1],
         h01 = hgt[a * nz + b + 1];
       if (!quadVisible(pl, x0, h00, z0, x1, h10, z0, x1, h11, z1, x0, h01, z1)) continue;
-      if (k + 6 > idx.length) throw new Error('index buffer overflow');
-      const v00 = vbase + a * nz + b,
-        v10 = vbase + (a + 1) * nz + b;
-      const v11 = vbase + (a + 1) * nz + b + 1,
-        v01 = vbase + a * nz + b + 1;
-      idx[k++] = v00;
-      idx[k++] = v10;
-      idx[k++] = v11;
-      idx[k++] = v00;
-      idx[k++] = v11;
-      idx[k++] = v01;
-    }
-  }
-  return [o, k];
-}
-
-export function buildWater(
-  ctx: MeshCtx,
-  world: World,
-  plane: Plane,
-  pl: Float32Array,
-  d: Float32Array,
-  o: number,
-  idx: Uint16Array,
-  k: number,
-): [number, number] {
-  const step = 250;
-  const ix0 = Math.floor((plane.x - VIEW) / step),
-    ix1 = Math.ceil((plane.x + VIEW) / step);
-  const iz0 = Math.floor((plane.z - VIEW) / step),
-    iz1 = Math.ceil((plane.z + VIEW) / step);
-  const nx = ix1 - ix0 + 1,
-    nz = iz1 - iz0 + 1;
-  const vbase = o / 7;
-  if (vbase + nx * nz > 65536) throw new Error('water exceeds 16-bit index range');
-  for (let ix = ix0; ix <= ix1; ix++) {
-    for (let iz = iz0; iz <= iz1; iz++) {
-      const x = ix * step,
-        z = iz * step;
-      const col = waterColor();
-      const sh = shadowFactor(world, x, z);
-      o = ctx.pushV(
-        d,
-        o,
-        x,
-        0,
-        z,
-        (col[0] / 255) * sh,
-        (col[1] / 255) * sh,
-        (col[2] / 255) * sh,
-        1,
-      );
-    }
-  }
-  for (let a = 0; a < nx - 1; a++) {
-    for (let b = 0; b < nz - 1; b++) {
-      const x0 = (ix0 + a) * step,
-        x1 = x0 + step,
-        z0 = (iz0 + b) * step,
-        z1 = z0 + step;
-      if (!quadVisible(pl, x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1)) continue;
       if (k + 6 > idx.length) throw new Error('index buffer overflow');
       const v00 = vbase + a * nz + b,
         v10 = vbase + (a + 1) * nz + b;
