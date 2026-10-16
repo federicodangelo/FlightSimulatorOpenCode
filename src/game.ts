@@ -61,6 +61,7 @@ export class Game {
     } catch {
       this.best = 0;
     }
+    this.loadSettings();
 
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
@@ -107,6 +108,7 @@ export class Game {
     this.bind('btnMute', () => {
       this.audio.setMuted(!this.audio.muted);
       this.el.muteBtn.textContent = `Sound: ${this.audio.muted ? 'Off' : 'On'}`;
+      this.saveSettings();
       this.audio.click();
     });
     this.bind('btnResume', () => {
@@ -162,19 +164,63 @@ export class Game {
     mustGetEl(id).addEventListener('click', fn);
   }
 
+  loadSettings() {
+    try {
+      const s = JSON.parse(localStorage.getItem('skydrift_settings') || 'null') as {
+        turbulence?: boolean;
+        units?: string;
+        invertY?: boolean;
+        muted?: boolean;
+      } | null;
+      if (!s) return;
+      if (typeof s.turbulence === 'boolean') this.turbulence = s.turbulence;
+      if (s.units === 'm' || s.units === 'ft') this.units = s.units;
+      if (typeof s.invertY === 'boolean') this.invertY = s.invertY;
+      if (typeof s.muted === 'boolean') this.audio.setMuted(s.muted);
+    } catch {
+      // keep defaults
+    }
+  }
+
+  saveSettings() {
+    try {
+      localStorage.setItem(
+        'skydrift_settings',
+        JSON.stringify({
+          turbulence: this.turbulence,
+          units: this.units,
+          invertY: this.invertY,
+          muted: this.audio.muted,
+        }),
+      );
+    } catch {
+      // storage unavailable
+    }
+  }
+
+  syncSettingButtons() {
+    this.el.turbBtn.textContent = `Turbulence: ${this.turbulence ? 'On' : 'Off'}`;
+    this.el.unitsBtn.textContent = `Units: ${this.units === 'm' ? 'Meters' : 'Feet'}`;
+    this.el.invertYBtn.textContent = `Invert Y: ${this.invertY ? 'On' : 'Off'}`;
+    this.el.muteBtn.textContent = `Sound: ${this.audio.muted ? 'Off' : 'On'}`;
+  }
+
   toggleTurbulence() {
     this.turbulence = !this.turbulence;
     this.el.turbBtn.textContent = `Turbulence: ${this.turbulence ? 'On' : 'Off'}`;
+    this.saveSettings();
   }
 
   toggleUnits() {
     this.units = this.units === 'm' ? 'ft' : 'm';
     this.el.unitsBtn.textContent = `Units: ${this.units === 'm' ? 'Meters' : 'Feet'}`;
+    this.saveSettings();
   }
 
   toggleInvertY() {
     this.invertY = !this.invertY;
     this.el.invertYBtn.textContent = `Invert Y: ${this.invertY ? 'On' : 'Off'}`;
+    this.saveSettings();
   }
 
   openSettings() {
@@ -340,6 +386,7 @@ export class Game {
           this.el.crashScore.textContent = `rings collected: ${this.score}  (best: ${this.best})`;
         }
         this.el.bestLine.textContent = `best: ${this.best} rings`;
+        this.syncSettingButtons();
         this.el.crashOverlay.classList.remove('hidden');
       }
       if (this.helpTimer > 0) this.helpTimer -= dt;
