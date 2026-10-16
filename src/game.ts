@@ -172,6 +172,7 @@ export class Game {
     reseedTerrain();
     this.plane.reset();
     this.world = new World(this.plane);
+    this.time = 0;
     this.score = 0;
     this.crashed = false;
     this.combo = 0;
@@ -194,6 +195,7 @@ export class Game {
     reseedTerrain();
     this.plane.reset();
     this.world = new World(this.plane);
+    this.time = 0;
     this.crashed = false;
     this.settingsOpen = false;
     this.state = 'demo';
@@ -219,6 +221,7 @@ export class Game {
   toMenu() {
     this.state = 'menu';
     this.crashed = false;
+    this.time = 0;
     reseedTerrain();
     this.plane.reset();
     this.world = new World(this.plane);
