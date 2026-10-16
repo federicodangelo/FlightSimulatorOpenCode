@@ -30,7 +30,7 @@ export class Game {
   prevY: number | null = null;
   vsi = 0;
   units: 'm' | 'ft' = 'm';
-  invertY = false;
+  invertY = true;
   vaporAcc = 0;
   best = 0;
   lastT = 0;
