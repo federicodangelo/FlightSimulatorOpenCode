@@ -149,7 +149,7 @@ export class Renderer implements MeshCtx {
     this.bufBlend = gl.createBuffer()!;
     this.bufSpr = gl.createBuffer()!;
 
-    this.opaqueData = new Float32Array(36000 * 7);
+    this.opaqueData = new Float32Array(70000 * 7);
     this.blendData = new Float32Array(4000 * 7);
     this.sprData = new Float32Array(6000 * 6);
 
@@ -295,7 +295,7 @@ export class Renderer implements MeshCtx {
   }
 
   fogT(d: number): number {
-    return clamp((d - 700) / 1400, 0, 0.92);
+    return clamp((d - 1000) / 2400, 0, 0.95);
   }
 
   fogCol(rgb: Vec3, d: number): Vec3 {
@@ -331,8 +331,8 @@ export class Renderer implements MeshCtx {
   buildProj(): Float32Array {
     const f = (2 * this.FOCAL) / this.H,
       a = this.W / this.H,
-      zn = 1,
-      zf = 6000;
+      zn = 2,
+      zf = 12000;
     return new Float32Array([
       f / a,
       0,

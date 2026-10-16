@@ -47,6 +47,7 @@ export function buildTerrain(
         if (n[1] < 0) n = [-n[0], -n[1], -n[2]];
       }
       const shade = 0.42 + 0.58 * Math.max(0, dot(n, L));
+      const slope = 1 - n[1];
       let cols: Vec3[];
       if (water) {
         cols = [
@@ -57,10 +58,10 @@ export function buildTerrain(
         ];
       } else {
         cols = [
-          terrainColor(h00, shade, x0, z0),
-          terrainColor(h10, shade, x1, z0),
-          terrainColor(h11, shade, x1, z1),
-          terrainColor(h01, shade, x0, z1),
+          terrainColor(h00, shade, x0, z0, slope),
+          terrainColor(h10, shade, x1, z0, slope),
+          terrainColor(h11, shade, x1, z1, slope),
+          terrainColor(h01, shade, x0, z1, slope),
         ];
       }
       const P: Vec3[] = [

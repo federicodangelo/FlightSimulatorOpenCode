@@ -11,7 +11,7 @@ const BANDS: [number, [number, number, number]][] = [
   [780, [240, 240, 246]],
 ];
 
-export function terrainColor(h: number, shade: number, x: number, z: number): Vec3 {
+export function terrainColor(h: number, shade: number, x: number, z: number, slope = 0): Vec3 {
   let c0 = BANDS[0],
     c1 = BANDS[BANDS.length - 1];
   for (let i = 0; i < BANDS.length - 1; i++) {
@@ -22,12 +22,11 @@ export function terrainColor(h: number, shade: number, x: number, z: number): Ve
     }
   }
   const t = clamp((h - c0[0]) / (c1[0] - c0[0] || 1), 0, 1);
+  const rock = clamp((slope - 0.3) / 0.35, 0, 1) * 0.8;
   const vary = 0.88 + 0.24 * fbm(x * 0.03 + 5, z * 0.03 + 9);
-  return [
-    (c0[1][0] + (c1[1][0] - c0[1][0]) * t) * shade * vary,
-    (c0[1][1] + (c1[1][1] - c0[1][1]) * t) * shade * vary,
-    (c0[1][2] + (c1[1][2] - c0[1][2]) * t) * shade * vary,
-  ];
+  const mix = (i: number) =>
+    (c0[1][i] + (c1[1][i] - c0[1][i]) * t) * (1 - rock) + (118 - 14 * i) * rock;
+  return [mix(0) * shade * vary, mix(1) * shade * vary, mix(2) * shade * vary];
 }
 
 export function waterColor(x: number, z: number, time: number): Vec3 {
