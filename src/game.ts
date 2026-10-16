@@ -185,6 +185,7 @@ export class Game {
     this.renderer.parts.length = 0;
     this.renderer.shake = 0;
     this.settingsOpen = false;
+    this.audio.setMusic(true);
   }
 
   restart() {
@@ -203,12 +204,14 @@ export class Game {
     this.renderer.parts.length = 0;
     this.renderer.shake = 0;
     this.audio.silenceEngine();
+    this.audio.setMusic(true);
   }
 
   togglePause() {
     if (this.state === 'playing' && !this.crashed) {
       this.state = 'paused';
       this.audio.silenceEngine();
+      this.audio.setMusic(false);
     } else if (this.state === 'paused') {
       this.resume();
     }
@@ -216,6 +219,7 @@ export class Game {
 
   resume() {
     this.state = 'playing';
+    this.audio.setMusic(true);
   }
 
   toMenu() {
@@ -229,6 +233,7 @@ export class Game {
     this.renderer.parts.length = 0;
     this.renderer.viewMode = 'chase';
     this.audio.silenceEngine();
+    this.audio.setMusic(false);
     this.settingsOpen = false;
   }
 
