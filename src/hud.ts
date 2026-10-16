@@ -34,13 +34,24 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.fillText('VSI', 28, 104);
   ctx.fillText('THR', 28, 126);
   ctx.fillStyle = '#eef6ff';
-  ctx.fillText(`${(plane.v * 1.944).toFixed(0).padStart(4)} kt`, 70, 38);
-  ctx.fillText(`${(plane.y * 3.281).toFixed(0).padStart(6)} ft`, 70, 60);
+  const metric = game.units === 'm';
+  if (metric) {
+    ctx.fillText(`${plane.v.toFixed(0).padStart(4)} m/s`, 70, 38);
+    ctx.fillText(`${plane.y.toFixed(0).padStart(6)} m`, 70, 60);
+  } else {
+    ctx.fillText(`${(plane.v * 1.944).toFixed(0).padStart(4)} kt`, 70, 38);
+    ctx.fillText(`${(plane.y * 3.281).toFixed(0).padStart(6)} ft`, 70, 60);
+  }
   const hdg = ((((plane.yaw * 180) / Math.PI) % 360) + 360) % 360;
   ctx.fillText(`${hdg.toFixed(0).padStart(3)}° ${COMPASS[Math.round(hdg / 45) % 8]}`, 70, 82);
   const vsi = game.vsi || 0;
   ctx.fillStyle = Math.abs(vsi) > 500 ? '#ffb040' : '#eef6ff';
-  ctx.fillText(`${(vsi >= 0 ? '+' : '') + vsi.toFixed(0).padStart(6)} f/m`, 70, 104);
+  if (metric) {
+    const mps = vsi / 196.85;
+    ctx.fillText(`${(mps >= 0 ? '+' : '') + mps.toFixed(1).padStart(6)} m/s`, 70, 104);
+  } else {
+    ctx.fillText(`${(vsi >= 0 ? '+' : '') + vsi.toFixed(0).padStart(6)} f/m`, 70, 104);
+  }
   ctx.fillStyle = '#39434f';
   ctx.fillRect(70, 118, 108, 8);
   ctx.fillStyle = '#7fd4ff';
@@ -185,7 +196,11 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     ctx.textAlign = 'right';
     ctx.font = '13px Consolas, monospace';
     ctx.fillStyle = 'rgba(255,210,77,0.8)';
-    ctx.fillText(`NEXT RING ${Math.round(nd)} m`, W - 16, 76);
+    ctx.fillText(
+      `NEXT RING ${metric ? Math.round(nd) : Math.round(nd * 3.281)} ${metric ? 'm' : 'ft'}`,
+      W - 16,
+      76,
+    );
     const cam = R2.camPos ?? [0, 0, 0];
     const dx = nr.x - cam[0],
       dy = nr.y - cam[1],
@@ -243,7 +258,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.font = '12.5px Consolas, monospace';
   const alpha = game.helpTimer > 0 ? 0.9 : 0.35;
   const lines = [
-    'W/S throttle   Arrows pitch/roll   A/D rudder   C camera   T turbulence',
+    'W/S throttle   Arrows pitch/roll   A/D rudder   C camera   T turbulence   U units',
     'Fly through the golden rings   ESC pause   R reset',
   ];
   let maxW = 0;

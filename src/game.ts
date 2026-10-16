@@ -29,6 +29,7 @@ export class Game {
   turbulence = false;
   prevY: number | null = null;
   vsi = 0;
+  units: 'm' | 'ft' = 'm';
   vaporAcc = 0;
   best = 0;
   lastT = 0;
@@ -66,6 +67,7 @@ export class Game {
         this.renderer.camPos = null;
       }
       if (k === 't') this.toggleTurbulence();
+      if (k === 'u') this.units = this.units === 'm' ? 'ft' : 'm';
     });
     window.addEventListener('keyup', (e) => {
       this.keys[e.key.toLowerCase()] = false;

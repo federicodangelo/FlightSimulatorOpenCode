@@ -39,6 +39,7 @@ Opens a hot-reloading dev server (default `http://localhost:3000`).
 | `A` / `D`      | Rudder                  |
 | `C`            | Change camera           |
 | `T`            | Toggle turbulence       |
+| `U`            | Toggle meters / feet    |
 | `R`            | Reset plane             |
 | `Esc`          | Pause / resume          |
 
