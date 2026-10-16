@@ -12,15 +12,11 @@ body {
   color: #e8f2fb;
 }
 
-canvas#sky,
 canvas#scene,
 canvas#hud {
   position: fixed;
   inset: 0;
   display: block;
-}
-canvas#sky {
-  z-index: 1;
 }
 canvas#scene {
   z-index: 2;

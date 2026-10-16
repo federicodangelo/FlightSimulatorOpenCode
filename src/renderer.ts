@@ -1,4 +1,4 @@
-import { L, type MeshCtx } from './mesh/common.ts';
+import { L, type MeshCtx, makeProgram } from './mesh/common.ts';
 import {
   buildPlane,
   buildPropBlades,
@@ -12,6 +12,7 @@ import { buildClouds, buildParticles } from './mesh/sprites.ts';
 import { buildTerrain, buildTrees } from './mesh/terrain.ts';
 import { clamp, dot } from './noise.ts';
 import type { Plane } from './plane.ts';
+import { Sky } from './sky.ts';
 import type { Particle, Vec3 } from './types.ts';
 import type { World } from './world.ts';
 
@@ -64,8 +65,6 @@ export type ViewMode = 'chase' | 'cockpit';
 export class Renderer implements MeshCtx {
   cv: HTMLCanvasElement;
   gl: WebGLRenderingContext | null;
-  skyCv: HTMLCanvasElement;
-  skyCtx: CanvasRenderingContext2D;
   hudCv: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   camPos: Vec3 | null = null;
@@ -104,39 +103,17 @@ export class Renderer implements MeshCtx {
   sprData!: Float32Array;
   texPuff!: WebGLTexture;
   texFire!: WebGLTexture;
+  sky!: Sky;
 
   constructor(canvas: HTMLCanvasElement) {
     this.cv = canvas;
-    this.gl = canvas.getContext('webgl', { alpha: true, antialias: true, depth: true });
-    this.skyCv = document.getElementById('sky') as HTMLCanvasElement;
-    this.skyCtx = this.skyCv.getContext('2d')!;
+    this.gl = canvas.getContext('webgl', { alpha: false, antialias: true, depth: true });
     this.hudCv = document.getElementById('hud') as HTMLCanvasElement;
     this.ctx = this.hudCv.getContext('2d')!;
     this.planeMesh = makePlaneMesh();
     if (this.gl) this.initGL();
     this.resize();
     window.addEventListener('resize', () => this.resize());
-  }
-
-  makeShader(type: number, src: string): WebGLShader {
-    const gl = this.gl!;
-    const s = gl.createShader(type)!;
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
-      throw new Error(`shader: ${gl.getShaderInfoLog(s)}`);
-    return s;
-  }
-
-  makeProgram(vs: string, fs: string): WebGLProgram {
-    const gl = this.gl!;
-    const p = gl.createProgram()!;
-    gl.attachShader(p, this.makeShader(gl.VERTEX_SHADER, vs));
-    gl.attachShader(p, this.makeShader(gl.FRAGMENT_SHADER, fs));
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS))
-      throw new Error(`link: ${gl.getProgramInfoLog(p)}`);
-    return p;
   }
 
   makeTexture(canvas: HTMLCanvasElement): WebGLTexture {
@@ -154,13 +131,13 @@ export class Renderer implements MeshCtx {
 
   initGL() {
     const gl = this.gl!;
-    this.progMain = this.makeProgram(VS_MAIN, FS_MAIN);
+    this.progMain = makeProgram(gl, VS_MAIN, FS_MAIN);
     this.aMainPos = gl.getAttribLocation(this.progMain, 'aPos');
     this.aMainCol = gl.getAttribLocation(this.progMain, 'aCol');
     this.uMainView = gl.getUniformLocation(this.progMain, 'uView');
     this.uMainProj = gl.getUniformLocation(this.progMain, 'uProj');
 
-    this.progSpr = this.makeProgram(VS_SPR, FS_SPR);
+    this.progSpr = makeProgram(gl, VS_SPR, FS_SPR);
     this.aSprPos = gl.getAttribLocation(this.progSpr, 'aPos');
     this.aSprUV = gl.getAttribLocation(this.progSpr, 'aUV');
     this.aSprA = gl.getAttribLocation(this.progSpr, 'aA');
@@ -178,6 +155,7 @@ export class Renderer implements MeshCtx {
 
     this.texPuff = this.makeTexture(this.makePuffSprites()[0]);
     this.texFire = this.makeTexture(this.makeFireSprite());
+    this.sky = new Sky(gl);
   }
 
   resize() {
@@ -185,8 +163,6 @@ export class Renderer implements MeshCtx {
     this.H = window.innerHeight;
     this.cv.width = this.W;
     this.cv.height = this.H;
-    this.skyCv.width = this.W;
-    this.skyCv.height = this.H;
     this.hudCv.width = this.W;
     this.hudCv.height = this.H;
     this.CX = this.W / 2;
@@ -455,7 +431,6 @@ export class Renderer implements MeshCtx {
       this.sy = (Math.random() * 2 - 1) * 16 * this.shake;
     }
 
-    this.drawSky(time);
     this.ctx.clearRect(0, 0, this.W, this.H);
 
     const gl = this.gl;
@@ -463,11 +438,20 @@ export class Renderer implements MeshCtx {
       proj = this.buildProj();
     gl.viewport(0, 0, this.W, this.H);
     gl.clearColor(0, 0, 0, 0);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const sun = this.project([cam[0] + L[0] * 9000, cam[1] + L[1] * 9000, cam[2] + L[2] * 9000]);
+    gl.disableVertexAttribArray(this.aMainPos);
+    gl.disableVertexAttribArray(this.aMainCol);
+    gl.disableVertexAttribArray(this.aSprPos);
+    gl.disableVertexAttribArray(this.aSprUV);
+    gl.disableVertexAttribArray(this.aSprA);
+    this.sky.draw(this.W, this.H, sun ? [sun[0], sun[1]] : null);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(true);
-    gl.disable(gl.BLEND);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     let o = 0;
     const od = this.opaqueData;
@@ -544,28 +528,5 @@ export class Renderer implements MeshCtx {
     gl.enableVertexAttribArray(this.aMainCol);
     gl.vertexAttribPointer(this.aMainCol, 4, gl.FLOAT, false, 28, 12);
     gl.drawArrays(gl.TRIANGLES, 0, count);
-  }
-
-  drawSky(_time: number) {
-    const x = this.skyCtx;
-    const g = x.createLinearGradient(0, 0, 0, this.H);
-    g.addColorStop(0, '#3f74ad');
-    g.addColorStop(0.5, '#9cc0dc');
-    g.addColorStop(0.78, '#cfe0ec');
-    g.addColorStop(1, '#dfe9ef');
-    x.fillStyle = g;
-    x.fillRect(0, 0, this.W, this.H);
-
-    const cam = this.camPos!;
-    const sun = this.project([cam[0] + L[0] * 9000, cam[1] + L[1] * 9000, cam[2] + L[2] * 9000]);
-    if (sun) {
-      const sg = x.createRadialGradient(sun[0], sun[1], 0, sun[0], sun[1], this.H * 0.45);
-      sg.addColorStop(0, 'rgba(255,248,225,0.9)');
-      sg.addColorStop(0.08, 'rgba(255,240,200,0.45)');
-      sg.addColorStop(0.4, 'rgba(255,235,190,0.12)');
-      sg.addColorStop(1, 'rgba(255,235,190,0)');
-      x.fillStyle = sg;
-      x.fillRect(0, 0, this.W, this.H);
-    }
   }
 }

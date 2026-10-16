@@ -5,6 +5,25 @@ export const TS = 70;
 export const VIEW = 2000;
 export const L: Vec3 = norm([0.4, 0.75, 0.3]);
 
+export function makeShader(gl: WebGLRenderingContext, type: number, src: string): WebGLShader {
+  const s = gl.createShader(type)!;
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+    throw new Error(`shader: ${gl.getShaderInfoLog(s)}`);
+  return s;
+}
+
+export function makeProgram(gl: WebGLRenderingContext, vs: string, fs: string): WebGLProgram {
+  const p = gl.createProgram()!;
+  gl.attachShader(p, makeShader(gl, gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, makeShader(gl, gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+    throw new Error(`link: ${gl.getProgramInfoLog(p)}`);
+  return p;
+}
+
 export interface MeshCtx {
   pushV(
     d: Float32Array,

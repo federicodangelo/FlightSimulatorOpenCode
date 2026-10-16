@@ -1,0 +1,90 @@
+import { makeProgram } from './mesh/common.ts';
+
+const VS_SKY = [
+  'attribute vec2 aPos;',
+  'varying vec2 vPx;',
+  'uniform vec2 uSize;',
+  'void main() {',
+  '  vPx = (aPos * 0.5 + 0.5) * uSize;',
+  '  gl_Position = vec4(aPos, 0.0, 1.0);',
+  '}',
+].join('\n');
+
+const FS_SKY = [
+  'precision mediump float;',
+  'varying vec2 vPx;',
+  'uniform vec2 uSize;',
+  'uniform vec2 uSun;',
+  'uniform float uSunR;',
+  'uniform float uSunOn;',
+  'void main() {',
+  '  float y = 1.0 - vPx.y / uSize.y;',
+  '  vec3 col = mix(vec3(0.247, 0.455, 0.678), vec3(0.612, 0.753, 0.863), clamp(y / 0.5, 0.0, 1.0));',
+  '  col = mix(col, vec3(0.812, 0.878, 0.925), clamp((y - 0.5) / 0.28, 0.0, 1.0));',
+  '  col = mix(col, vec3(0.875, 0.914, 0.937), clamp((y - 0.78) / 0.22, 0.0, 1.0));',
+  '  float d = distance(vPx, uSun);',
+  '  float t = clamp(d / max(uSunR, 1.0), 0.0, 1.0);',
+  '  vec3 cB = vec3(1.0, 0.941, 0.784), cC = vec3(1.0, 0.922, 0.745);',
+  '  vec3 sc;',
+  '  float a;',
+  '  if (t < 0.08) {',
+  '    float k = t / 0.08;',
+  '    sc = mix(vec3(1.0, 0.973, 0.882), cB, k);',
+  '    a = mix(0.9, 0.45, k);',
+  '  } else if (t < 0.4) {',
+  '    float k = (t - 0.08) / 0.32;',
+  '    sc = mix(cB, cC, k);',
+  '    a = mix(0.45, 0.12, k);',
+  '  } else {',
+  '    sc = cC;',
+  '    a = mix(0.12, 0.0, (t - 0.4) / 0.6);',
+  '  }',
+  '  col += sc * a * uSunOn;',
+  '  gl_FragColor = vec4(col, 1.0);',
+  '}',
+].join('\n');
+
+export class Sky {
+  private gl: WebGLRenderingContext;
+  private prog: WebGLProgram;
+  private aPos: number;
+  private uSize: WebGLUniformLocation | null;
+  private uSun: WebGLUniformLocation | null;
+  private uSunR: WebGLUniformLocation | null;
+  private uSunOn: WebGLUniformLocation | null;
+  private buf: WebGLBuffer;
+
+  constructor(gl: WebGLRenderingContext) {
+    this.gl = gl;
+    this.prog = makeProgram(gl, VS_SKY, FS_SKY);
+    this.aPos = gl.getAttribLocation(this.prog, 'aPos');
+    this.uSize = gl.getUniformLocation(this.prog, 'uSize');
+    this.uSun = gl.getUniformLocation(this.prog, 'uSun');
+    this.uSunR = gl.getUniformLocation(this.prog, 'uSunR');
+    this.uSunOn = gl.getUniformLocation(this.prog, 'uSunOn');
+    this.buf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]),
+      gl.STATIC_DRAW,
+    );
+  }
+
+  draw(W: number, H: number, sun: [number, number] | null): void {
+    const gl = this.gl;
+    gl.useProgram(this.prog);
+    gl.uniform2f(this.uSize, W, H);
+    if (sun) {
+      gl.uniform2f(this.uSun, sun[0], H - sun[1]);
+      gl.uniform1f(this.uSunR, H * 0.45);
+      gl.uniform1f(this.uSunOn, 1);
+    } else {
+      gl.uniform1f(this.uSunOn, 0);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.enableVertexAttribArray(this.aPos);
+    gl.vertexAttribPointer(this.aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+}
