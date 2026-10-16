@@ -1,9 +1,9 @@
 import { Audio } from './audio.ts';
 import { drawFps, drawHUD } from './hud.ts';
-import { fbm } from './noise.ts';
+import { clamp, fbm, terrainHeight } from './noise.ts';
 import { Plane } from './plane.ts';
 import { Renderer } from './renderer.ts';
-import type { GameState, InputState } from './types.ts';
+import type { GameState, InputState, Ring } from './types.ts';
 import { drawMenus, UI } from './ui.ts';
 import { World } from './world.ts';
 
@@ -186,6 +186,7 @@ export class Game {
     this.state = 'menu';
     this.crashed = false;
     this.plane.reset();
+    this.world = new World(this.plane);
     this.renderer.camPos = null;
     this.renderer.parts.length = 0;
     this.renderer.viewMode = 'chase';
@@ -210,12 +211,28 @@ export class Game {
   }
 
   demoInput(): InputState {
-    return {
-      throttleHold: 0.62,
-      pitch: Math.sin(this.time * 0.23) * 0.1,
-      roll: Math.sin(this.time * 0.17) * 0.55,
-      rudder: 0,
-    };
+    const p = this.plane;
+    let tr: Ring | null = null;
+    let nd = Infinity;
+    for (const r of this.world.rings) {
+      const d = (r.x - p.x) ** 2 + (r.y - p.y) ** 2 + (r.z - p.z) ** 2;
+      if (d < nd) {
+        nd = d;
+        tr = r;
+      }
+    }
+    if (!tr) return { throttleHold: 0.62, pitch: 0, roll: 0, rudder: 0 };
+    const dl = Math.sqrt(nd) || 1;
+    const ux = (tr.x - p.x) / dl,
+      uy = (tr.y - p.y) / dl,
+      uz = (tr.z - p.z) / dl;
+    const lat = ux * p.R[0] + uy * p.R[1] + uz * p.R[2];
+    const vert = ux * p.U[0] + uy * p.U[1] + uz * p.U[2];
+    let pitch = clamp(vert * 2.2 - (p.pitch - 0.05) * 0.6, -0.9, 0.9);
+    const roll = clamp(lat * 2.6 - p.roll * 1.0, -1, 1);
+    const ahead = terrainHeight(p.x + p.F[0] * 220, p.z + p.F[2] * 220);
+    if (p.y - ahead < 140) pitch = Math.max(pitch, 0.5);
+    return { throttleHold: 0.72, pitch, roll, rudder: 0 };
   }
 
   loop(t: number) {
@@ -287,6 +304,7 @@ export class Game {
       if (this.helpTimer > 0) this.helpTimer -= dt;
     } else if (this.state === 'menu') {
       this.plane.update(dt, this.demoInput());
+      this.world.update(dt, this.plane);
       if (this.plane.y < this.plane.groundHeight() + 3) this.plane.reset();
     }
 
