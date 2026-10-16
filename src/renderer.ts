@@ -51,7 +51,7 @@ const VS_WATER = [
   'uniform vec3 uOrigin;',
   'varying vec4 vCol;',
   'varying mediump vec3 vVP;',
-  'varying mediump vec3 vWP;',
+  'varying highp vec3 vWP;',
   'void main() {',
   '  vec4 vp = uView * vec4(aPos, 1.0);',
   '  vVP = vp.xyz;',
@@ -65,7 +65,7 @@ const FS_WATER = [
   'precision mediump float;',
   'varying vec4 vCol;',
   'varying mediump vec3 vVP;',
-  'varying mediump vec3 vWP;',
+  'varying highp vec3 vWP;',
   'uniform float uTime;',
   'uniform vec2 uSunXZ;',
   'uniform vec3 uFog;',
@@ -73,13 +73,12 @@ const FS_WATER = [
   '  float depth = vCol.a * 60.0;',
   '  vec3 c = vCol.rgb;',
   '  float shore = clamp(1.0 - depth / 5.0, 0.0, 1.0);',
-  '  float rip = 0.5 + 0.5 * sin(vWP.x * 0.22 + vWP.z * 0.18 - uTime * 2.2);',
+  '  float rip = 0.5 + 0.5 * sin(vWP.x * 0.035 + vWP.z * 0.028 - uTime * 1.1);',
   '  float foam = shore * smoothstep(0.42, 0.9, rip);',
   '  c = mix(c, vec3(0.93, 0.96, 0.97), foam * 0.85);',
-  '  float sp = sin(vWP.x * 0.16 - uTime * 3.4) * sin(vWP.z * 0.14 + uTime * 2.7);',
-  '  float g = pow(max(sp, 0.0), 10.0);',
   '  float sun = max(0.0, dot(normalize(vVP.xz + vec2(0.001, 0.001)), uSunXZ));',
-  '  c += g * (0.2 + 0.8 * sun) * vec3(1.0, 0.95, 0.75) * (1.0 - shore * 0.6);',
+  '  float g = pow(sun, 24.0) * (0.6 + 0.4 * sin(vWP.x * 0.03 - vWP.z * 0.02 + uTime * 1.1));',
+  '  c += g * (0.25 + 0.75 * sun) * vec3(1.0, 0.95, 0.75) * (1.0 - shore * 0.6);',
   '  float t = clamp((length(vVP) - 1800.0) / 4600.0, 0.0, 0.95);',
   '  c = mix(c, uFog, t);',
   '  float a = mix(0.55, 0.97, clamp(depth / 22.0, 0.0, 1.0));',
@@ -659,7 +658,7 @@ export class Renderer implements MeshCtx {
     gl.useProgram(this.progW);
     gl.uniformMatrix4fv(this.uWView, false, view);
     gl.uniformMatrix4fv(this.uWProj, false, proj);
-    gl.uniform1f(this.uWTime, time);
+    gl.uniform1f(this.uWTime, time % 5.7123);
     gl.uniform3f(this.uWOrigin, plane.x, plane.y, plane.z);
     const sl = Math.hypot(L[0], L[2]) || 1;
     gl.uniform2f(this.uWSunXZ, L[0] / sl, L[2] / sl);
