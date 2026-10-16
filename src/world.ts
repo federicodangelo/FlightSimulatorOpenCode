@@ -1,6 +1,6 @@
 import { terrainHeight } from './noise.ts';
 import type { Plane } from './plane.ts';
-import type { Cloud, CloudPuff, Flock, Ring } from './types.ts';
+import type { Cloud, CloudPuff, Flock, FogBank, RainZone, Ring } from './types.ts';
 
 export const RING_PTS = [1, 2, 3, 5];
 
@@ -10,6 +10,8 @@ export class World {
   shadowCircles: Float32Array;
   shadowCells: Map<number, number[]> = new Map();
   flocks: Flock[] = [];
+  zones: RainZone[] = [];
+  fogs: FogBank[] = [];
   t = 0;
   private chainLeft = 0;
   private chainA = 0;
@@ -60,6 +62,25 @@ export class World {
         n,
         ph,
       });
+    }
+    for (let i = 0; i < 2; i++) {
+      const zx = (Math.random() * 2 - 1) * 2600,
+        zz = (Math.random() * 2 - 1) * 2600;
+      const zr = 700 + Math.random() * 400;
+      this.zones.push({ x: zx, z: zz, r: zr });
+      const nf = 8 + Math.floor(Math.random() * 5);
+      for (let j = 0; j < nf; j++) {
+        const a = Math.random() * Math.PI * 2,
+          d = Math.random() * zr;
+        const fx = zx + Math.cos(a) * d,
+          fz = zz + Math.sin(a) * d;
+        this.fogs.push({
+          x: fx,
+          y: Math.max(terrainHeight(fx, fz), 0) + 60 + Math.random() * 260,
+          z: fz,
+          r: 140 + Math.random() * 180,
+        });
+      }
     }
     for (let i = 0; i < 10; i++) {
       const r = {} as Ring;

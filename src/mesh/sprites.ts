@@ -1,4 +1,4 @@
-import type { Cloud, Particle, Vec3 } from '../types.ts';
+import type { Cloud, FogBank, Particle, Vec3 } from '../types.ts';
 import type { World } from '../world.ts';
 import type { MeshCtx } from './common.ts';
 
@@ -38,6 +38,41 @@ export function buildClouds(
       o = ctx.pushS(d, o, cx + rx + ux, cy + ry + uy, cz + rz + uz, 1, 1, alpha);
       o = ctx.pushS(d, o, cx - rx + ux, cy - ry + uy, cz - rz + uz, 0, 1, alpha);
     }
+  }
+  return o;
+}
+
+export function buildFogs(
+  ctx: MeshCtx,
+  world: World,
+  cam: Vec3,
+  d: Float32Array,
+  o: number,
+): number {
+  const list: { f: FogBank; dist: number }[] = [];
+  for (const f of world.fogs) {
+    const dist = Math.hypot(f.x - cam[0], f.z - cam[2]);
+    if (dist > 2600) continue;
+    list.push({ f: f, dist: dist });
+  }
+  list.sort((a, b) => b.dist - a.dist);
+  for (const item of list) {
+    const f = item.f;
+    const alpha = 0.5 * (1 - ctx.fogT(item.dist) * 0.9);
+    if (alpha < 0.04) continue;
+    const half = f.r * 1.1;
+    const rx = ctx.R[0] * half,
+      ry = ctx.R[1] * half,
+      rz = ctx.R[2] * half;
+    const ux = ctx.U[0] * half,
+      uy = ctx.U[1] * half,
+      uz = ctx.U[2] * half;
+    o = ctx.pushS(d, o, f.x - rx - ux, f.y - ry - uy, f.z - rz - uz, 0, 0, alpha);
+    o = ctx.pushS(d, o, f.x + rx - ux, f.y + ry - uy, f.z + rz - uz, 1, 0, alpha);
+    o = ctx.pushS(d, o, f.x + rx + ux, f.y + ry + uy, f.z + rz + uz, 1, 1, alpha);
+    o = ctx.pushS(d, o, f.x - rx - ux, f.y - ry - uy, f.z - rz - uz, 0, 0, alpha);
+    o = ctx.pushS(d, o, f.x + rx + ux, f.y + ry + uy, f.z + rz + uz, 1, 1, alpha);
+    o = ctx.pushS(d, o, f.x - rx + ux, f.y - ry + uy, f.z - rz + uz, 0, 1, alpha);
   }
   return o;
 }

@@ -55,6 +55,19 @@ export interface Particle {
   kind: number;
 }
 
+export interface RainZone {
+  x: number;
+  z: number;
+  r: number;
+}
+
+export interface FogBank {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+}
+
 export interface Flock {
   x: number;
   z: number;

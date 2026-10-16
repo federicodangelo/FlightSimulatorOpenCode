@@ -8,8 +8,9 @@ import {
   type MeshTri,
   makePlaneMesh,
 } from './mesh/plane-mesh.ts';
+import { buildRain } from './mesh/rain.ts';
 import { buildRings } from './mesh/rings.ts';
-import { buildClouds, buildParticles } from './mesh/sprites.ts';
+import { buildClouds, buildFogs, buildParticles } from './mesh/sprites.ts';
 import { buildTerrain, buildTrees, buildWater } from './mesh/terrain.ts';
 import { clamp, dot } from './noise.ts';
 import type { Plane } from './plane.ts';
@@ -495,6 +496,7 @@ export class Renderer implements MeshCtx {
     if (!cockpit) b = buildShadow(this, plane, bd, b);
     b = buildRings(this, world, cam, time, bd, b, true);
     b = buildPropDisc(this, plane, bd, b);
+    b = buildRain(this, world, plane, time, bd, b);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
@@ -504,7 +506,10 @@ export class Renderer implements MeshCtx {
     let s = 0;
     const sd = this.sprData;
     s = buildClouds(this, world, cam, sd, s);
-    const sprPuffEnd = buildParticles(this, this.parts, cam, sd, s, 0);
+    const sprCloudEnd = s;
+    s = buildFogs(this, world, cam, sd, s);
+    const sprFogEnd = s;
+    const sprPuffEnd = buildParticles(this, this.parts, cam, sd, sprFogEnd, 0);
     const sprFireEnd = buildParticles(this, this.parts, cam, sd, sprPuffEnd, 1);
     if (sprFireEnd > 0) {
       gl.useProgram(this.progSpr);
@@ -523,7 +528,15 @@ export class Renderer implements MeshCtx {
       gl.uniform1i(this.uSprTex, 0);
       gl.uniform3f(this.uSprTint, TINT[0], TINT[1], TINT[2]);
       gl.bindTexture(gl.TEXTURE_2D, this.texPuff);
-      gl.drawArrays(gl.TRIANGLES, 0, sprPuffEnd / 6);
+      gl.drawArrays(gl.TRIANGLES, 0, sprCloudEnd / 6);
+      if (sprFogEnd > sprCloudEnd) {
+        gl.uniform3f(this.uSprTint, 0.8, 0.82, 0.86);
+        gl.drawArrays(gl.TRIANGLES, sprCloudEnd / 6, (sprFogEnd - sprCloudEnd) / 6);
+      }
+      if (sprPuffEnd > sprFogEnd) {
+        gl.uniform3f(this.uSprTint, TINT[0], TINT[1], TINT[2]);
+        gl.drawArrays(gl.TRIANGLES, sprFogEnd / 6, (sprPuffEnd - sprFogEnd) / 6);
+      }
       if (sprFireEnd > sprPuffEnd) {
         gl.bindTexture(gl.TEXTURE_2D, this.texFire);
         gl.drawArrays(gl.TRIANGLES, sprPuffEnd / 6, (sprFireEnd - sprPuffEnd) / 6);
@@ -536,6 +549,8 @@ export class Renderer implements MeshCtx {
     if (o / 7 > indexed) calls++;
     if (b) calls++;
     if (sprFireEnd > 0) calls++;
+    if (sprFogEnd > sprCloudEnd) calls++;
+    if (sprPuffEnd > sprFogEnd) calls++;
     if (sprFireEnd > sprPuffEnd) calls++;
     this.statVerts = o / 7 + b / 7 + sprVerts;
     this.statTris = k / 3 + (o / 7 - indexed) / 3 + b / 21 + (sprVerts * 2) / 3;
