@@ -58,6 +58,8 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
 
   const rad = 64;
   ctx.save();
+  ctx.globalAlpha = 0.6;
+  ctx.save();
   ctx.beginPath();
   ctx.arc(W / 2, H / 2, rad, 0, Math.PI * 2);
   ctx.clip();
@@ -104,6 +106,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     ctx.lineTo(Math.cos(a) * (rad + len), Math.sin(a) * (rad + len));
     ctx.stroke();
   }
+  ctx.restore();
   ctx.restore();
 
   ctx.strokeStyle = '#7fff9f';
