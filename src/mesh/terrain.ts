@@ -83,19 +83,19 @@ export function buildTerrain(
   for (let a = 0; a < nx; a++) {
     const aL = a > 0 ? a - 1 : 0,
       aR = a < nx - 1 ? a + 1 : nx - 1;
+    const dx = (xs[aR] - xs[aL]) * 0.5;
     for (let b = 0; b < nz; b++) {
       const bB = b > 0 ? b - 1 : 0,
         bF = b < nz - 1 ? b + 1 : nz - 1;
       const i = a * nz + b;
-      const dxN = Math.max((mx[aR * nz + b] - mx[aL * nz + b]) * 0.5, 1);
-      const dzN = Math.max((mz[a * nz + bF] - mz[a * nz + bB]) * 0.5, 1);
+      const dz = (zs[bF] - zs[bB]) * 0.5;
       const x = mx[i],
         z = mz[i],
         h = mh[i];
       const nrm = norm([
-        -(mh[aR * nz + b] - mh[aL * nz + b]) / dxN,
+        -(mh[aR * nz + b] - mh[aL * nz + b]) / dx,
         1,
-        -(mh[a * nz + bF] - mh[a * nz + bB]) / dzN,
+        -(mh[a * nz + bF] - mh[a * nz + bB]) / dz,
       ]);
       const shade = AMB + (1 - AMB) * Math.max(0, dot(nrm, L));
       const col = terrainColor(h, shade, x, z, 1 - nrm[1]);
@@ -120,7 +120,6 @@ export function buildTerrain(
         i10 = (a + 1) * nz + b;
       const i11 = (a + 1) * nz + b + 1,
         i01 = a * nz + b + 1;
-      if (mx[i00] === mx[i10] || mz[i00] === mz[i01]) continue;
       if (
         !quadVisible(
           pl,
