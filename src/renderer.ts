@@ -1,3 +1,4 @@
+import { buildBirds } from './mesh/birds.ts';
 import { FOG, frustumPlanes, L, type MeshCtx, makeProgram, TINT } from './mesh/common.ts';
 import {
   buildPlane,
@@ -40,50 +41,6 @@ const FS_MAIN = [
   '  float t = clamp((length(vVP) - 1800.0) / 4600.0, 0.0, 0.95);',
   '  vec3 c = mix(vCol.rgb, uFog, t);',
   '  gl_FragColor = vec4(c, vCol.a);',
-  '}',
-].join('\n');
-
-const VS_WATER = [
-  'attribute vec3 aPos;',
-  'attribute vec4 aCol;',
-  'uniform mat4 uView;',
-  'uniform mat4 uProj;',
-  'uniform vec3 uOrigin;',
-  'varying vec4 vCol;',
-  'varying mediump vec3 vVP;',
-  'varying highp vec3 vWP;',
-  'void main() {',
-  '  vec4 vp = uView * vec4(aPos, 1.0);',
-  '  vVP = vp.xyz;',
-  '  vWP = aPos - uOrigin;',
-  '  gl_Position = uProj * vp;',
-  '  vCol = aCol;',
-  '}',
-].join('\n');
-
-const FS_WATER = [
-  'precision mediump float;',
-  'varying vec4 vCol;',
-  'varying mediump vec3 vVP;',
-  'varying highp vec3 vWP;',
-  'uniform float uTime;',
-  'uniform vec2 uSunXZ;',
-  'uniform vec3 uFog;',
-  'void main() {',
-  '  float depth = vCol.a * 60.0;',
-  '  vec3 c = vCol.rgb;',
-  '  float shore = clamp(1.0 - depth / 4.0, 0.0, 1.0);',
-  '  float rip = 0.5 + 0.5 * sin(vWP.x * 0.035 + vWP.z * 0.028 - uTime * 1.1);',
-  '  float foam = shore * smoothstep(0.62, 1.0, rip);',
-  '  c = mix(c, vec3(0.93, 0.96, 0.97), foam * 0.55);',
-  '  float sun = max(0.0, dot(normalize(vVP.xz + vec2(0.001, 0.001)), uSunXZ));',
-  '  float g = pow(sun, 90.0) * (0.6 + 0.4 * sin(vWP.x * 0.03 - vWP.z * 0.02 + uTime * 1.1));',
-  '  c += g * 0.35 * vec3(1.0, 0.95, 0.75) * (1.0 - shore * 0.6);',
-  '  float t = clamp((length(vVP) - 1800.0) / 4600.0, 0.0, 0.95);',
-  '  c = mix(c, uFog, t);',
-  '  float a = mix(0.55, 0.97, clamp(depth / 22.0, 0.0, 1.0));',
-  '  a = max(a, foam * 0.7);',
-  '  gl_FragColor = vec4(c, a);',
   '}',
 ].join('\n');
 
@@ -139,20 +96,11 @@ export class Renderer implements MeshCtx {
   U: Vec3 = [0, 1, 0];
   progMain!: WebGLProgram;
   progSpr!: WebGLProgram;
-  progW!: WebGLProgram;
   aMainPos!: number;
   aMainCol!: number;
   uMainView!: WebGLUniformLocation | null;
   uMainProj!: WebGLUniformLocation | null;
   uMainFog!: WebGLUniformLocation | null;
-  aWPos!: number;
-  aWCol!: number;
-  uWView!: WebGLUniformLocation | null;
-  uWProj!: WebGLUniformLocation | null;
-  uWTime!: WebGLUniformLocation | null;
-  uWOrigin!: WebGLUniformLocation | null;
-  uWSunXZ!: WebGLUniformLocation | null;
-  uWFog!: WebGLUniformLocation | null;
   aSprPos!: number;
   aSprUV!: number;
   aSprA!: number;
@@ -164,11 +112,9 @@ export class Renderer implements MeshCtx {
   bufBlend!: WebGLBuffer;
   bufSpr!: WebGLBuffer;
   bufIdx!: WebGLBuffer;
-  bufWater!: WebGLBuffer;
   opaqueData!: Float32Array;
   blendData!: Float32Array;
   sprData!: Float32Array;
-  waterData!: Float32Array;
   idxData!: Uint16Array;
   texPuff!: WebGLTexture;
   texFire!: WebGLTexture;
@@ -210,16 +156,6 @@ export class Renderer implements MeshCtx {
     this.uMainProj = gl.getUniformLocation(this.progMain, 'uProj');
     this.uMainFog = gl.getUniformLocation(this.progMain, 'uFog');
 
-    this.progW = makeProgram(gl, VS_WATER, FS_WATER);
-    this.aWPos = gl.getAttribLocation(this.progW, 'aPos');
-    this.aWCol = gl.getAttribLocation(this.progW, 'aCol');
-    this.uWView = gl.getUniformLocation(this.progW, 'uView');
-    this.uWProj = gl.getUniformLocation(this.progW, 'uProj');
-    this.uWTime = gl.getUniformLocation(this.progW, 'uTime');
-    this.uWOrigin = gl.getUniformLocation(this.progW, 'uOrigin');
-    this.uWSunXZ = gl.getUniformLocation(this.progW, 'uSunXZ');
-    this.uWFog = gl.getUniformLocation(this.progW, 'uFog');
-
     this.progSpr = makeProgram(gl, VS_SPR, FS_SPR);
     this.aSprPos = gl.getAttribLocation(this.progSpr, 'aPos');
     this.aSprUV = gl.getAttribLocation(this.progSpr, 'aUV');
@@ -233,12 +169,10 @@ export class Renderer implements MeshCtx {
     this.bufBlend = gl.createBuffer()!;
     this.bufSpr = gl.createBuffer()!;
     this.bufIdx = gl.createBuffer()!;
-    this.bufWater = gl.createBuffer()!;
 
     this.opaqueData = new Float32Array(70000 * 7);
     this.blendData = new Float32Array(4000 * 7);
     this.sprData = new Float32Array(6000 * 6);
-    this.waterData = new Float32Array(3000 * 7);
     this.idxData = new Uint16Array(130000);
 
     this.texPuff = this.makeTexture(this.makePuffSprites()[0]);
@@ -528,8 +462,6 @@ export class Renderer implements MeshCtx {
     const sun = this.project([cam[0] + L[0] * 9000, cam[1] + L[1] * 9000, cam[2] + L[2] * 9000]);
     gl.disableVertexAttribArray(this.aMainPos);
     gl.disableVertexAttribArray(this.aMainCol);
-    gl.disableVertexAttribArray(this.aWPos);
-    gl.disableVertexAttribArray(this.aWCol);
     gl.disableVertexAttribArray(this.aSprPos);
     gl.disableVertexAttribArray(this.aSprUV);
     gl.disableVertexAttribArray(this.aSprA);
@@ -543,12 +475,10 @@ export class Renderer implements MeshCtx {
     const pl = frustumPlanes(view, proj);
     let k = 0;
     [o, k] = buildTerrain(this, world, plane, pl, od, o, this.idxData, k);
-    const kT = k;
-    const [wo, kTW] = buildWater(this, world, plane, pl, this.waterData, this.idxData, k);
-    const kW = kTW - kT;
-    k = kTW;
+    [o, k] = buildWater(this, world, plane, pl, od, o, this.idxData, k);
     const indexed = o / 7;
     o = buildTrees(this, plane, cam, od, o);
+    o = buildBirds(this, world, plane, time, od, o);
     o = buildRings(this, world, cam, time, od, o, false);
     if (!cockpit) {
       o = buildPlane(this, plane, this.planeMesh, od, o);
@@ -558,7 +488,7 @@ export class Renderer implements MeshCtx {
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufIdx);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.idxData.subarray(0, k), gl.STREAM_DRAW);
-    this.drawMain(view, proj, this.bufOpaque, od, o / 7, kT, indexed);
+    this.drawMain(view, proj, this.bufOpaque, od, o / 7, k, indexed);
 
     let b = 0;
     const bd = this.blendData;
@@ -568,7 +498,6 @@ export class Renderer implements MeshCtx {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    if (kW) this.drawWater(view, proj, time, plane, wo, kW, kT);
     this.drawMain(view, proj, this.bufBlend, bd, b / 7, 0, b / 7);
 
     this.updateParticles(dt);
@@ -603,14 +532,13 @@ export class Renderer implements MeshCtx {
 
     const sprVerts = sprFireEnd / 6;
     let calls = 0;
-    if (kT) calls++;
+    if (k) calls++;
     if (o / 7 > indexed) calls++;
-    if (kW) calls++;
     if (b) calls++;
     if (sprFireEnd > 0) calls++;
     if (sprFireEnd > sprPuffEnd) calls++;
-    this.statVerts = o / 7 + wo / 7 + b / 7 + sprVerts;
-    this.statTris = (kT + kW) / 3 + (o / 7 - indexed) / 3 + b / 21 + (sprVerts * 2) / 3;
+    this.statVerts = o / 7 + b / 7 + sprVerts;
+    this.statTris = k / 3 + (o / 7 - indexed) / 3 + b / 21 + (sprVerts * 2) / 3;
     this.statCalls = calls;
 
     this.ctx.fillStyle = this.vignette;
@@ -643,32 +571,5 @@ export class Renderer implements MeshCtx {
       gl.drawElements(gl.TRIANGLES, idxCount, gl.UNSIGNED_SHORT, 0);
     }
     if (count > indexedVerts) gl.drawArrays(gl.TRIANGLES, indexedVerts, count - indexedVerts);
-  }
-
-  drawWater(
-    view: Float32Array,
-    proj: Float32Array,
-    time: number,
-    plane: Plane,
-    verts: number,
-    idxCount: number,
-    idxOff: number,
-  ) {
-    const gl = this.gl!;
-    gl.useProgram(this.progW);
-    gl.uniformMatrix4fv(this.uWView, false, view);
-    gl.uniformMatrix4fv(this.uWProj, false, proj);
-    gl.uniform1f(this.uWTime, time % 5.7123);
-    gl.uniform3f(this.uWOrigin, plane.x, plane.y, plane.z);
-    const sl = Math.hypot(L[0], L[2]) || 1;
-    gl.uniform2f(this.uWSunXZ, L[0] / sl, L[2] / sl);
-    gl.uniform3f(this.uWFog, FOG[0], FOG[1], FOG[2]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.bufWater);
-    gl.bufferData(gl.ARRAY_BUFFER, this.waterData.subarray(0, verts), gl.STREAM_DRAW);
-    gl.enableVertexAttribArray(this.aWPos);
-    gl.vertexAttribPointer(this.aWPos, 3, gl.FLOAT, false, 28, 0);
-    gl.enableVertexAttribArray(this.aWCol);
-    gl.vertexAttribPointer(this.aWCol, 4, gl.FLOAT, false, 28, 12);
-    gl.drawElements(gl.TRIANGLES, idxCount, gl.UNSIGNED_SHORT, idxOff * 2);
   }
 }

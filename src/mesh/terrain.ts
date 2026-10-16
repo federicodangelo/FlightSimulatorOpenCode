@@ -113,6 +113,7 @@ export function buildWater(
   plane: Plane,
   pl: Float32Array,
   d: Float32Array,
+  o: number,
   idx: Uint16Array,
   k: number,
 ): [number, number] {
@@ -123,12 +124,11 @@ export function buildWater(
     iz1 = Math.ceil((plane.z + VIEW) / step);
   const nx = ix1 - ix0 + 1,
     nz = iz1 - iz0 + 1;
-  let o = 0;
+  const vbase = o / 7;
   for (let ix = ix0; ix <= ix1; ix++) {
     for (let iz = iz0; iz <= iz1; iz++) {
       const x = ix * step,
         z = iz * step;
-      const depth = Math.min(60, Math.max(0, -terrainHeight(x, z)));
       const col = waterColor();
       const sh = shadowFactor(world, x, z);
       o = ctx.pushV(
@@ -140,7 +140,7 @@ export function buildWater(
         (col[0] / 255) * sh,
         (col[1] / 255) * sh,
         (col[2] / 255) * sh,
-        depth / 60,
+        1,
       );
     }
   }
@@ -151,10 +151,10 @@ export function buildWater(
         z0 = (iz0 + b) * step,
         z1 = z0 + step;
       if (!quadVisible(pl, x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1)) continue;
-      const v00 = a * nz + b,
-        v10 = (a + 1) * nz + b;
-      const v11 = (a + 1) * nz + b + 1,
-        v01 = a * nz + b + 1;
+      const v00 = vbase + a * nz + b,
+        v10 = vbase + (a + 1) * nz + b;
+      const v11 = vbase + (a + 1) * nz + b + 1,
+        v01 = vbase + a * nz + b + 1;
       idx[k++] = v00;
       idx[k++] = v10;
       idx[k++] = v11;

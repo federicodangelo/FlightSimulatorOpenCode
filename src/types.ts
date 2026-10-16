@@ -55,4 +55,14 @@ export interface Particle {
   kind: number;
 }
 
+export interface Flock {
+  x: number;
+  z: number;
+  y: number;
+  a: number;
+  spd: number;
+  n: number;
+  ph: number[];
+}
+
 export type GameState = 'menu' | 'demo' | 'playing' | 'paused';
