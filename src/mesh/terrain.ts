@@ -112,7 +112,6 @@ export function buildWater(
   world: World,
   plane: Plane,
   pl: Float32Array,
-  time: number,
   d: Float32Array,
   idx: Uint16Array,
   k: number,
@@ -130,7 +129,7 @@ export function buildWater(
       const x = ix * step,
         z = iz * step;
       const depth = Math.min(60, Math.max(0, -terrainHeight(x, z)));
-      const col = waterColor(x, z, time);
+      const col = waterColor();
       const sh = shadowFactor(world, x, z);
       o = ctx.pushV(
         d,

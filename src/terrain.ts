@@ -29,7 +29,6 @@ export function terrainColor(h: number, shade: number, x: number, z: number, slo
   return [mix(0) * shade * vary, mix(1) * shade * vary, mix(2) * shade * vary];
 }
 
-export function waterColor(x: number, z: number, time: number): Vec3 {
-  const s = Math.sin(time * 1.2 + x * 0.09 + z * 0.07);
-  return [38 + 14 * s, 92 + 18 * s, 160 + 22 * s];
+export function waterColor(): Vec3 {
+  return [40, 95, 165];
 }
