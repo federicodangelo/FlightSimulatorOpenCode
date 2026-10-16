@@ -24,6 +24,74 @@ export function makeProgram(gl: WebGLRenderingContext, vs: string, fs: string): 
   return p;
 }
 
+export function frustumPlanes(view: Float32Array, proj: Float32Array): Float32Array {
+  const m = new Float32Array(16);
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 4; r++)
+      m[c * 4 + r] =
+        proj[r] * view[c * 4] +
+        proj[4 + r] * view[c * 4 + 1] +
+        proj[8 + r] * view[c * 4 + 2] +
+        proj[12 + r] * view[c * 4 + 3];
+  const pl = new Float32Array(24);
+  const rows = [
+    [3, 0, 1],
+    [3, 0, -1],
+    [3, 1, 1],
+    [3, 1, -1],
+    [3, 2, 1],
+    [3, 2, -1],
+  ];
+  for (let i = 0; i < 6; i++) {
+    const [ra, rb, s] = rows[i];
+    let a = m[ra] + s * m[rb],
+      b = m[4 + ra] + s * m[4 + rb],
+      c = m[8 + ra] + s * m[8 + rb],
+      d = m[12 + ra] + s * m[12 + rb];
+    const l = Math.hypot(a, b, c) || 1;
+    a /= l;
+    b /= l;
+    c /= l;
+    d /= l;
+    pl[i * 4] = a;
+    pl[i * 4 + 1] = b;
+    pl[i * 4 + 2] = c;
+    pl[i * 4 + 3] = d;
+  }
+  return pl;
+}
+
+export function quadVisible(
+  pl: Float32Array,
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+  x2: number,
+  y2: number,
+  z2: number,
+  x3: number,
+  y3: number,
+  z3: number,
+): boolean {
+  for (let i = 0; i < 6; i++) {
+    const a = pl[i * 4],
+      b = pl[i * 4 + 1],
+      c = pl[i * 4 + 2],
+      d = pl[i * 4 + 3];
+    if (
+      a * x0 + b * y0 + c * z0 + d < 0 &&
+      a * x1 + b * y1 + c * z1 + d < 0 &&
+      a * x2 + b * y2 + c * z2 + d < 0 &&
+      a * x3 + b * y3 + c * z3 + d < 0
+    )
+      return false;
+  }
+  return true;
+}
+
 export interface MeshCtx {
   pushV(
     d: Float32Array,
@@ -47,7 +115,6 @@ export interface MeshCtx {
     a: number,
   ): number;
   fogT(d: number): number;
-  fogCol(rgb: Vec3, d: number): Vec3;
   R: Vec3;
   U: Vec3;
   F: Vec3;

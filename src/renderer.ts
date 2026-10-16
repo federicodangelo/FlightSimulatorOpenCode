@@ -1,4 +1,4 @@
-import { L, type MeshCtx, makeProgram } from './mesh/common.ts';
+import { frustumPlanes, L, type MeshCtx, makeProgram } from './mesh/common.ts';
 import {
   buildPlane,
   buildPropBlades,
@@ -22,8 +22,11 @@ const VS_MAIN = [
   'uniform mat4 uView;',
   'uniform mat4 uProj;',
   'varying vec4 vCol;',
+  'varying mediump vec3 vVP;',
   'void main() {',
-  '  gl_Position = uProj * uView * vec4(aPos, 1.0);',
+  '  vec4 vp = uView * vec4(aPos, 1.0);',
+  '  vVP = vp.xyz;',
+  '  gl_Position = uProj * vp;',
   '  vCol = aCol;',
   '}',
 ].join('\n');
@@ -31,7 +34,12 @@ const VS_MAIN = [
 const FS_MAIN = [
   'precision mediump float;',
   'varying vec4 vCol;',
-  'void main() { gl_FragColor = vCol; }',
+  'varying mediump vec3 vVP;',
+  'void main() {',
+  '  float t = clamp((length(vVP) - 1000.0) / 2400.0, 0.0, 0.95);',
+  '  vec3 c = mix(vCol.rgb, vec3(0.7843, 0.8706, 0.9333), t);',
+  '  gl_FragColor = vec4(c, vCol.a);',
+  '}',
 ].join('\n');
 
 const VS_SPR = [
@@ -98,9 +106,11 @@ export class Renderer implements MeshCtx {
   bufOpaque!: WebGLBuffer;
   bufBlend!: WebGLBuffer;
   bufSpr!: WebGLBuffer;
+  bufIdx!: WebGLBuffer;
   opaqueData!: Float32Array;
   blendData!: Float32Array;
   sprData!: Float32Array;
+  idxData!: Uint16Array;
   texPuff!: WebGLTexture;
   texFire!: WebGLTexture;
   sky!: Sky;
@@ -148,10 +158,12 @@ export class Renderer implements MeshCtx {
     this.bufOpaque = gl.createBuffer()!;
     this.bufBlend = gl.createBuffer()!;
     this.bufSpr = gl.createBuffer()!;
+    this.bufIdx = gl.createBuffer()!;
 
     this.opaqueData = new Float32Array(70000 * 7);
     this.blendData = new Float32Array(4000 * 7);
     this.sprData = new Float32Array(6000 * 6);
+    this.idxData = new Uint16Array(60000);
 
     this.texPuff = this.makeTexture(this.makePuffSprites()[0]);
     this.texFire = this.makeTexture(this.makeFireSprite());
@@ -296,11 +308,6 @@ export class Renderer implements MeshCtx {
 
   fogT(d: number): number {
     return clamp((d - 1000) / 2400, 0, 0.95);
-  }
-
-  fogCol(rgb: Vec3, d: number): Vec3 {
-    const t = this.fogT(d);
-    return [rgb[0] + (200 - rgb[0]) * t, rgb[1] + (222 - rgb[1]) * t, rgb[2] + (238 - rgb[2]) * t];
   }
 
   buildView(): Float32Array {
@@ -455,8 +462,11 @@ export class Renderer implements MeshCtx {
 
     let o = 0;
     const od = this.opaqueData;
-    o = buildTerrain(this, plane, cam, od, o);
-    o = buildWater(this, plane, cam, time, od, o);
+    const pl = frustumPlanes(view, proj);
+    let k = 0;
+    [o, k] = buildTerrain(this, plane, pl, od, o, this.idxData, k);
+    [o, k] = buildWater(this, plane, pl, time, od, o, this.idxData, k);
+    const indexed = o / 7;
     o = buildTrees(this, plane, cam, od, o);
     o = buildRings(this, world, cam, time, od, o, false);
     if (!cockpit) {
@@ -465,7 +475,7 @@ export class Renderer implements MeshCtx {
     } else {
       o = buildPropBlades(this, plane, od, o);
     }
-    this.drawMain(view, proj, this.bufOpaque, od, o / 7);
+    this.drawMain(view, proj, this.bufOpaque, od, o / 7, k, indexed);
 
     let b = 0;
     const bd = this.blendData;
@@ -475,7 +485,7 @@ export class Renderer implements MeshCtx {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    this.drawMain(view, proj, this.bufBlend, bd, b / 7);
+    this.drawMain(view, proj, this.bufBlend, bd, b / 7, 0, b / 7);
 
     this.updateParticles(dt);
     let s = 0;
@@ -516,8 +526,10 @@ export class Renderer implements MeshCtx {
     buf: WebGLBuffer,
     data: Float32Array,
     count: number,
+    idxCount: number,
+    indexedVerts: number,
   ) {
-    if (!count) return;
+    if (!count && !idxCount) return;
     const gl = this.gl!;
     gl.useProgram(this.progMain);
     gl.uniformMatrix4fv(this.uMainView, false, view);
@@ -528,6 +540,11 @@ export class Renderer implements MeshCtx {
     gl.vertexAttribPointer(this.aMainPos, 3, gl.FLOAT, false, 28, 0);
     gl.enableVertexAttribArray(this.aMainCol);
     gl.vertexAttribPointer(this.aMainCol, 4, gl.FLOAT, false, 28, 12);
-    gl.drawArrays(gl.TRIANGLES, 0, count);
+    if (idxCount) {
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufIdx);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.idxData.subarray(0, idxCount), gl.STREAM_DRAW);
+      gl.drawElements(gl.TRIANGLES, idxCount, gl.UNSIGNED_SHORT, 0);
+    }
+    if (count > indexedVerts) gl.drawArrays(gl.TRIANGLES, indexedVerts, count - indexedVerts);
   }
 }
