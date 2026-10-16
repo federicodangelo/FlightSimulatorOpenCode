@@ -48,6 +48,7 @@ export function buildTerrain(
     for (let b = 0; b < nz; b++) hgt[a * nz + b] = terrainHeight(xs[a], zs[b]);
 
   const vbase = o / 7;
+  if (vbase + nx * nz > 65536) throw new Error('terrain exceeds 16-bit index range');
   for (let a = 0; a < nx; a++) {
     const aL = a > 0 ? a - 1 : 0,
       aR = a < nx - 1 ? a + 1 : nx - 1;
@@ -92,6 +93,7 @@ export function buildTerrain(
       const h11 = hgt[(a + 1) * nz + b + 1],
         h01 = hgt[a * nz + b + 1];
       if (!quadVisible(pl, x0, h00, z0, x1, h10, z0, x1, h11, z1, x0, h01, z1)) continue;
+      if (k + 6 > idx.length) throw new Error('index buffer overflow');
       const v00 = vbase + a * nz + b,
         v10 = vbase + (a + 1) * nz + b;
       const v11 = vbase + (a + 1) * nz + b + 1,
@@ -125,6 +127,7 @@ export function buildWater(
   const nx = ix1 - ix0 + 1,
     nz = iz1 - iz0 + 1;
   const vbase = o / 7;
+  if (vbase + nx * nz > 65536) throw new Error('water exceeds 16-bit index range');
   for (let ix = ix0; ix <= ix1; ix++) {
     for (let iz = iz0; iz <= iz1; iz++) {
       const x = ix * step,
@@ -151,6 +154,7 @@ export function buildWater(
         z0 = (iz0 + b) * step,
         z1 = z0 + step;
       if (!quadVisible(pl, x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1)) continue;
+      if (k + 6 > idx.length) throw new Error('index buffer overflow');
       const v00 = vbase + a * nz + b,
         v10 = vbase + (a + 1) * nz + b;
       const v11 = vbase + (a + 1) * nz + b + 1,

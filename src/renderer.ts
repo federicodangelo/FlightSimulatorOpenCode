@@ -382,6 +382,7 @@ export class Renderer implements MeshCtx {
     b: number,
     a: number,
   ): number {
+    if (o + 7 > d.length) throw new Error('vertex buffer overflow');
     d[o] = x;
     d[o + 1] = y;
     d[o + 2] = z;
@@ -402,6 +403,7 @@ export class Renderer implements MeshCtx {
     v: number,
     a: number,
   ): number {
+    if (o + 6 > d.length) throw new Error('sprite buffer overflow');
     d[o] = x;
     d[o + 1] = y;
     d[o + 2] = z;
