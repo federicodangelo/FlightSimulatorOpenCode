@@ -75,6 +75,9 @@ export class Game {
     window.addEventListener('keyup', (e) => {
       this.keys[e.key.toLowerCase()] = false;
     });
+    window.addEventListener('blur', () => {
+      this.keys = {};
+    });
 
     this.ui = new UI();
 
