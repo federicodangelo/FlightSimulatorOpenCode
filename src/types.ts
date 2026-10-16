@@ -49,4 +49,4 @@ export interface Particle {
   kind: number;
 }
 
-export type GameState = 'menu' | 'playing' | 'paused';
+export type GameState = 'menu' | 'demo' | 'playing' | 'paused';

@@ -60,6 +60,7 @@ export class Game {
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
       if (k === 'escape') {
         if (this.settingsOpen) this.closeSettings();
+        else if (this.state === 'demo') this.toMenu();
         else this.togglePause();
       }
       if (k === 'r' && (this.state === 'playing' || this.crashed)) this.restart();
@@ -167,6 +168,18 @@ export class Game {
 
   restart() {
     this.startFlight();
+  }
+
+  startDemo() {
+    this.plane.reset();
+    this.world = new World(this.plane);
+    this.crashed = false;
+    this.settingsOpen = false;
+    this.state = 'demo';
+    this.renderer.camPos = null;
+    this.renderer.parts.length = 0;
+    this.renderer.shake = 0;
+    this.audio.silenceEngine();
   }
 
   togglePause() {
@@ -302,7 +315,7 @@ export class Game {
         }
       }
       if (this.helpTimer > 0) this.helpTimer -= dt;
-    } else if (this.state === 'menu') {
+    } else if (this.state === 'menu' || this.state === 'demo') {
       this.plane.update(dt, this.demoInput());
       this.world.update(dt, this.plane);
       if (this.plane.y < this.plane.groundHeight() + 3) this.plane.reset();

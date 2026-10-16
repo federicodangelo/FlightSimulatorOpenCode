@@ -206,7 +206,7 @@ function helpBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number)
 function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = BW + PAD * 2;
   const helpH = 28 + (HELP.length + HELP_FOOT.length) * LH;
-  const h = VPAD + 70 + 36 + 36 + (2 * BH + GAP) + 20 + helpH + VPAD;
+  const h = VPAD + 70 + 36 + 36 + (3 * BH + 2 * GAP) + 20 + helpH + VPAD;
   const cx = W / 2;
   const cy = H / 2;
   panel(ctx, cx, cy, w, h, false);
@@ -221,6 +221,12 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
     g.audio.init();
     g.audio.click();
     g.startFlight();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, 'Watch Demo')) {
+    g.audio.init();
+    g.audio.click();
+    g.startDemo();
   }
   y += BH + GAP;
   if (button(ctx, ui, cx, y, 'Settings')) {
@@ -331,6 +337,14 @@ function crashMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
 
 export function drawMenus(ctx: CanvasRenderingContext2D, W: number, H: number, g: Game) {
   if (!g.settingsOpen && g.state === 'playing' && !g.crashed) return;
+  if (g.state === 'demo' && !g.settingsOpen) {
+    ctx.font = `14px ${FONT}`;
+    ctx.fillStyle = 'rgba(143,176,204,0.75)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('ESC \u2014 back to menu', W / 2, H - 24);
+    return;
+  }
   ctx.fillStyle = 'rgba(8,12,20,0.35)';
   ctx.fillRect(0, 0, W, H);
   if (g.settingsOpen) settingsMenu(ctx, g.ui, g, W, H);
