@@ -2,10 +2,36 @@ import { dot, hash, norm, terrainHeight, treeSeed } from '../noise.ts';
 import type { Plane } from '../plane.ts';
 import { terrainColor, waterColor } from '../terrain.ts';
 import type { Vec3 } from '../types.ts';
+import type { World } from '../world.ts';
 import { AMB, gridAxis, L, type MeshCtx, quadVisible, TS, VIEW } from './common.ts';
+
+function shadowFactor(world: World, x: number, z: number): number {
+  const cx = Math.floor(x / 512),
+    cz = Math.floor(z / 512);
+  let f = 1;
+  for (let i = -1; i <= 1; i++)
+    for (let j = -1; j <= 1; j++) {
+      const list = world.shadowCells.get((cx + i) * 8192 + (cz + j));
+      if (!list) continue;
+      for (const idx of list) {
+        const ccx = world.shadowCircles[idx * 3],
+          ccz = world.shadowCircles[idx * 3 + 1],
+          r = world.shadowCircles[idx * 3 + 2];
+        const dx = x - ccx,
+          dz = z - ccz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < r * r) {
+          const s = 0.72 + 0.28 * (Math.sqrt(d2) / r);
+          if (s < f) f = s;
+        }
+      }
+    }
+  return f;
+}
 
 export function buildTerrain(
   ctx: MeshCtx,
+  world: World,
   plane: Plane,
   pl: Float32Array,
   d: Float32Array,
@@ -40,7 +66,18 @@ export function buildTerrain(
       ]);
       const shade = AMB + (1 - AMB) * Math.max(0, dot(n, L));
       const col = terrainColor(h, shade, x, z, 1 - n[1]);
-      o = ctx.pushV(d, o, x, h, z, col[0] / 255, col[1] / 255, col[2] / 255, 1);
+      const sh = shadowFactor(world, x, z);
+      o = ctx.pushV(
+        d,
+        o,
+        x,
+        h,
+        z,
+        (col[0] / 255) * sh,
+        (col[1] / 255) * sh,
+        (col[2] / 255) * sh,
+        1,
+      );
     }
   }
 
@@ -72,6 +109,7 @@ export function buildTerrain(
 
 export function buildWater(
   ctx: MeshCtx,
+  world: World,
   plane: Plane,
   pl: Float32Array,
   time: number,
@@ -93,7 +131,18 @@ export function buildWater(
         z = iz * step;
       const depth = Math.min(60, Math.max(0, -terrainHeight(x, z)));
       const col = waterColor(x, z, time);
-      o = ctx.pushV(d, o, x, 0, z, col[0] / 255, col[1] / 255, col[2] / 255, depth / 60);
+      const sh = shadowFactor(world, x, z);
+      o = ctx.pushV(
+        d,
+        o,
+        x,
+        0,
+        z,
+        (col[0] / 255) * sh,
+        (col[1] / 255) * sh,
+        (col[2] / 255) * sh,
+        depth / 60,
+      );
     }
   }
   for (let a = 0; a < nx - 1; a++) {

@@ -7,6 +7,8 @@ export const RING_PTS = [1, 2, 3, 5];
 export class World {
   clouds: Cloud[] = [];
   rings: Ring[] = [];
+  shadowCircles: Float32Array;
+  shadowCells: Map<number, number[]> = new Map();
   t = 0;
   private chainLeft = 0;
   private chainA = 0;
@@ -30,6 +32,19 @@ export class World {
         });
       }
       this.clouds.push({ x, y, z, puffs });
+    }
+    const circ: number[] = [];
+    for (const c of this.clouds)
+      for (const p of c.puffs) circ.push(c.x + p.dx, c.z + p.dz, p.r * 0.9);
+    this.shadowCircles = new Float32Array(circ);
+    for (let i = 0; i < circ.length; i += 3) {
+      const key = Math.floor(circ[i] / 512) * 8192 + Math.floor(circ[i + 1] / 512);
+      let list = this.shadowCells.get(key);
+      if (!list) {
+        list = [];
+        this.shadowCells.set(key, list);
+      }
+      list.push(i / 3);
     }
     for (let i = 0; i < 10; i++) {
       const r = {} as Ring;
