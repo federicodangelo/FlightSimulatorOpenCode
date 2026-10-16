@@ -295,9 +295,9 @@ function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number,
     g.toggleMute();
   }
   y += BH + GAP;
-  if (button(ctx, ui, cx, y, `FPS Counter: ${g.showFps ? 'On' : 'Off'}`)) {
+  if (button(ctx, ui, cx, y, `Render Stats: ${g.showStats ? 'On' : 'Off'}`)) {
     g.audio.click();
-    g.toggleFps();
+    g.toggleStats();
   }
   y += BH + GAP;
   if (button(ctx, ui, cx, y, 'Back', true)) {

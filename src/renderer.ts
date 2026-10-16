@@ -114,6 +114,9 @@ export class Renderer implements MeshCtx {
   texPuff!: WebGLTexture;
   texFire!: WebGLTexture;
   sky!: Sky;
+  statVerts = 0;
+  statTris = 0;
+  statCalls = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.cv = canvas;
@@ -515,6 +518,17 @@ export class Renderer implements MeshCtx {
         gl.drawArrays(gl.TRIANGLES, sprPuffEnd / 6, (sprFireEnd - sprPuffEnd) / 6);
       }
     }
+
+    const sprVerts = sprFireEnd / 6;
+    let calls = 0;
+    if (k) calls++;
+    if (o / 7 > indexed) calls++;
+    if (b) calls++;
+    if (sprFireEnd > 0) calls++;
+    if (sprFireEnd > sprPuffEnd) calls++;
+    this.statVerts = o / 7 + b / 7 + sprVerts;
+    this.statTris = k / 3 + (o / 7 - indexed) / 3 + b / 21 + (sprVerts * 2) / 3;
+    this.statCalls = calls;
 
     this.ctx.fillStyle = this.vignette;
     this.ctx.fillRect(0, 0, this.W, this.H);

@@ -1,5 +1,5 @@
 import { Audio } from './audio.ts';
-import { drawFps, drawHUD } from './hud.ts';
+import { drawHUD, drawStats } from './hud.ts';
 import { clamp, fbm, reseedTerrain, terrainHeight } from './noise.ts';
 import { Plane } from './plane.ts';
 import { Renderer } from './renderer.ts';
@@ -34,7 +34,7 @@ export class Game {
   invertY = true;
   settingsOpen = false;
   newBest = false;
-  showFps = false;
+  showStats = false;
   fps = 60;
   vaporAcc = 0;
   best = 0;
@@ -86,6 +86,7 @@ export class Game {
         units?: string;
         invertY?: boolean;
         muted?: boolean;
+        showStats?: boolean;
         showFps?: boolean;
       } | null;
       if (!s) return;
@@ -93,7 +94,8 @@ export class Game {
       if (s.units === 'm' || s.units === 'ft') this.units = s.units;
       if (typeof s.invertY === 'boolean') this.invertY = s.invertY;
       if (typeof s.muted === 'boolean') this.audio.setMuted(s.muted);
-      if (typeof s.showFps === 'boolean') this.showFps = s.showFps;
+      if (typeof s.showStats === 'boolean') this.showStats = s.showStats;
+      else if (typeof s.showFps === 'boolean') this.showStats = s.showFps;
     } catch {
       // keep defaults
     }
@@ -108,7 +110,7 @@ export class Game {
           units: this.units,
           invertY: this.invertY,
           muted: this.audio.muted,
-          showFps: this.showFps,
+          showStats: this.showStats,
         }),
       );
     } catch {
@@ -136,8 +138,8 @@ export class Game {
     this.saveSettings();
   }
 
-  toggleFps() {
-    this.showFps = !this.showFps;
+  toggleStats() {
+    this.showStats = !this.showStats;
     this.saveSettings();
   }
 
@@ -327,7 +329,7 @@ export class Game {
     this.renderer.render(this.plane, this.world, this.time, dt);
     if (this.state === 'playing' || this.crashed) drawHUD(this.renderer.ctx, this);
     drawMenus(this.renderer.ctx, this.renderer.W, this.renderer.H, this);
-    if (this.showFps) drawFps(this.renderer.ctx, this);
+    if (this.showStats) drawStats(this.renderer.ctx, this);
     this.ui.endFrame();
 
     requestAnimationFrame((t2) => this.loop(t2));

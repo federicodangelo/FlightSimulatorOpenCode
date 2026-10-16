@@ -4,16 +4,26 @@ import { rr } from './ui.ts';
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
-export function drawFps(ctx: CanvasRenderingContext2D, game: Game) {
+const fmtK = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`);
+
+export function drawStats(ctx: CanvasRenderingContext2D, game: Game) {
   const f = Math.round(game.fps);
+  const r = game.renderer;
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = 'bold 14px Consolas, monospace';
   ctx.shadowColor = 'rgba(0,0,0,0.6)';
   ctx.shadowBlur = 4;
+  ctx.font = 'bold 14px Consolas, monospace';
   ctx.fillStyle = f >= 50 ? '#7fff9f' : f >= 30 ? '#ffd24d' : '#ff5555';
-  ctx.fillText(`${f} FPS`, game.renderer.W / 2, 26);
+  ctx.fillText(`${f} FPS`, r.W / 2, 26);
+  ctx.font = '12px Consolas, monospace';
+  ctx.fillStyle = 'rgba(215,228,240,0.85)';
+  ctx.fillText(
+    `verts ${fmtK(r.statVerts)}  tris ${fmtK(Math.round(r.statTris))}  calls ${r.statCalls}`,
+    r.W / 2,
+    44,
+  );
   ctx.restore();
 }
 
