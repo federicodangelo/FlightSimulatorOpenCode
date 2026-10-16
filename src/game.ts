@@ -39,6 +39,7 @@ export class Game {
   tod = 0;
   fps = 60;
   vaporAcc = 0;
+  trailAcc = 0;
   best = 0;
   lastT = 0;
   ui: UI;
@@ -306,6 +307,18 @@ export class Game {
               p.z + p.R[2] * s * 7.2 + p.U[2] * 0.75 + p.F[2] * 0.9,
             );
           }
+        }
+      }
+      if (this.plane.v > 95) {
+        this.trailAcc += dt;
+        if (this.trailAcc > 0.06) {
+          this.trailAcc = 0;
+          const p = this.plane;
+          this.renderer.vapor(
+            p.x - p.F[0] * 6.4 + p.U[0] * -0.3,
+            p.y - p.F[1] * 6.4 + p.U[1] * -0.3,
+            p.z - p.F[2] * 6.4 + p.U[2] * -0.3,
+          );
         }
       }
       if (this.plane.isStalled()) {
