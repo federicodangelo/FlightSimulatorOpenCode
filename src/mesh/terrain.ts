@@ -29,19 +29,7 @@ function shadowFactor(world: World, x: number, z: number): number {
   return f;
 }
 
-const MORPH = 560;
-
-function coarseH(x: number, z: number, s: number): number {
-  const x0 = Math.floor(x / s) * s,
-    z0 = Math.floor(z / s) * s;
-  const tx = (x - x0) / s,
-    tz = (z - z0) / s;
-  const h00 = terrainHeight(x0, z0),
-    h10 = terrainHeight(x0 + s, z0);
-  const h01 = terrainHeight(x0, z0 + s),
-    h11 = terrainHeight(x0 + s, z0 + s);
-  return (h00 + (h10 - h00) * tx) * (1 - tz) + (h01 + (h11 - h01) * tx) * tz;
-}
+const MORPH = 280;
 
 export function buildTerrain(
   ctx: MeshCtx,
@@ -57,14 +45,16 @@ export function buildTerrain(
     zs = gridAxis(plane.z, VIEW, TS);
   const nx = xs.length,
     nz = zs.length;
-  const hgt = new Float32Array(nx * nz);
-  for (let a = 0; a < nx; a++)
-    for (let b = 0; b < nz; b++) hgt[a * nz + b] = terrainHeight(xs[a], zs[b]);
-
+  const n = nx * nz;
+  const mx = new Float32Array(n),
+    mz = new Float32Array(n),
+    mh = new Float32Array(n);
   for (let a = 0; a < nx; a++) {
-    const dx = xs[a] - plane.x;
+    const x0 = xs[a],
+      dx = x0 - plane.x;
     for (let b = 0; b < nz; b++) {
-      const dz = zs[b] - plane.z;
+      const z0 = zs[b],
+        dz = z0 - plane.z;
       const dd = Math.sqrt(dx * dx + dz * dz);
       let t = 0,
         s = 0;
@@ -75,10 +65,17 @@ export function buildTerrain(
         t = (dd - (LOD_B1 - MORPH)) / MORPH;
         s = TS * 4;
       }
-      if (t <= 0) continue;
       if (t > 1) t = 1;
       const i = a * nz + b;
-      hgt[i] += (coarseH(xs[a], zs[b], s) - hgt[i]) * t;
+      let x = x0,
+        z = z0;
+      if (t > 0) {
+        x = x0 + (Math.round(x0 / s) * s - x0) * t;
+        z = z0 + (Math.round(z0 / s) * s - z0) * t;
+      }
+      mx[i] = x;
+      mz[i] = z;
+      mh[i] = terrainHeight(x, z);
     }
   }
 
@@ -86,21 +83,22 @@ export function buildTerrain(
   for (let a = 0; a < nx; a++) {
     const aL = a > 0 ? a - 1 : 0,
       aR = a < nx - 1 ? a + 1 : nx - 1;
-    const dx = (xs[aR] - xs[aL]) * 0.5;
     for (let b = 0; b < nz; b++) {
       const bB = b > 0 ? b - 1 : 0,
         bF = b < nz - 1 ? b + 1 : nz - 1;
-      const dz = (zs[bF] - zs[bB]) * 0.5;
-      const x = xs[a],
-        z = zs[b];
-      const h = hgt[a * nz + b];
-      const n = norm([
-        -(hgt[aR * nz + b] - hgt[aL * nz + b]) / dx,
+      const i = a * nz + b;
+      const dxN = Math.max((mx[aR * nz + b] - mx[aL * nz + b]) * 0.5, 1);
+      const dzN = Math.max((mz[a * nz + bF] - mz[a * nz + bB]) * 0.5, 1);
+      const x = mx[i],
+        z = mz[i],
+        h = mh[i];
+      const nrm = norm([
+        -(mh[aR * nz + b] - mh[aL * nz + b]) / dxN,
         1,
-        -(hgt[a * nz + bF] - hgt[a * nz + bB]) / dz,
+        -(mh[a * nz + bF] - mh[a * nz + bB]) / dzN,
       ]);
-      const shade = AMB + (1 - AMB) * Math.max(0, dot(n, L));
-      const col = terrainColor(h, shade, x, z, 1 - n[1]);
+      const shade = AMB + (1 - AMB) * Math.max(0, dot(nrm, L));
+      const col = terrainColor(h, shade, x, z, 1 - nrm[1]);
       const sh = shadowFactor(world, x, z);
       o = ctx.pushV(
         d,
@@ -118,19 +116,33 @@ export function buildTerrain(
 
   for (let a = 0; a < nx - 1; a++) {
     for (let b = 0; b < nz - 1; b++) {
-      const x0 = xs[a],
-        x1 = xs[a + 1],
-        z0 = zs[b],
-        z1 = zs[b + 1];
-      const h00 = hgt[a * nz + b],
-        h10 = hgt[(a + 1) * nz + b];
-      const h11 = hgt[(a + 1) * nz + b + 1],
-        h01 = hgt[a * nz + b + 1];
-      if (!quadVisible(pl, x0, h00, z0, x1, h10, z0, x1, h11, z1, x0, h01, z1)) continue;
-      const v00 = vbase + a * nz + b,
-        v10 = vbase + (a + 1) * nz + b;
-      const v11 = vbase + (a + 1) * nz + b + 1,
-        v01 = vbase + a * nz + b + 1;
+      const i00 = a * nz + b,
+        i10 = (a + 1) * nz + b;
+      const i11 = (a + 1) * nz + b + 1,
+        i01 = a * nz + b + 1;
+      if (mx[i00] === mx[i10] || mz[i00] === mz[i01]) continue;
+      if (
+        !quadVisible(
+          pl,
+          mx[i00],
+          mh[i00],
+          mz[i00],
+          mx[i10],
+          mh[i10],
+          mz[i10],
+          mx[i11],
+          mh[i11],
+          mz[i11],
+          mx[i01],
+          mh[i01],
+          mz[i01],
+        )
+      )
+        continue;
+      const v00 = vbase + i00,
+        v10 = vbase + i10;
+      const v11 = vbase + i11,
+        v01 = vbase + i01;
       idx[k++] = v00;
       idx[k++] = v10;
       idx[k++] = v11;
