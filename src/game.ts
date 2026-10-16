@@ -40,9 +40,9 @@ export class Game {
     crashScore: HTMLElement;
     helpBox: HTMLElement;
     muteBtn: HTMLElement;
-    turbBtn: HTMLElement;
+    turbBtnMain: HTMLElement;
     turbBtnPause: HTMLElement;
-    unitsBtn: HTMLElement;
+    unitsBtnMain: HTMLElement;
     unitsBtnPause: HTMLElement;
     bestLine: HTMLElement;
   };
@@ -81,9 +81,9 @@ export class Game {
       crashScore: mustGetEl('crashScore'),
       helpBox: mustGetEl('helpBox'),
       muteBtn: mustGetEl('btnMute'),
-      turbBtn: mustGetEl('btnTurb'),
+      turbBtnMain: mustGetEl('btnTurbMain'),
       turbBtnPause: mustGetEl('btnTurbPause'),
-      unitsBtn: mustGetEl('btnUnits'),
+      unitsBtnMain: mustGetEl('btnUnitsMain'),
       unitsBtnPause: mustGetEl('btnUnitsPause'),
       bestLine: mustGetEl('bestLine'),
     };
@@ -123,7 +123,7 @@ export class Game {
       this.audio.click();
       this.toMenu();
     });
-    this.bind('btnTurb', () => {
+    this.bind('btnTurbMain', () => {
       this.audio.click();
       this.toggleTurbulence();
     });
@@ -131,7 +131,7 @@ export class Game {
       this.audio.click();
       this.toggleTurbulence();
     });
-    this.bind('btnUnits', () => {
+    this.bind('btnUnitsMain', () => {
       this.audio.click();
       this.toggleUnits();
     });
@@ -151,14 +151,14 @@ export class Game {
   toggleTurbulence() {
     this.turbulence = !this.turbulence;
     const label = `Turbulence: ${this.turbulence ? 'On' : 'Off'}`;
-    this.el.turbBtn.textContent = label;
+    this.el.turbBtnMain.textContent = label;
     this.el.turbBtnPause.textContent = label;
   }
 
   toggleUnits() {
     this.units = this.units === 'm' ? 'ft' : 'm';
     const label = `Units: ${this.units === 'm' ? 'Meters' : 'Feet'}`;
-    this.el.unitsBtn.textContent = label;
+    this.el.unitsBtnMain.textContent = label;
     this.el.unitsBtnPause.textContent = label;
   }
 
