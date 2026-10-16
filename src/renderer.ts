@@ -9,7 +9,7 @@ import {
 } from './mesh/plane-mesh.ts';
 import { buildRings } from './mesh/rings.ts';
 import { buildClouds, buildParticles } from './mesh/sprites.ts';
-import { buildTerrain, buildTrees } from './mesh/terrain.ts';
+import { buildTerrain, buildTrees, buildWater } from './mesh/terrain.ts';
 import { clamp, dot } from './noise.ts';
 import type { Plane } from './plane.ts';
 import { Sky } from './sky.ts';
@@ -455,7 +455,8 @@ export class Renderer implements MeshCtx {
 
     let o = 0;
     const od = this.opaqueData;
-    o = buildTerrain(this, plane, cam, time, od, o);
+    o = buildTerrain(this, plane, cam, od, o);
+    o = buildWater(this, plane, cam, time, od, o);
     o = buildTrees(this, plane, cam, od, o);
     o = buildRings(this, world, cam, time, od, o, false);
     if (!cockpit) {

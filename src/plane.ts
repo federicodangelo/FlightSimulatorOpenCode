@@ -100,6 +100,6 @@ export class Plane {
     return this.v < STALL;
   }
   groundHeight() {
-    return terrainHeight(this.x, this.z);
+    return Math.max(terrainHeight(this.x, this.z), 0);
   }
 }

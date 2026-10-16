@@ -8,7 +8,6 @@ export function buildTerrain(
   ctx: MeshCtx,
   plane: Plane,
   cam: Vec3,
-  time: number,
   d: Float32Array,
   o: number,
 ): number {
@@ -28,42 +27,20 @@ export function buildTerrain(
         x1 = x0 + TS,
         z0 = (iz0 + b) * TS,
         z1 = z0 + TS;
-      let h00 = hgt[a * nz + b],
+      const h00 = hgt[a * nz + b],
         h10 = hgt[(a + 1) * nz + b];
-      let h11 = hgt[(a + 1) * nz + b + 1],
+      const h11 = hgt[(a + 1) * nz + b + 1],
         h01 = hgt[a * nz + b + 1];
-      const ha = (h00 + h10 + h11 + h01) / 4;
-      const water = ha < 0;
-      let n: Vec3;
-      if (water) {
-        h00 = h10 = h11 = h01 = 0;
-        n = [0, 1, 0];
-      } else {
-        if (h00 < 0) h00 = 0;
-        if (h10 < 0) h10 = 0;
-        if (h11 < 0) h11 = 0;
-        if (h01 < 0) h01 = 0;
-        n = norm(cross([TS, h10 - h00, 0], [0, h01 - h00, TS]));
-        if (n[1] < 0) n = [-n[0], -n[1], -n[2]];
-      }
+      const n = norm(cross([TS, h10 - h00, 0], [0, h01 - h00, TS]));
+      if (n[1] < 0) n[1] = -n[1];
       const shade = 0.42 + 0.58 * Math.max(0, dot(n, L));
       const slope = 1 - n[1];
-      let cols: Vec3[];
-      if (water) {
-        cols = [
-          waterColor(x0, z0, time),
-          waterColor(x1, z0, time),
-          waterColor(x1, z1, time),
-          waterColor(x0, z1, time),
-        ];
-      } else {
-        cols = [
-          terrainColor(h00, shade, x0, z0, slope),
-          terrainColor(h10, shade, x1, z0, slope),
-          terrainColor(h11, shade, x1, z1, slope),
-          terrainColor(h01, shade, x0, z1, slope),
-        ];
-      }
+      const cols: Vec3[] = [
+        terrainColor(h00, shade, x0, z0, slope),
+        terrainColor(h10, shade, x1, z0, slope),
+        terrainColor(h11, shade, x1, z1, slope),
+        terrainColor(h01, shade, x0, z1, slope),
+      ];
       const P: Vec3[] = [
         [x0, h00, z0],
         [x1, h10, z0],
@@ -74,6 +51,49 @@ export function buildTerrain(
       for (let i = 0; i < 4; i++) {
         const dist = Math.hypot(P[i][0] - cam[0], P[i][1] - cam[1], P[i][2] - cam[2]);
         const fc = ctx.fogCol(cols[i], dist);
+        C.push([fc[0] / 255, fc[1] / 255, fc[2] / 255]);
+      }
+      o = ctx.pushV(d, o, P[0][0], P[0][1], P[0][2], C[0][0], C[0][1], C[0][2], 1);
+      o = ctx.pushV(d, o, P[1][0], P[1][1], P[1][2], C[1][0], C[1][1], C[1][2], 1);
+      o = ctx.pushV(d, o, P[2][0], P[2][1], P[2][2], C[2][0], C[2][1], C[2][2], 1);
+      o = ctx.pushV(d, o, P[0][0], P[0][1], P[0][2], C[0][0], C[0][1], C[0][2], 1);
+      o = ctx.pushV(d, o, P[2][0], P[2][1], P[2][2], C[2][0], C[2][1], C[2][2], 1);
+      o = ctx.pushV(d, o, P[3][0], P[3][1], P[3][2], C[3][0], C[3][1], C[3][2], 1);
+    }
+  }
+  return o;
+}
+
+export function buildWater(
+  ctx: MeshCtx,
+  plane: Plane,
+  cam: Vec3,
+  time: number,
+  d: Float32Array,
+  o: number,
+): number {
+  const step = 250;
+  const ix0 = Math.floor((plane.x - VIEW) / step),
+    ix1 = Math.ceil((plane.x + VIEW) / step);
+  const iz0 = Math.floor((plane.z - VIEW) / step),
+    iz1 = Math.ceil((plane.z + VIEW) / step);
+  for (let ix = ix0; ix < ix1; ix++) {
+    for (let iz = iz0; iz < iz1; iz++) {
+      const x0 = ix * step,
+        x1 = x0 + step,
+        z0 = iz * step,
+        z1 = z0 + step;
+      const P: Vec3[] = [
+        [x0, 0, z0],
+        [x1, 0, z0],
+        [x1, 0, z1],
+        [x0, 0, z1],
+      ];
+      const C: Vec3[] = [];
+      for (let i = 0; i < 4; i++) {
+        const col = waterColor(P[i][0], P[i][2], time);
+        const dist = Math.hypot(P[i][0] - cam[0], P[i][1] - cam[1], P[i][2] - cam[2]);
+        const fc = ctx.fogCol(col, dist);
         C.push([fc[0] / 255, fc[1] / 255, fc[2] / 255]);
       }
       o = ctx.pushV(d, o, P[0][0], P[0][1], P[0][2], C[0][0], C[0][1], C[0][2], 1);
