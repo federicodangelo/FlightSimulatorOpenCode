@@ -54,7 +54,8 @@ src/
   plane.ts          Flight model / physics
   terrain.ts        Procedural heightmap + coloring (value-noise fbm)
   noise.ts          Hash-based value noise + fbm
-  renderer.ts       WebGL 1 renderer, meshes, clouds, particles
+  renderer.ts       WebGL 1 renderer: GL state, camera, sky, particles
+  mesh/             Geometry builders (terrain, rings, plane mesh, sprites)
   hud.ts            2D canvas HUD (gauges, compass, minimap)
   world.ts          Rings + cloud placement
   audio.ts          WebAudio engine sound

@@ -1,6 +1,9 @@
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
-html, body {
+html,
+body {
   margin: 0;
   height: 100%;
   overflow: hidden;
@@ -9,16 +12,28 @@ html, body {
   color: #e8f2fb;
 }
 
-canvas#sky, canvas#scene, canvas#hud {
+canvas#sky,
+canvas#scene,
+canvas#hud {
   position: fixed;
   inset: 0;
   display: block;
 }
-canvas#sky { z-index: 1; }
-canvas#scene { z-index: 2; }
-canvas#hud { z-index: 3; pointer-events: none; }
+canvas#sky {
+  z-index: 1;
+}
+canvas#scene {
+  z-index: 2;
+}
+canvas#hud {
+  z-index: 3;
+  pointer-events: none;
+}
 
-.hidden { display: none !important; }
+.hidden {
+  /* biome-ignore lint/complexity/noImportantStyles: must override all other display rules */
+  display: none !important;
+}
 
 .menu {
   position: fixed;
@@ -63,7 +78,11 @@ canvas#hud { z-index: 3; pointer-events: none; }
   letter-spacing: 2px;
 }
 
-.btns { display: flex; flex-direction: column; gap: 10px; }
+.btns {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 
 .btn {
   padding: 11px 28px;
@@ -75,18 +94,26 @@ canvas#hud { z-index: 3; pointer-events: none; }
   font-family: inherit;
   letter-spacing: 1px;
   cursor: pointer;
-  transition: background 0.15s, transform 0.1s;
+  transition:
+    background 0.15s,
+    transform 0.1s;
 }
 
-.btn:hover { background: rgba(255, 255, 255, 0.16); }
-.btn:active { transform: scale(0.97); }
+.btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.btn:active {
+  transform: scale(0.97);
+}
 
 .btn.primary {
   background: linear-gradient(180deg, #2f80c8, #1c5a90);
   border-color: #4aa3e0;
 }
 
-.btn.primary:hover { background: linear-gradient(180deg, #3b92de, #24689f); }
+.btn.primary:hover {
+  background: linear-gradient(180deg, #3b92de, #24689f);
+}
 
 .help {
   margin-top: 20px;
@@ -99,7 +126,15 @@ canvas#hud { z-index: 3; pointer-events: none; }
   color: #b9cfe4;
 }
 
-.help b { color: #ffd97a; }
+.help b {
+  color: #ffd97a;
+}
 
-.panel.crash { border-color: rgba(255, 90, 90, 0.4); }
-.panel.crash .title { background: linear-gradient(180deg, #ff8a8a, #ffd0d0); -webkit-background-clip: text; background-clip: text; }
+.panel.crash {
+  border-color: rgba(255, 90, 90, 0.4);
+}
+.panel.crash .title {
+  background: linear-gradient(180deg, #ff8a8a, #ffd0d0);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
