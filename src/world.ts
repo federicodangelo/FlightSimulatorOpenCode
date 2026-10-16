@@ -1,5 +1,5 @@
 import { terrainHeight } from './noise.ts';
-import type { Plane } from './plane.ts';
+import { type Plane, STALL } from './plane.ts';
 import type { Cloud, CloudPuff, Flock, FogBank, RainZone, Ring } from './types.ts';
 
 export const RING_PTS = [1, 2, 3, 5];
@@ -168,16 +168,25 @@ export class World {
       }
     }
     let pts = 0;
+    const sink = plane.v < STALL ? (1 - plane.v / STALL) * 30 : 0;
+    const qx = plane.x - plane.F[0] * plane.v * dt,
+      qy = plane.y - (plane.F[1] * plane.v - sink) * dt,
+      qz = plane.z - plane.F[2] * plane.v * dt;
     for (const r of this.rings) {
       if (r.flash > 0) r.flash -= dt;
       if (r.amp > 0) r.y = r.baseY + Math.sin(this.t * r.spd + r.ph) * r.amp;
-      const dx = plane.x - r.x,
-        dz = plane.z - r.z;
-      const dd = dx * r.nx + dz * r.nz;
-      if (Math.abs(dd) < Math.max(12, plane.v * dt * 1.3)) {
-        const px = dx - dd * r.nx,
-          pz = dz - dd * r.nz;
-        if (Math.hypot(px, pz) < r.r && r.flash <= 0) {
+      const d1 = (plane.x - r.x) * r.nx + (plane.z - r.z) * r.nz;
+      const d0 = (qx - r.x) * r.nx + (qz - r.z) * r.nz;
+      if (d0 * d1 < 0 || (d0 === 0 && d1 === 0)) {
+        const t = d0 === 0 ? 0 : d0 / (d0 - d1);
+        const ix = qx + (plane.x - qx) * t,
+          iy = qy + (plane.y - qy) * t,
+          iz = qz + (plane.z - qz) * t;
+        const dx = ix - r.x,
+          dy = iy - r.y,
+          dz = iz - r.z;
+        const dd = dx * r.nx + dz * r.nz;
+        if (Math.hypot(dx - dd * r.nx, dy, dz - dd * r.nz) < r.r && r.flash <= 0) {
           r.flash = 1.5;
           this.spawnRing(r, plane);
           pts += RING_PTS[r.kind];
