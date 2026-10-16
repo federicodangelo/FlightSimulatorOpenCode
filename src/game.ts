@@ -4,6 +4,7 @@ import { fbm } from './noise.ts';
 import { Plane } from './plane.ts';
 import { Renderer } from './renderer.ts';
 import type { GameState, InputState } from './types.ts';
+import { drawMenus, UI } from './ui.ts';
 import { World } from './world.ts';
 
 function mustGetEl<T extends HTMLElement>(id: string): T {
@@ -32,23 +33,12 @@ export class Game {
   units: 'm' | 'ft' = 'm';
   invertY = true;
   settingsOpen = false;
-  settingsFrom: 'menu' | 'paused' = 'menu';
+  helpOpen = false;
+  newBest = false;
   vaporAcc = 0;
   best = 0;
   lastT = 0;
-  el: {
-    mainMenu: HTMLElement;
-    pauseMenu: HTMLElement;
-    crashOverlay: HTMLElement;
-    crashScore: HTMLElement;
-    helpBox: HTMLElement;
-    settingsMenu: HTMLElement;
-    muteBtn: HTMLElement;
-    turbBtn: HTMLElement;
-    unitsBtn: HTMLElement;
-    invertYBtn: HTMLElement;
-    bestLine: HTMLElement;
-  };
+  ui: UI;
 
   constructor() {
     this.renderer = new Renderer(mustGetEl('scene'));
@@ -81,87 +71,10 @@ export class Game {
       this.keys[e.key.toLowerCase()] = false;
     });
 
-    this.el = {
-      mainMenu: mustGetEl('mainMenu'),
-      pauseMenu: mustGetEl('pauseMenu'),
-      crashOverlay: mustGetEl('crashOverlay'),
-      crashScore: mustGetEl('crashScore'),
-      helpBox: mustGetEl('helpBox'),
-      settingsMenu: mustGetEl('settingsMenu'),
-      muteBtn: mustGetEl('btnMute'),
-      turbBtn: mustGetEl('btnTurb'),
-      unitsBtn: mustGetEl('btnUnits'),
-      invertYBtn: mustGetEl('btnInvertY'),
-      bestLine: mustGetEl('bestLine'),
-    };
-    this.el.bestLine.textContent = `best: ${this.best} rings`;
-
-    this.bind('btnStart', () => {
-      this.audio.init();
-      this.audio.click();
-      this.startFlight();
-    });
-    this.bind('btnHelp', () => {
-      this.audio.click();
-      this.el.helpBox.classList.toggle('hidden');
-    });
-    this.bind('btnMute', () => {
-      this.audio.setMuted(!this.audio.muted);
-      this.el.muteBtn.textContent = `Sound: ${this.audio.muted ? 'Off' : 'On'}`;
-      this.saveSettings();
-      this.audio.click();
-    });
-    this.bind('btnResume', () => {
-      this.audio.click();
-      this.resume();
-    });
-    this.bind('btnRestart', () => {
-      this.audio.click();
-      this.restart();
-    });
-    this.bind('btnQuit', () => {
-      this.audio.click();
-      this.toMenu();
-    });
-    this.bind('btnCrashRestart', () => {
-      this.audio.click();
-      this.restart();
-    });
-    this.bind('btnCrashMenu', () => {
-      this.audio.click();
-      this.toMenu();
-    });
-    this.bind('btnTurb', () => {
-      this.audio.click();
-      this.toggleTurbulence();
-    });
-    this.bind('btnUnits', () => {
-      this.audio.click();
-      this.toggleUnits();
-    });
-    this.bind('btnInvertY', () => {
-      this.audio.click();
-      this.toggleInvertY();
-    });
-    this.bind('btnSettingsMain', () => {
-      this.audio.click();
-      this.openSettings();
-    });
-    this.bind('btnSettingsPause', () => {
-      this.audio.click();
-      this.openSettings();
-    });
-    this.bind('btnSettingsBack', () => {
-      this.audio.click();
-      this.closeSettings();
-    });
+    this.ui = new UI();
 
     this.lastT = performance.now();
     requestAnimationFrame((t) => this.loop(t));
-  }
-
-  bind(id: string, fn: () => void) {
-    mustGetEl(id).addEventListener('click', fn);
   }
 
   loadSettings() {
@@ -198,44 +111,32 @@ export class Game {
     }
   }
 
-  syncSettingButtons() {
-    this.el.turbBtn.textContent = `Turbulence: ${this.turbulence ? 'On' : 'Off'}`;
-    this.el.unitsBtn.textContent = `Units: ${this.units === 'm' ? 'Meters' : 'Feet'}`;
-    this.el.invertYBtn.textContent = `Invert Y: ${this.invertY ? 'On' : 'Off'}`;
-    this.el.muteBtn.textContent = `Sound: ${this.audio.muted ? 'Off' : 'On'}`;
-  }
-
   toggleTurbulence() {
     this.turbulence = !this.turbulence;
-    this.el.turbBtn.textContent = `Turbulence: ${this.turbulence ? 'On' : 'Off'}`;
     this.saveSettings();
   }
 
   toggleUnits() {
     this.units = this.units === 'm' ? 'ft' : 'm';
-    this.el.unitsBtn.textContent = `Units: ${this.units === 'm' ? 'Meters' : 'Feet'}`;
     this.saveSettings();
   }
 
   toggleInvertY() {
     this.invertY = !this.invertY;
-    this.el.invertYBtn.textContent = `Invert Y: ${this.invertY ? 'On' : 'Off'}`;
+    this.saveSettings();
+  }
+
+  toggleMute() {
+    this.audio.setMuted(!this.audio.muted);
     this.saveSettings();
   }
 
   openSettings() {
-    this.settingsFrom = this.state === 'paused' ? 'paused' : 'menu';
     this.settingsOpen = true;
-    this.el.mainMenu.classList.add('hidden');
-    this.el.pauseMenu.classList.add('hidden');
-    this.el.settingsMenu.classList.remove('hidden');
   }
 
   closeSettings() {
     this.settingsOpen = false;
-    this.el.settingsMenu.classList.add('hidden');
-    if (this.settingsFrom === 'paused') this.el.pauseMenu.classList.remove('hidden');
-    else this.el.mainMenu.classList.remove('hidden');
   }
 
   startFlight() {
@@ -252,11 +153,8 @@ export class Game {
     this.renderer.camPos = null;
     this.renderer.parts.length = 0;
     this.renderer.shake = 0;
-    this.el.mainMenu.classList.add('hidden');
-    this.el.pauseMenu.classList.add('hidden');
-    this.el.crashOverlay.classList.add('hidden');
-    this.el.settingsMenu.classList.add('hidden');
     this.settingsOpen = false;
+    this.helpOpen = false;
   }
 
   restart() {
@@ -267,7 +165,6 @@ export class Game {
     if (this.state === 'playing' && !this.crashed) {
       this.state = 'paused';
       this.audio.silenceEngine();
-      this.el.pauseMenu.classList.remove('hidden');
     } else if (this.state === 'paused') {
       this.resume();
     }
@@ -275,7 +172,6 @@ export class Game {
 
   resume() {
     this.state = 'playing';
-    this.el.pauseMenu.classList.add('hidden');
   }
 
   toMenu() {
@@ -285,13 +181,8 @@ export class Game {
     this.renderer.camPos = null;
     this.renderer.parts.length = 0;
     this.renderer.viewMode = 'chase';
-    this.el.bestLine.textContent = `best: ${this.best} rings`;
     this.audio.silenceEngine();
-    this.el.pauseMenu.classList.add('hidden');
-    this.el.crashOverlay.classList.add('hidden');
-    this.el.settingsMenu.classList.add('hidden');
     this.settingsOpen = false;
-    this.el.mainMenu.classList.remove('hidden');
   }
 
   readInput(): InputState {
@@ -374,20 +265,15 @@ export class Game {
         this.audio.crash();
         this.audio.silenceEngine();
         this.renderer.explode(this.plane.x, this.plane.y, this.plane.z);
-        if (this.score > this.best) {
+        this.newBest = this.score > this.best;
+        if (this.newBest) {
           this.best = this.score;
           try {
             localStorage.setItem('skydrift_best', String(this.best));
           } catch {
             /* ignore */
           }
-          this.el.crashScore.textContent = `rings collected: ${this.score}  —  NEW BEST!`;
-        } else {
-          this.el.crashScore.textContent = `rings collected: ${this.score}  (best: ${this.best})`;
         }
-        this.el.bestLine.textContent = `best: ${this.best} rings`;
-        this.syncSettingButtons();
-        this.el.crashOverlay.classList.remove('hidden');
       }
       if (this.helpTimer > 0) this.helpTimer -= dt;
     } else if (this.state === 'menu') {
@@ -397,6 +283,8 @@ export class Game {
 
     this.renderer.render(this.plane, this.world, this.time, dt);
     if (this.state === 'playing' || this.crashed) drawHUD(this.renderer.ctx, this);
+    drawMenus(this.renderer.ctx, this.renderer.W, this.renderer.H, this);
+    this.ui.endFrame();
 
     requestAnimationFrame((t2) => this.loop(t2));
   }

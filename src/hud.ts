@@ -1,15 +1,6 @@
 import type { Game } from './game.ts';
 import type { Ring } from './types.ts';
-
-function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
+import { rr } from './ui.ts';
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
@@ -17,6 +8,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const plane = game.plane;
   const W = game.renderer.W,
     H = game.renderer.H;
+  ctx.textBaseline = 'alphabetic';
 
   ctx.fillStyle = 'rgba(10, 16, 24, 0.6)';
   rr(ctx, 14, 14, 180, 140, 10);

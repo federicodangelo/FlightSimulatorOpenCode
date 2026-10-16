@@ -1,0 +1,340 @@
+import type { Game } from './game.ts';
+
+const FONT = '"Segoe UI", system-ui, -apple-system, sans-serif';
+const BW = 280;
+const BH = 42;
+const GAP = 10;
+const PAD = 46;
+const VPAD = 38;
+const LH = 23;
+
+const HELP: [string, string][] = [
+  ['W / S', 'throttle up / down'],
+  ['\u2191 / \u2193', 'pitch (elevator)'],
+  ['\u2190 / \u2192', 'roll (ailerons)'],
+  ['A / D', 'rudder'],
+  ['C', 'chase / cockpit camera'],
+  ['ESC', 'pause menu'],
+  ['R', 'restart'],
+];
+const HELP_FOOT = [
+  'Fly through the golden rings fast for combo',
+  'multipliers. Don\u2019t stall. Don\u2019t crash.',
+];
+
+export function rr(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+export class UI {
+  mx = -1;
+  my = -1;
+  hoverAny = false;
+  private clicked = false;
+
+  constructor() {
+    window.addEventListener('mousemove', (e) => {
+      this.mx = e.clientX;
+      this.my = e.clientY;
+    });
+    window.addEventListener('click', () => {
+      this.clicked = true;
+    });
+  }
+
+  takeClick(): boolean {
+    if (!this.clicked) return false;
+    this.clicked = false;
+    return true;
+  }
+
+  endFrame(): void {
+    document.body.style.cursor = this.hoverAny ? 'pointer' : 'default';
+    this.hoverAny = false;
+    this.clicked = false;
+  }
+}
+
+function panel(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  crash: boolean,
+) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 60;
+  ctx.shadowOffsetY = 18;
+  rr(ctx, cx - w / 2, cy - h / 2, w, h, 16);
+  ctx.fillStyle = 'rgba(12,18,28,0.78)';
+  ctx.fill();
+  ctx.restore();
+  rr(ctx, cx - w / 2, cy - h / 2, w, h, 16);
+  ctx.strokeStyle = crash ? 'rgba(255,90,90,0.4)' : 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function spaced(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  y: number,
+  spacing: number,
+) {
+  let total = 0;
+  for (const ch of text) total += ctx.measureText(ch).width + spacing;
+  total -= spacing;
+  let x = cx - total / 2;
+  ctx.textAlign = 'left';
+  for (const ch of text) {
+    ctx.fillText(ch, x, y);
+    x += ctx.measureText(ch).width + spacing;
+  }
+}
+
+function title(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  y: number,
+  small: boolean,
+  crash: boolean,
+) {
+  const fs = small ? 26 : 44;
+  ctx.font = `800 ${fs}px ${FONT}`;
+  ctx.textBaseline = 'alphabetic';
+  const g = ctx.createLinearGradient(0, y - fs, 0, y);
+  if (crash) {
+    g.addColorStop(0, '#ff8a8a');
+    g.addColorStop(1, '#ffd0d0');
+  } else {
+    g.addColorStop(0, '#9fd0ff');
+    g.addColorStop(1, '#e8f2fb');
+  }
+  ctx.fillStyle = g;
+  spaced(ctx, text, cx, y, small ? 4 : 10);
+}
+
+function tag(ctx: CanvasRenderingContext2D, text: string, cx: number, y: number) {
+  ctx.font = `14px ${FONT}`;
+  ctx.fillStyle = '#8fb0cc';
+  ctx.textBaseline = 'alphabetic';
+  spaced(ctx, text, cx, y, 2);
+}
+
+function button(
+  ctx: CanvasRenderingContext2D,
+  ui: UI,
+  cx: number,
+  y: number,
+  label: string,
+  primary = false,
+): boolean {
+  const x = cx - BW / 2;
+  const hov = ui.mx >= x && ui.mx <= x + BW && ui.my >= y && ui.my <= y + BH;
+  if (hov) ui.hoverAny = true;
+  rr(ctx, x, y, BW, BH, 9);
+  if (primary) {
+    const g = ctx.createLinearGradient(0, y, 0, y + BH);
+    if (hov) {
+      g.addColorStop(0, '#3b92de');
+      g.addColorStop(1, '#24689f');
+    } else {
+      g.addColorStop(0, '#2f80c8');
+      g.addColorStop(1, '#1c5a90');
+    }
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = '#4aa3e0';
+  } else {
+    ctx.fillStyle = hov ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  }
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = '#eaf4ff';
+  ctx.font = `15px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, cx, y + BH / 2 + 1);
+  return hov && ui.takeClick();
+}
+
+function helpBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number) {
+  const h = 28 + (HELP.length + HELP_FOOT.length) * LH;
+  rr(ctx, x, y, w, h, 10);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fill();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  let ty = y + 14 + LH / 2;
+  for (const [key, desc] of HELP) {
+    ctx.font = `bold 13.5px ${FONT}`;
+    ctx.fillStyle = '#ffd97a';
+    ctx.fillText(key, x + 18, ty);
+    const kw = ctx.measureText(key).width;
+    ctx.font = `13.5px ${FONT}`;
+    ctx.fillStyle = '#b9cfe4';
+    ctx.fillText(` \u2014 ${desc}`, x + 18 + kw, ty);
+    ty += LH;
+  }
+  for (const line of HELP_FOOT) {
+    ctx.font = `13.5px ${FONT}`;
+    ctx.fillStyle = '#b9cfe4';
+    ctx.fillText(line, x + 18, ty);
+    ty += LH;
+  }
+}
+
+function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
+  const w = BW + PAD * 2;
+  const helpH = g.helpOpen ? 28 + (HELP.length + HELP_FOOT.length) * LH : 0;
+  const h = VPAD + 70 + 36 + 36 + (3 * BH + 2 * GAP) + (g.helpOpen ? 20 + helpH : 0) + VPAD;
+  const cx = W / 2;
+  const cy = H / 2;
+  panel(ctx, cx, cy, w, h, false);
+  let y = cy - h / 2 + VPAD;
+  title(ctx, 'SKYDRIFT', cx, y + 44, false, false);
+  y += 70;
+  tag(ctx, 'a tiny flight simulator', cx, y + 14);
+  y += 36;
+  tag(ctx, `best: ${g.best} rings`, cx, y + 14);
+  y += 36;
+  if (button(ctx, ui, cx, y, 'Start Flight', true)) {
+    g.audio.init();
+    g.audio.click();
+    g.startFlight();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, 'How to Play')) {
+    g.audio.click();
+    g.helpOpen = !g.helpOpen;
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, 'Settings')) {
+    g.audio.click();
+    g.openSettings();
+  }
+  if (g.helpOpen) helpBox(ctx, cx - BW / 2, y + BH + GAP + 10, BW);
+}
+
+function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
+  const w = BW + PAD * 2;
+  const h = VPAD + 40 + (4 * BH + 3 * GAP) + VPAD;
+  const cx = W / 2;
+  const cy = H / 2;
+  panel(ctx, cx, cy, w, h, false);
+  let y = cy - h / 2 + VPAD;
+  title(ctx, 'Paused', cx, y + 26, true, false);
+  y += 50;
+  if (button(ctx, ui, cx, y, 'Resume', true)) {
+    g.audio.click();
+    g.resume();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, 'Restart Flight')) {
+    g.audio.click();
+    g.restart();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, 'Settings')) {
+    g.audio.click();
+    g.openSettings();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, 'Main Menu')) {
+    g.audio.click();
+    g.toMenu();
+  }
+}
+
+function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
+  const w = BW + PAD * 2;
+  const h = VPAD + 40 + (5 * BH + 4 * GAP) + VPAD;
+  const cx = W / 2;
+  const cy = H / 2;
+  panel(ctx, cx, cy, w, h, false);
+  let y = cy - h / 2 + VPAD;
+  title(ctx, 'Settings', cx, y + 26, true, false);
+  y += 50;
+  if (button(ctx, ui, cx, y, `Turbulence: ${g.turbulence ? 'On' : 'Off'}`)) {
+    g.audio.click();
+    g.toggleTurbulence();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, `Units: ${g.units === 'm' ? 'Meters' : 'Feet'}`)) {
+    g.audio.click();
+    g.toggleUnits();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, `Invert Y: ${g.invertY ? 'On' : 'Off'}`)) {
+    g.audio.click();
+    g.toggleInvertY();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, `Sound: ${g.audio.muted ? 'Off' : 'On'}`)) {
+    g.audio.click();
+    g.toggleMute();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, 'Back', true)) {
+    g.audio.click();
+    g.closeSettings();
+  }
+}
+
+function crashMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
+  const w = BW + PAD * 2;
+  const h = VPAD + 40 + 36 + (2 * BH + GAP) + VPAD;
+  const cx = W / 2;
+  const cy = H / 2;
+  panel(ctx, cx, cy, w, h, true);
+  let y = cy - h / 2 + VPAD;
+  title(ctx, 'Crashed', cx, y + 26, true, true);
+  y += 40;
+  tag(
+    ctx,
+    g.newBest
+      ? `rings collected: ${g.score}  \u2014  NEW BEST!`
+      : `rings collected: ${g.score}  (best: ${g.best})`,
+    cx,
+    y + 14,
+  );
+  y += 36;
+  if (button(ctx, ui, cx, y, 'Restart', true)) {
+    g.audio.click();
+    g.restart();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, 'Main Menu')) {
+    g.audio.click();
+    g.toMenu();
+  }
+}
+
+export function drawMenus(ctx: CanvasRenderingContext2D, W: number, H: number, g: Game) {
+  if (!g.settingsOpen && g.state === 'playing' && !g.crashed) return;
+  ctx.fillStyle = 'rgba(8,12,20,0.35)';
+  ctx.fillRect(0, 0, W, H);
+  if (g.settingsOpen) settingsMenu(ctx, g.ui, g, W, H);
+  else if (g.crashed) crashMenu(ctx, g.ui, g, W, H);
+  else if (g.state === 'paused') pauseMenu(ctx, g.ui, g, W, H);
+  else mainMenu(ctx, g.ui, g, W, H);
+}

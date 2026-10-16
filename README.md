@@ -49,7 +49,7 @@ Fly through the golden rings to score; chaining them quickly builds a combo.
 index.html          Entry point (single <script type="module">)
 src/
   main.ts           Bootstraps the Game
-  game.ts           Game loop, state machine, input, DOM wiring
+  game.ts           Game loop, state machine, input
   plane.ts          Flight model / physics
   terrain.ts        Procedural heightmap + coloring (value-noise fbm)
   noise.ts          Hash-based value noise + fbm
@@ -57,6 +57,7 @@ src/
   sky.ts            Sky gradient + sun glow as a fullscreen quad shader
   mesh/             Geometry builders (terrain, rings, plane mesh, sprites)
   hud.ts            2D canvas HUD (gauges, compass, minimap)
+  ui.ts             Canvas 2D menus (main, pause, settings, crash, help)
   world.ts          Rings + cloud placement
   audio.ts          WebAudio engine sound
   types.ts          Shared types (Vec3, RGBA, InputState, ...)
