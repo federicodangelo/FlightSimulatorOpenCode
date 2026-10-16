@@ -11,7 +11,7 @@ import {
 import { buildRain } from './mesh/rain.ts';
 import { buildRings } from './mesh/rings.ts';
 import { buildClouds, buildFogs, buildParticles } from './mesh/sprites.ts';
-import { buildFarPeaks, buildTerrain, buildTrees, buildWater } from './mesh/terrain.ts';
+import { buildTerrain, buildTrees, buildWater } from './mesh/terrain.ts';
 import { clamp, dot } from './noise.ts';
 import type { Plane } from './plane.ts';
 import { Sky } from './sky.ts';
@@ -480,7 +480,6 @@ export class Renderer implements MeshCtx {
     const indexed = o / 7;
     o = buildTrees(this, plane, cam, od, o);
     o = buildBirds(this, world, plane, time, od, o);
-    o = buildFarPeaks(this, plane, od, o);
     o = buildRings(this, world, cam, time, od, o, false);
     if (!cockpit) {
       o = buildPlane(this, plane, this.planeMesh, od, o);

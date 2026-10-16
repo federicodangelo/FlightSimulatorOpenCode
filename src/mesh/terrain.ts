@@ -166,52 +166,6 @@ export function buildWater(
   return [o, k];
 }
 
-export function buildFarPeaks(ctx: MeshCtx, plane: Plane, d: Float32Array, o: number): number {
-  const cell = 3000;
-  const gx0 = Math.floor((plane.x - 9500) / cell),
-    gx1 = Math.ceil((plane.x + 9500) / cell);
-  const gz0 = Math.floor((plane.z - 9500) / cell),
-    gz1 = Math.ceil((plane.z + 9500) / cell);
-  for (let gx = gx0; gx <= gx1; gx++)
-    for (let gz = gz0; gz <= gz1; gz++) {
-      const px = gx * cell + (hash(gx, gz) - 0.5) * 2200,
-        pz = gz * cell + (hash(gx + 77, gz - 31) - 0.5) * 2200;
-      const dx = px - plane.x,
-        dz = pz - plane.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 6500 || dist > 9500) continue;
-      const h = 900 + hash(gx * 3, gz * 5) * 1700;
-      const half = 800 + hash(gx - 13, gz + 41) * 1000;
-      const pxn = -dz / dist,
-        pzn = dx / dist;
-      const shade = 0.5 + 0.5 * hash(gx + 9, gz + 3);
-      o = ctx.pushV(
-        d,
-        o,
-        px - pxn * half,
-        0,
-        pz - pzn * half,
-        0.25 * shade,
-        0.32 * shade,
-        0.45 * shade,
-        1,
-      );
-      o = ctx.pushV(
-        d,
-        o,
-        px + pxn * half,
-        0,
-        pz + pzn * half,
-        0.25 * shade,
-        0.32 * shade,
-        0.45 * shade,
-        1,
-      );
-      o = ctx.pushV(d, o, px, h, pz, 0.25 * shade, 0.32 * shade, 0.45 * shade, 1);
-    }
-  return o;
-}
-
 export function buildTrees(ctx: MeshCtx, plane: Plane, cam: Vec3, d: Float32Array, o: number) {
   const [tsx, tsz] = treeSeed();
   const ix0 = Math.floor((plane.x - VIEW) / TS),
