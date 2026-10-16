@@ -2,7 +2,7 @@ import { norm } from '../noise.ts';
 import type { Vec3 } from '../types.ts';
 
 export const TS = 70;
-export const VIEW = 3000;
+export const VIEW = 4500;
 export const L: Vec3 = norm([0.4, 0.75, 0.3]);
 
 export function makeShader(gl: WebGLRenderingContext, type: number, src: string): WebGLShader {

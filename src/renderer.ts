@@ -36,7 +36,7 @@ const FS_MAIN = [
   'varying vec4 vCol;',
   'varying mediump vec3 vVP;',
   'void main() {',
-  '  float t = clamp((length(vVP) - 1000.0) / 2400.0, 0.0, 0.95);',
+  '  float t = clamp((length(vVP) - 1400.0) / 3400.0, 0.0, 0.95);',
   '  vec3 c = mix(vCol.rgb, vec3(0.7843, 0.8706, 0.9333), t);',
   '  gl_FragColor = vec4(c, vCol.a);',
   '}',
@@ -163,7 +163,7 @@ export class Renderer implements MeshCtx {
     this.opaqueData = new Float32Array(70000 * 7);
     this.blendData = new Float32Array(4000 * 7);
     this.sprData = new Float32Array(6000 * 6);
-    this.idxData = new Uint16Array(60000);
+    this.idxData = new Uint16Array(130000);
 
     this.texPuff = this.makeTexture(this.makePuffSprites()[0]);
     this.texFire = this.makeTexture(this.makeFireSprite());
@@ -307,7 +307,7 @@ export class Renderer implements MeshCtx {
   }
 
   fogT(d: number): number {
-    return clamp((d - 1000) / 2400, 0, 0.95);
+    return clamp((d - 1400) / 3400, 0, 0.95);
   }
 
   buildView(): Float32Array {
