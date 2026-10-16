@@ -11,7 +11,7 @@ import {
 import { buildRain } from './mesh/rain.ts';
 import { buildRings } from './mesh/rings.ts';
 import { buildClouds, buildFogs, buildParticles } from './mesh/sprites.ts';
-import { buildTerrain, buildTrees, buildWater } from './mesh/terrain.ts';
+import { buildFarPeaks, buildTerrain, buildTrees, buildWater } from './mesh/terrain.ts';
 import { clamp, dot } from './noise.ts';
 import type { Plane } from './plane.ts';
 import { Sky } from './sky.ts';
@@ -39,7 +39,7 @@ const FS_MAIN = [
   'varying mediump vec3 vVP;',
   'uniform vec3 uFog;',
   'void main() {',
-  '  float t = clamp((length(vVP) - 1800.0) / 4600.0, 0.0, 0.95);',
+  '  float t = clamp((length(vVP) - 1800.0) / 6500.0, 0.0, 0.92);',
   '  vec3 c = mix(vCol.rgb, uFog, t);',
   '  gl_FragColor = vec4(c, vCol.a);',
   '}',
@@ -318,7 +318,7 @@ export class Renderer implements MeshCtx {
   }
 
   fogT(d: number): number {
-    return clamp((d - 1800) / 4600, 0, 0.95);
+    return clamp((d - 1800) / 6500, 0, 0.92);
   }
 
   buildView(): Float32Array {
@@ -480,6 +480,7 @@ export class Renderer implements MeshCtx {
     const indexed = o / 7;
     o = buildTrees(this, plane, cam, od, o);
     o = buildBirds(this, world, plane, time, od, o);
+    o = buildFarPeaks(this, plane, od, o);
     o = buildRings(this, world, cam, time, od, o, false);
     if (!cockpit) {
       o = buildPlane(this, plane, this.planeMesh, od, o);
