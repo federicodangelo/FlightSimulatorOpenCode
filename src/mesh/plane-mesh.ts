@@ -1,0 +1,246 @@
+import { cross, dot, norm } from '../noise.ts';
+import type { Plane } from '../plane.ts';
+import type { RGBA, Vec3 } from '../types.ts';
+import { L, type MeshCtx } from './common.ts';
+
+export interface MeshTri {
+  v: Vec3[];
+  n: Vec3;
+  c: Vec3;
+  glass: boolean;
+}
+
+export function makePlaneMesh(): MeshTri[] {
+  const tris: MeshTri[] = [];
+  const push = (v: Vec3[], c: Vec3, glass?: boolean) => {
+    for (let i = 1; i < v.length - 1; i++) {
+      const a = v[0],
+        b = v[i],
+        cc = v[i + 1];
+      const e1: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const e2: Vec3 = [cc[0] - a[0], cc[1] - a[1], cc[2] - a[2]];
+      tris.push({ v: [a, b, cc], n: norm(cross(e1, e2)), c: c, glass: !!glass });
+    }
+  };
+
+  const ring = (z: number, cy: number, r: number): Vec3[] => [
+    [0, cy + r, z],
+    [r * 0.866, cy + r * 0.5, z],
+    [r * 0.866, cy - r * 0.5, z],
+    [0, cy - r, z],
+    [-r * 0.866, cy - r * 0.5, z],
+    [-r * 0.866, cy + r * 0.5, z],
+  ];
+  const B = ring(2.6, 0.35, 0.75);
+  const C = ring(-0.8, 0.3, 0.8);
+  const D = ring(-4.6, 0.25, 0.55);
+  const Np: Vec3 = [0, 0.35, 5.4];
+
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6;
+    push([Np, B[i], B[j]], [84, 86, 92]);
+  }
+
+  const bodyCols: Vec3[] = [
+    [240, 242, 246],
+    [216, 52, 52],
+    [168, 38, 38],
+    [168, 38, 38],
+    [216, 52, 52],
+    [240, 242, 246],
+  ];
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6;
+    push([B[i], B[j], C[j], C[i]], bodyCols[i]);
+    push([C[i], C[j], D[j], D[i]], bodyCols[i]);
+  }
+
+  const dc: Vec3 = [0, 0.25, -4.6];
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6;
+    push([dc, D[i], D[j]], [72, 76, 82]);
+  }
+
+  const wing = (s: number) => {
+    const top: Vec3[] = [
+      [s * 0.8, 0.35, 1.9],
+      [s * 7.4, 0.75, 0.9],
+      [s * 7.4, 0.75, -0.15],
+      [s * 0.8, 0.35, -0.7],
+    ];
+    const bot = top.map((p) => [p[0], p[1] - 0.14, p[2]] as Vec3);
+    push(top, [216, 52, 52]);
+    push([bot[0], bot[3], bot[2], bot[1]], [238, 238, 242]);
+    push([top[1], top[2], bot[2], bot[1]], [238, 238, 242]);
+  };
+  wing(1);
+  wing(-1);
+
+  const stab = (s: number) => {
+    const top: Vec3[] = [
+      [s * 0.4, 0.5, -3.5],
+      [s * 2.7, 0.62, -4.0],
+      [s * 2.7, 0.62, -4.8],
+      [s * 0.4, 0.5, -4.5],
+    ];
+    const bot = top.map((p) => [p[0], p[1] - 0.08, p[2]] as Vec3);
+    push(top, [240, 240, 244]);
+    push([bot[0], bot[3], bot[2], bot[1]], [205, 205, 210]);
+    push([top[1], top[2], bot[2], bot[1]], [240, 240, 244]);
+  };
+  stab(1);
+  stab(-1);
+
+  push(
+    [
+      [0, 0.8, -3.3],
+      [0, 3.3, -4.1],
+      [0, 3.1, -4.8],
+      [0, 0.8, -4.9],
+    ],
+    [216, 52, 52],
+  );
+
+  const A: Vec3 = [-0.4, 1.15, 2.3],
+    Bq: Vec3 = [0.4, 1.15, 2.3],
+    Cq: Vec3 = [0.34, 1.42, 0.8],
+    Dq: Vec3 = [-0.34, 1.42, 0.8];
+  const E: Vec3 = [-0.4, 1.0, 2.7],
+    Fq: Vec3 = [0.4, 1.0, 2.7],
+    G: Vec3 = [-0.34, 1.0, 0.8],
+    H: Vec3 = [0.34, 1.0, 0.8];
+  push([A, Bq, Cq, Dq], [72, 118, 175], true);
+  push([A, Bq, Fq, E], [88, 135, 192], true);
+  push([A, Dq, G, E], [60, 102, 158], true);
+  push([Bq, Cq, H, Fq], [60, 102, 158], true);
+
+  return tris;
+}
+
+export function buildPlane(
+  ctx: MeshCtx,
+  plane: Plane,
+  mesh: MeshTri[],
+  d: Float32Array,
+  o: number,
+): number {
+  for (const f of mesh) {
+    const wv = f.v.map((p) => [
+      plane.x + plane.R[0] * p[0] + plane.U[0] * p[1] + plane.F[0] * p[2],
+      plane.y + plane.R[1] * p[0] + plane.U[1] * p[1] + plane.F[1] * p[2],
+      plane.z + plane.R[2] * p[0] + plane.U[2] * p[1] + plane.F[2] * p[2],
+    ]);
+    const n = f.n;
+    const nw: Vec3 = [
+      plane.R[0] * n[0] + plane.U[0] * n[1] + plane.F[0] * n[2],
+      plane.R[1] * n[0] + plane.U[1] * n[1] + plane.F[1] * n[2],
+      plane.R[2] * n[0] + plane.U[2] * n[1] + plane.F[2] * n[2],
+    ];
+    let sh = 0.5 + 0.5 * Math.abs(dot(nw, L));
+    if (f.glass) sh = Math.min(1.12, sh + 0.28);
+    const c = f.c;
+    for (const p of wv)
+      o = ctx.pushV(
+        d,
+        o,
+        p[0],
+        p[1],
+        p[2],
+        (c[0] * sh) / 255,
+        (c[1] * sh) / 255,
+        (c[2] * sh) / 255,
+        1,
+      );
+  }
+  return o;
+}
+
+function propNose(plane: Plane): Vec3 {
+  return [plane.x + plane.F[0] * 5.7, plane.y + plane.F[1] * 5.7, plane.z + plane.F[2] * 5.7];
+}
+
+export function buildPropDisc(ctx: MeshCtx, plane: Plane, d: Float32Array, o: number): number {
+  const nose = propNose(plane);
+  for (let i = 0; i < 12; i++) {
+    const a0 = (i / 12) * Math.PI * 2,
+      a1 = ((i + 1) / 12) * Math.PI * 2;
+    const p0 = [
+      nose[0] + (plane.R[0] * Math.cos(a0) + plane.U[0] * Math.sin(a0)) * 1.9,
+      nose[1] + (plane.R[1] * Math.cos(a0) + plane.U[1] * Math.sin(a0)) * 1.9,
+      nose[2] + (plane.R[2] * Math.cos(a0) + plane.U[2] * Math.sin(a0)) * 1.9,
+    ];
+    const p1 = [
+      nose[0] + (plane.R[0] * Math.cos(a1) + plane.U[0] * Math.sin(a1)) * 1.9,
+      nose[1] + (plane.R[1] * Math.cos(a1) + plane.U[1] * Math.sin(a1)) * 1.9,
+      nose[2] + (plane.R[2] * Math.cos(a1) + plane.U[2] * Math.sin(a1)) * 1.9,
+    ];
+    o = ctx.pushV(d, o, nose[0], nose[1], nose[2], 0.2, 0.2, 0.22, 0.35);
+    o = ctx.pushV(d, o, p0[0], p0[1], p0[2], 0.2, 0.2, 0.22, 0.35);
+    o = ctx.pushV(d, o, p1[0], p1[1], p1[2], 0.2, 0.2, 0.22, 0.35);
+  }
+  return o;
+}
+
+export function buildPropBlades(ctx: MeshCtx, plane: Plane, d: Float32Array, o: number): number {
+  const nose = propNose(plane);
+  for (const s of [0, Math.PI]) {
+    const a = plane.propAngle + s;
+    const dir: Vec3 = [
+      plane.R[0] * Math.cos(a) + plane.U[0] * Math.sin(a),
+      plane.R[1] * Math.cos(a) + plane.U[1] * Math.sin(a),
+      plane.R[2] * Math.cos(a) + plane.U[2] * Math.sin(a),
+    ];
+    const perp = norm(cross(dir, plane.F));
+    const tip = [nose[0] + dir[0] * 2.3, nose[1] + dir[1] * 2.3, nose[2] + dir[2] * 2.3];
+    const w0 = 0.16,
+      w1 = 0.06;
+    const a0 = [nose[0] + perp[0] * w0, nose[1] + perp[1] * w0, nose[2] + perp[2] * w0];
+    const a1 = [nose[0] - perp[0] * w0, nose[1] - perp[1] * w0, nose[2] - perp[2] * w0];
+    const b0 = [tip[0] + perp[0] * w1, tip[1] + perp[1] * w1, tip[2] + perp[2] * w1];
+    const b1 = [tip[0] - perp[0] * w1, tip[1] - perp[1] * w1, tip[2] - perp[2] * w1];
+    const col: RGBA = [0.1, 0.1, 0.11, 1];
+    o = ctx.pushV(d, o, a0[0], a0[1], a0[2], col[0], col[1], col[2], col[3]);
+    o = ctx.pushV(d, o, b0[0], b0[1], b0[2], col[0], col[1], col[2], col[3]);
+    o = ctx.pushV(d, o, b1[0], b1[1], b1[2], col[0], col[1], col[2], col[3]);
+    o = ctx.pushV(d, o, a0[0], a0[1], a0[2], col[0], col[1], col[2], col[3]);
+    o = ctx.pushV(d, o, b1[0], b1[1], b1[2], col[0], col[1], col[2], col[3]);
+    o = ctx.pushV(d, o, a1[0], a1[1], a1[2], col[0], col[1], col[2], col[3]);
+  }
+  return o;
+}
+
+export function buildShadow(ctx: MeshCtx, plane: Plane, d: Float32Array, o: number): number {
+  const gh = Math.max(plane.groundHeight(), 0);
+  const alt = plane.y - gh;
+  if (alt > 350) return o;
+  const alpha = 0.35 * (1 - alt / 350);
+  const cy = gh + 1;
+  for (let i = 0; i < 16; i++) {
+    const a0 = (i / 16) * Math.PI * 2,
+      a1 = ((i + 1) / 16) * Math.PI * 2;
+    o = ctx.pushV(d, o, plane.x, cy, plane.z, 0, 0, 0, alpha);
+    o = ctx.pushV(
+      d,
+      o,
+      plane.x + Math.cos(a0) * 12.6,
+      cy,
+      plane.z + Math.sin(a0) * 6.3,
+      0,
+      0,
+      0,
+      alpha,
+    );
+    o = ctx.pushV(
+      d,
+      o,
+      plane.x + Math.cos(a1) * 12.6,
+      cy,
+      plane.z + Math.sin(a1) * 6.3,
+      0,
+      0,
+      0,
+      alpha,
+    );
+  }
+  return o;
+}
