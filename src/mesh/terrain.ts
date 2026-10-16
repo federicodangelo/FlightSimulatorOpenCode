@@ -2,7 +2,7 @@ import { dot, hash, norm, terrainHeight, treeSeed } from '../noise.ts';
 import type { Plane } from '../plane.ts';
 import { terrainColor, waterColor } from '../terrain.ts';
 import type { Vec3 } from '../types.ts';
-import { L, type MeshCtx, quadVisible, TS, VIEW } from './common.ts';
+import { gridAxis, L, type MeshCtx, quadVisible, TS, VIEW } from './common.ts';
 
 export function buildTerrain(
   ctx: MeshCtx,
@@ -13,27 +13,25 @@ export function buildTerrain(
   idx: Uint16Array,
   k: number,
 ): [number, number] {
-  const ix0 = Math.floor((plane.x - VIEW) / TS),
-    ix1 = Math.ceil((plane.x + VIEW) / TS);
-  const iz0 = Math.floor((plane.z - VIEW) / TS),
-    iz1 = Math.ceil((plane.z + VIEW) / TS);
-  const nx = ix1 - ix0 + 1,
-    nz = iz1 - iz0 + 1;
+  const xs = gridAxis(plane.x, VIEW, TS),
+    zs = gridAxis(plane.z, VIEW, TS);
+  const nx = xs.length,
+    nz = zs.length;
   const hgt = new Float32Array(nx * nz);
   for (let a = 0; a < nx; a++)
-    for (let b = 0; b < nz; b++) hgt[a * nz + b] = terrainHeight((ix0 + a) * TS, (iz0 + b) * TS);
+    for (let b = 0; b < nz; b++) hgt[a * nz + b] = terrainHeight(xs[a], zs[b]);
 
   const vbase = o / 7;
   for (let a = 0; a < nx; a++) {
     const aL = a > 0 ? a - 1 : 0,
       aR = a < nx - 1 ? a + 1 : nx - 1;
-    const dx = (aR - aL) * TS;
+    const dx = (xs[aR] - xs[aL]) * 0.5;
     for (let b = 0; b < nz; b++) {
       const bB = b > 0 ? b - 1 : 0,
         bF = b < nz - 1 ? b + 1 : nz - 1;
-      const dz = (bF - bB) * TS;
-      const x = (ix0 + a) * TS,
-        z = (iz0 + b) * TS;
+      const dz = (zs[bF] - zs[bB]) * 0.5;
+      const x = xs[a],
+        z = zs[b];
       const h = hgt[a * nz + b];
       const n = norm([
         -(hgt[aR * nz + b] - hgt[aL * nz + b]) / dx,
@@ -48,10 +46,10 @@ export function buildTerrain(
 
   for (let a = 0; a < nx - 1; a++) {
     for (let b = 0; b < nz - 1; b++) {
-      const x0 = (ix0 + a) * TS,
-        x1 = x0 + TS,
-        z0 = (iz0 + b) * TS,
-        z1 = z0 + TS;
+      const x0 = xs[a],
+        x1 = xs[a + 1],
+        z0 = zs[b],
+        z1 = zs[b + 1];
       const h00 = hgt[a * nz + b],
         h10 = hgt[(a + 1) * nz + b];
       const h11 = hgt[(a + 1) * nz + b + 1],
@@ -134,7 +132,7 @@ export function buildTrees(ctx: MeshCtx, plane: Plane, cam: Vec3, d: Float32Arra
       const th = terrainHeight(x, z);
       if (th < 10 || th > 430) continue;
       const dist = Math.hypot(x - cam[0], z - cam[2]);
-      if (dist > VIEW) continue;
+      if (dist > 2600) continue;
       const h = 16 + hash(ix + 41, iz + 13) * 18;
       const hw = h * 0.28;
       const g = (0.55 + hash(ix + 61, iz + 37) * 0.35) / 255;

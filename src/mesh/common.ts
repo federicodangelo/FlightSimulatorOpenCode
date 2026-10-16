@@ -2,8 +2,24 @@ import { norm } from '../noise.ts';
 import type { Vec3 } from '../types.ts';
 
 export const TS = 70;
-export const VIEW = 4500;
+export const VIEW = 6000;
 export const L: Vec3 = norm([0.4, 0.75, 0.3]);
+
+export function gridAxis(c: number, view: number, ts: number): Float32Array {
+  const off = [0];
+  let d = 0;
+  while (d < view) {
+    const f = d / view;
+    d += ts * (1 + 3 * f * f);
+    off.push(d);
+  }
+  const pos = new Float32Array(off.length * 2 - 1);
+  let n = 0;
+  for (let i = off.length - 1; i >= 1; i--) pos[n++] = c - off[i];
+  pos[n++] = c;
+  for (let i = 1; i < off.length; i++) pos[n++] = c + off[i];
+  return pos;
+}
 
 export function makeShader(gl: WebGLRenderingContext, type: number, src: string): WebGLShader {
   const s = gl.createShader(type)!;
