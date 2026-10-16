@@ -1,4 +1,4 @@
-import { cross, dot, hash, norm, terrainHeight } from '../noise.ts';
+import { cross, dot, hash, norm, terrainHeight, treeSeed } from '../noise.ts';
 import type { Plane } from '../plane.ts';
 import { terrainColor, waterColor } from '../terrain.ts';
 import type { Vec3 } from '../types.ts';
@@ -108,15 +108,16 @@ export function buildWater(
 }
 
 export function buildTrees(ctx: MeshCtx, plane: Plane, cam: Vec3, d: Float32Array, o: number) {
+  const [tsx, tsz] = treeSeed();
   const ix0 = Math.floor((plane.x - VIEW) / TS),
     ix1 = Math.ceil((plane.x + VIEW) / TS);
   const iz0 = Math.floor((plane.z - VIEW) / TS),
     iz1 = Math.ceil((plane.z + VIEW) / TS);
   for (let ix = ix0; ix <= ix1; ix++) {
     for (let iz = iz0; iz <= iz1; iz++) {
-      if (hash(ix * 3 + 11, iz * 7 + 5) > 0.14) continue;
-      const x = (ix + hash(ix + 17, iz + 3)) * TS;
-      const z = (iz + hash(ix + 29, iz + 23)) * TS;
+      if (hash(ix * 3 + 11 + tsx, iz * 7 + 5 + tsz) > 0.14) continue;
+      const x = (ix + hash(ix + 17 + tsx, iz + 3 + tsz)) * TS;
+      const z = (iz + hash(ix + 29 + tsx, iz + 23 + tsz)) * TS;
       const th = terrainHeight(x, z);
       if (th < 10 || th > 430) continue;
       const dist = Math.hypot(x - cam[0], z - cam[2]);

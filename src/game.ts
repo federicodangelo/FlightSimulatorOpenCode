@@ -1,6 +1,6 @@
 import { Audio } from './audio.ts';
 import { drawFps, drawHUD } from './hud.ts';
-import { clamp, fbm, terrainHeight } from './noise.ts';
+import { clamp, fbm, reseedTerrain, terrainHeight } from './noise.ts';
 import { Plane } from './plane.ts';
 import { Renderer } from './renderer.ts';
 import type { GameState, InputState, Ring } from './types.ts';
@@ -150,6 +150,7 @@ export class Game {
   }
 
   startFlight() {
+    reseedTerrain();
     this.plane.reset();
     this.world = new World(this.plane);
     this.score = 0;
@@ -171,6 +172,7 @@ export class Game {
   }
 
   startDemo() {
+    reseedTerrain();
     this.plane.reset();
     this.world = new World(this.plane);
     this.crashed = false;
@@ -198,6 +200,7 @@ export class Game {
   toMenu() {
     this.state = 'menu';
     this.crashed = false;
+    reseedTerrain();
     this.plane.reset();
     this.world = new World(this.plane);
     this.renderer.camPos = null;
