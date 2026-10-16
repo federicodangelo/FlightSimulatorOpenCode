@@ -11,19 +11,14 @@
 <canvas id="hud"></canvas>
 
 <div id="mainMenu" class="menu">
-  <div class="panel" id="mainPanel">
+  <div class="panel">
     <h1 class="title">SKYDRIFT</h1>
     <p class="tag">a tiny flight simulator</p>
     <p class="tag" id="bestLine">best: 0 rings</p>
     <div class="btns">
       <button type="button" id="btnStart" class="btn primary">Start Flight</button>
       <button type="button" id="btnHelp" class="btn">How to Play</button>
-    </div>
-    <div id="settings" class="btns">
-      <button type="button" id="btnTurb" class="btn">Turbulence: Off</button>
-      <button type="button" id="btnUnits" class="btn">Units: Meters</button>
-      <button type="button" id="btnInvertY" class="btn">Invert Y: On</button>
-      <button type="button" id="btnMute" class="btn">Sound: On</button>
+      <button type="button" id="btnSettingsMain" class="btn">Settings</button>
     </div>
     <div id="helpBox" class="help hidden">
       <p><b>W / S</b> — throttle up / down</p>
@@ -38,12 +33,26 @@
 </div>
 
 <div id="pauseMenu" class="menu hidden">
-  <div class="panel" id="pausePanel">
+  <div class="panel">
     <h2 class="title small">Paused</h2>
     <div class="btns">
       <button type="button" id="btnResume" class="btn primary">Resume</button>
       <button type="button" id="btnRestart" class="btn">Restart Flight</button>
+      <button type="button" id="btnSettingsPause" class="btn">Settings</button>
       <button type="button" id="btnQuit" class="btn">Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<div id="settingsMenu" class="menu hidden">
+  <div class="panel">
+    <h2 class="title small">Settings</h2>
+    <div class="btns">
+      <button type="button" id="btnTurb" class="btn">Turbulence: Off</button>
+      <button type="button" id="btnUnits" class="btn">Units: Meters</button>
+      <button type="button" id="btnInvertY" class="btn">Invert Y: On</button>
+      <button type="button" id="btnMute" class="btn">Sound: On</button>
+      <button type="button" id="btnSettingsBack" class="btn primary">Back</button>
     </div>
   </div>
 </div>

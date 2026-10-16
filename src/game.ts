@@ -31,6 +31,8 @@ export class Game {
   vsi = 0;
   units: 'm' | 'ft' = 'm';
   invertY = true;
+  settingsOpen = false;
+  settingsFrom: 'menu' | 'paused' = 'menu';
   vaporAcc = 0;
   best = 0;
   lastT = 0;
@@ -40,9 +42,7 @@ export class Game {
     crashOverlay: HTMLElement;
     crashScore: HTMLElement;
     helpBox: HTMLElement;
-    mainPanel: HTMLElement;
-    pausePanel: HTMLElement;
-    settings: HTMLElement;
+    settingsMenu: HTMLElement;
     muteBtn: HTMLElement;
     turbBtn: HTMLElement;
     unitsBtn: HTMLElement;
@@ -66,7 +66,10 @@ export class Game {
       const k = e.key.toLowerCase();
       this.keys[k] = true;
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-      if (k === 'escape') this.togglePause();
+      if (k === 'escape') {
+        if (this.settingsOpen) this.closeSettings();
+        else this.togglePause();
+      }
       if (k === 'r' && (this.state === 'playing' || this.crashed)) this.restart();
       if (k === 'c' && this.state === 'playing') {
         this.renderer.viewMode = this.renderer.viewMode === 'chase' ? 'cockpit' : 'chase';
@@ -83,9 +86,7 @@ export class Game {
       crashOverlay: mustGetEl('crashOverlay'),
       crashScore: mustGetEl('crashScore'),
       helpBox: mustGetEl('helpBox'),
-      mainPanel: mustGetEl('mainPanel'),
-      pausePanel: mustGetEl('pausePanel'),
-      settings: mustGetEl('settings'),
+      settingsMenu: mustGetEl('settingsMenu'),
       muteBtn: mustGetEl('btnMute'),
       turbBtn: mustGetEl('btnTurb'),
       unitsBtn: mustGetEl('btnUnits'),
@@ -140,6 +141,18 @@ export class Game {
       this.audio.click();
       this.toggleInvertY();
     });
+    this.bind('btnSettingsMain', () => {
+      this.audio.click();
+      this.openSettings();
+    });
+    this.bind('btnSettingsPause', () => {
+      this.audio.click();
+      this.openSettings();
+    });
+    this.bind('btnSettingsBack', () => {
+      this.audio.click();
+      this.closeSettings();
+    });
 
     this.lastT = performance.now();
     requestAnimationFrame((t) => this.loop(t));
@@ -164,6 +177,21 @@ export class Game {
     this.el.invertYBtn.textContent = `Invert Y: ${this.invertY ? 'On' : 'Off'}`;
   }
 
+  openSettings() {
+    this.settingsFrom = this.state === 'paused' ? 'paused' : 'menu';
+    this.settingsOpen = true;
+    this.el.mainMenu.classList.add('hidden');
+    this.el.pauseMenu.classList.add('hidden');
+    this.el.settingsMenu.classList.remove('hidden');
+  }
+
+  closeSettings() {
+    this.settingsOpen = false;
+    this.el.settingsMenu.classList.add('hidden');
+    if (this.settingsFrom === 'paused') this.el.pauseMenu.classList.remove('hidden');
+    else this.el.mainMenu.classList.remove('hidden');
+  }
+
   startFlight() {
     this.plane.reset();
     this.world = new World(this.plane);
@@ -181,6 +209,8 @@ export class Game {
     this.el.mainMenu.classList.add('hidden');
     this.el.pauseMenu.classList.add('hidden');
     this.el.crashOverlay.classList.add('hidden');
+    this.el.settingsMenu.classList.add('hidden');
+    this.settingsOpen = false;
   }
 
   restart() {
@@ -191,7 +221,6 @@ export class Game {
     if (this.state === 'playing' && !this.crashed) {
       this.state = 'paused';
       this.audio.silenceEngine();
-      this.el.pausePanel.appendChild(this.el.settings);
       this.el.pauseMenu.classList.remove('hidden');
     } else if (this.state === 'paused') {
       this.resume();
@@ -214,7 +243,8 @@ export class Game {
     this.audio.silenceEngine();
     this.el.pauseMenu.classList.add('hidden');
     this.el.crashOverlay.classList.add('hidden');
-    this.el.mainPanel.appendChild(this.el.settings);
+    this.el.settingsMenu.classList.add('hidden');
+    this.settingsOpen = false;
     this.el.mainMenu.classList.remove('hidden');
   }
 

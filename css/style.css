@@ -80,10 +80,6 @@ canvas#hud {
   gap: 10px;
 }
 
-#settings {
-  margin-top: 14px;
-}
-
 .btn {
   padding: 11px 28px;
   border-radius: 9px;
