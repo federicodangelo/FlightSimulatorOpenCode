@@ -205,8 +205,8 @@ function helpBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number)
 
 function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = BW + PAD * 2;
-  const helpH = g.helpOpen ? 28 + (HELP.length + HELP_FOOT.length) * LH : 0;
-  const h = VPAD + 70 + 36 + 36 + (3 * BH + 2 * GAP) + (g.helpOpen ? 20 + helpH : 0) + VPAD;
+  const helpH = 28 + (HELP.length + HELP_FOOT.length) * LH;
+  const h = VPAD + 70 + 36 + 36 + (2 * BH + GAP) + 20 + helpH + VPAD;
   const cx = W / 2;
   const cy = H / 2;
   panel(ctx, cx, cy, w, h, false);
@@ -223,16 +223,11 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
     g.startFlight();
   }
   y += BH + GAP;
-  if (button(ctx, ui, cx, y, 'How to Play')) {
-    g.audio.click();
-    g.helpOpen = !g.helpOpen;
-  }
-  y += BH + GAP;
   if (button(ctx, ui, cx, y, 'Settings')) {
     g.audio.click();
     g.openSettings();
   }
-  if (g.helpOpen) helpBox(ctx, cx - BW / 2, y + BH + GAP + 10, BW);
+  helpBox(ctx, cx - BW / 2, y + BH + GAP + 10, BW);
 }
 
 function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
@@ -267,7 +262,7 @@ function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
 
 function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = BW + PAD * 2;
-  const h = VPAD + 40 + (5 * BH + 4 * GAP) + VPAD;
+  const h = VPAD + 40 + (6 * BH + 5 * GAP) + VPAD;
   const cx = W / 2;
   const cy = H / 2;
   panel(ctx, cx, cy, w, h, false);
@@ -292,6 +287,11 @@ function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number,
   if (button(ctx, ui, cx, y, `Sound: ${g.audio.muted ? 'Off' : 'On'}`)) {
     g.audio.click();
     g.toggleMute();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, `FPS Counter: ${g.showFps ? 'On' : 'Off'}`)) {
+    g.audio.click();
+    g.toggleFps();
   }
   y += BH + GAP;
   if (button(ctx, ui, cx, y, 'Back', true)) {

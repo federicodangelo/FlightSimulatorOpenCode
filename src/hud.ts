@@ -4,6 +4,19 @@ import { rr } from './ui.ts';
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
+export function drawFps(ctx: CanvasRenderingContext2D, game: Game) {
+  const f = Math.round(game.fps);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = 'bold 14px Consolas, monospace';
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 4;
+  ctx.fillStyle = f >= 50 ? '#7fff9f' : f >= 30 ? '#ffd24d' : '#ff5555';
+  ctx.fillText(`${f} FPS`, game.renderer.W / 2, 26);
+  ctx.restore();
+}
+
 export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const plane = game.plane;
   const W = game.renderer.W,

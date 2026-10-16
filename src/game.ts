@@ -1,5 +1,5 @@
 import { Audio } from './audio.ts';
-import { drawHUD } from './hud.ts';
+import { drawFps, drawHUD } from './hud.ts';
 import { fbm } from './noise.ts';
 import { Plane } from './plane.ts';
 import { Renderer } from './renderer.ts';
@@ -33,8 +33,9 @@ export class Game {
   units: 'm' | 'ft' = 'm';
   invertY = true;
   settingsOpen = false;
-  helpOpen = false;
   newBest = false;
+  showFps = false;
+  fps = 60;
   vaporAcc = 0;
   best = 0;
   lastT = 0;
@@ -84,12 +85,14 @@ export class Game {
         units?: string;
         invertY?: boolean;
         muted?: boolean;
+        showFps?: boolean;
       } | null;
       if (!s) return;
       if (typeof s.turbulence === 'boolean') this.turbulence = s.turbulence;
       if (s.units === 'm' || s.units === 'ft') this.units = s.units;
       if (typeof s.invertY === 'boolean') this.invertY = s.invertY;
       if (typeof s.muted === 'boolean') this.audio.setMuted(s.muted);
+      if (typeof s.showFps === 'boolean') this.showFps = s.showFps;
     } catch {
       // keep defaults
     }
@@ -104,6 +107,7 @@ export class Game {
           units: this.units,
           invertY: this.invertY,
           muted: this.audio.muted,
+          showFps: this.showFps,
         }),
       );
     } catch {
@@ -131,6 +135,11 @@ export class Game {
     this.saveSettings();
   }
 
+  toggleFps() {
+    this.showFps = !this.showFps;
+    this.saveSettings();
+  }
+
   openSettings() {
     this.settingsOpen = true;
   }
@@ -154,7 +163,6 @@ export class Game {
     this.renderer.parts.length = 0;
     this.renderer.shake = 0;
     this.settingsOpen = false;
-    this.helpOpen = false;
   }
 
   restart() {
@@ -215,6 +223,7 @@ export class Game {
     this.lastT = t;
     if (dt > 0.05) dt = 0.05;
     this.time += dt;
+    if (dt > 0) this.fps += (1 / dt - this.fps) * Math.min(1, 6 * dt);
 
     if (this.state === 'playing' && !this.crashed) {
       this.plane.update(dt, this.readInput());
@@ -284,6 +293,7 @@ export class Game {
     this.renderer.render(this.plane, this.world, this.time, dt);
     if (this.state === 'playing' || this.crashed) drawHUD(this.renderer.ctx, this);
     drawMenus(this.renderer.ctx, this.renderer.W, this.renderer.H, this);
+    if (this.showFps) drawFps(this.renderer.ctx, this);
     this.ui.endFrame();
 
     requestAnimationFrame((t2) => this.loop(t2));
