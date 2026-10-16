@@ -2,8 +2,8 @@ import { makeProgram } from './mesh/common.ts';
 
 const VS_SKY = [
   'attribute vec2 aPos;',
-  'varying vec2 vPx;',
-  'uniform vec2 uSize;',
+  'varying mediump vec2 vPx;',
+  'uniform mediump vec2 uSize;',
   'void main() {',
   '  vPx = (aPos * 0.5 + 0.5) * uSize;',
   '  gl_Position = vec4(aPos, 0.0, 1.0);',
@@ -12,8 +12,8 @@ const VS_SKY = [
 
 const FS_SKY = [
   'precision mediump float;',
-  'varying vec2 vPx;',
-  'uniform vec2 uSize;',
+  'varying mediump vec2 vPx;',
+  'uniform mediump vec2 uSize;',
   'uniform vec2 uSun;',
   'uniform float uSunR;',
   'uniform float uSunOn;',
