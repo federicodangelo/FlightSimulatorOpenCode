@@ -290,7 +290,7 @@ export class Game {
         this.comboTimer -= dt;
         if (this.comboTimer <= 0) this.combo = 0;
       }
-      if (this.prevY != null) {
+      if (this.prevY != null && dt > 0) {
         const inst = ((this.plane.y - this.prevY) / dt) * 196.85;
         this.vsi += (inst - this.vsi) * Math.min(1, 3 * dt);
       }
