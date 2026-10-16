@@ -18,7 +18,7 @@ const HELP: [string, string][] = [
   ['R', 'restart'],
 ];
 const HELP_FOOT = [
-  'Fly through the golden rings fast for combo',
+  'Fly through the rings fast for combo',
   'multipliers. Don\u2019t stall. Don\u2019t crash.',
 ];
 

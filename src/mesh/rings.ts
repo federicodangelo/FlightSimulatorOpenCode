@@ -14,15 +14,34 @@ export function buildRings(
 ): number {
   for (const r of world.rings) {
     const dist = Math.hypot(r.x - cam[0], r.y - cam[1], r.z - cam[2]);
-    if (dist > 2800) continue;
+    if (dist > 3400) continue;
     const rr = r.r * (1 + 0.03 * Math.sin(time * 3));
     const u: Vec3 = [r.nz, 0, -r.nx],
       v: Vec3 = [0, 1, 0];
     const ax = norm(cross(u, v));
     const flash = r.flash > 0;
+    const k = r.kind;
     let col: RGBA;
-    if (glow) col = flash ? [0.35, 1, 0.55, 0.2] : [1, 0.75, 0.24, 0.2];
-    else col = flash ? [0.47, 1, 0.63, 1] : [1, 0.83, 0.35, 1];
+    if (glow)
+      col = flash
+        ? [0.35, 1, 0.55, 0.2]
+        : k === 1
+          ? [0.3, 0.7, 1, 0.2]
+          : k === 2
+            ? [1, 0.3, 0.7, 0.2]
+            : k === 3
+              ? [1, 0.9, 0.4, 0.25]
+              : [1, 0.75, 0.24, 0.2];
+    else
+      col = flash
+        ? [0.47, 1, 0.63, 1]
+        : k === 1
+          ? [0.45, 0.85, 1, 1]
+          : k === 2
+            ? [1, 0.45, 0.8, 1]
+            : k === 3
+              ? [1, 0.95, 0.55, 1]
+              : [1, 0.83, 0.35, 1];
     if (glow) {
       const S = 28,
         ri = rr * 0.7,

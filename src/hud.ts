@@ -177,7 +177,16 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   for (const r of game.world.rings) {
     const rx = mcx + (r.x - plane.x) * s;
     const ry = mcy - (r.z - plane.z) * s;
-    ctx.fillStyle = r.flash > 0 ? '#6f6' : '#ffd24d';
+    ctx.fillStyle =
+      r.flash > 0
+        ? '#6f6'
+        : r.kind === 1
+          ? '#6fd8ff'
+          : r.kind === 2
+            ? '#ff72cc'
+            : r.kind === 3
+              ? '#fff08a'
+              : '#ffd24d';
     ctx.beginPath();
     ctx.arc(rx, ry, 3, 0, Math.PI * 2);
     ctx.fill();
@@ -274,7 +283,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const alpha = game.helpTimer > 0 ? 0.9 : 0.35;
   const lines = [
     'W/S throttle   Arrows pitch/roll   A/D rudder   C camera',
-    'Fly through the golden rings   ESC pause   R reset',
+    'Fly through the rings   ESC pause   R reset',
   ];
   let maxW = 0;
   for (const l of lines) maxW = Math.max(maxW, ctx.measureText(l).width);

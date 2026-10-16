@@ -21,6 +21,11 @@ export interface Ring {
   nz: number;
   r: number;
   flash: number;
+  kind: number;
+  baseY: number;
+  amp: number;
+  spd: number;
+  ph: number;
 }
 
 export interface CloudPuff {

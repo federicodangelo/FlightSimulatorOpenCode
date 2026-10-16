@@ -262,11 +262,12 @@ export class Game {
 
     if (this.state === 'playing' && !this.crashed) {
       this.plane.update(dt, this.readInput());
-      if (this.world.update(dt, this.plane)) {
+      const pts = this.world.update(dt, this.plane);
+      if (pts) {
         this.audio.ring();
         this.comboTimer = 12;
         this.combo = Math.min(this.combo + 1, 9);
-        this.score += this.combo;
+        this.score += this.combo * pts;
       }
       if (this.comboTimer > 0) {
         this.comboTimer -= dt;
