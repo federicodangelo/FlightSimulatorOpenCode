@@ -65,7 +65,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     const mps = vsi / 196.85;
     ctx.fillText(`${(mps >= 0 ? '+' : '') + mps.toFixed(1).padStart(6)} m/s`, 70, 104);
   } else {
-    ctx.fillText(`${(vsi >= 0 ? '+' : '') + vsi.toFixed(0).padStart(6)} f/m`, 70, 104);
+    ctx.fillText(`${(vsi >= 0 ? '+' : '') + vsi.toFixed(0).padStart(6)} fpm`, 70, 104);
   }
   ctx.fillStyle = '#39434f';
   ctx.fillRect(70, 118, 108, 8);
