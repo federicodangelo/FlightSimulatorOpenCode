@@ -1,4 +1,4 @@
-import { makeProgram } from './mesh/common.ts';
+import { makeProgram, SKY1, SKY2, SKY3, SKY4, SUNT } from './mesh/common.ts';
 
 const VS_SKY = [
   'attribute vec2 aPos;',
@@ -17,19 +17,24 @@ const FS_SKY = [
   'uniform vec2 uSun;',
   'uniform float uSunR;',
   'uniform float uSunOn;',
+  'uniform vec3 uSKY1;',
+  'uniform vec3 uSKY2;',
+  'uniform vec3 uSKY3;',
+  'uniform vec3 uSKY4;',
+  'uniform vec3 uSUNT;',
   'void main() {',
   '  float y = 1.0 - vPx.y / uSize.y;',
-  '  vec3 col = mix(vec3(0.247, 0.455, 0.678), vec3(0.612, 0.753, 0.863), clamp(y / 0.5, 0.0, 1.0));',
-  '  col = mix(col, vec3(0.812, 0.878, 0.925), clamp((y - 0.5) / 0.28, 0.0, 1.0));',
-  '  col = mix(col, vec3(0.875, 0.914, 0.937), clamp((y - 0.78) / 0.22, 0.0, 1.0));',
+  '  vec3 col = mix(uSKY1, uSKY2, clamp(y / 0.5, 0.0, 1.0));',
+  '  col = mix(col, uSKY3, clamp((y - 0.5) / 0.28, 0.0, 1.0));',
+  '  col = mix(col, uSKY4, clamp((y - 0.78) / 0.22, 0.0, 1.0));',
   '  float d = distance(vPx, uSun);',
   '  float t = clamp(d / max(uSunR, 1.0), 0.0, 1.0);',
-  '  vec3 cB = vec3(1.0, 0.941, 0.784), cC = vec3(1.0, 0.922, 0.745);',
+  '  vec3 cB = uSUNT, cC = uSUNT * 0.97;',
   '  vec3 sc;',
   '  float a;',
   '  if (t < 0.08) {',
   '    float k = t / 0.08;',
-  '    sc = mix(vec3(1.0, 0.973, 0.882), cB, k);',
+  '    sc = mix(uSUNT * vec3(1.06, 1.02, 0.94), cB, k);',
   '    a = mix(0.9, 0.45, k);',
   '  } else if (t < 0.4) {',
   '    float k = (t - 0.08) / 0.32;',
@@ -52,6 +57,11 @@ export class Sky {
   private uSun: WebGLUniformLocation | null;
   private uSunR: WebGLUniformLocation | null;
   private uSunOn: WebGLUniformLocation | null;
+  private uSKY1: WebGLUniformLocation | null;
+  private uSKY2: WebGLUniformLocation | null;
+  private uSKY3: WebGLUniformLocation | null;
+  private uSKY4: WebGLUniformLocation | null;
+  private uSUNT: WebGLUniformLocation | null;
   private buf: WebGLBuffer;
 
   constructor(gl: WebGLRenderingContext) {
@@ -62,6 +72,11 @@ export class Sky {
     this.uSun = gl.getUniformLocation(this.prog, 'uSun');
     this.uSunR = gl.getUniformLocation(this.prog, 'uSunR');
     this.uSunOn = gl.getUniformLocation(this.prog, 'uSunOn');
+    this.uSKY1 = gl.getUniformLocation(this.prog, 'uSKY1');
+    this.uSKY2 = gl.getUniformLocation(this.prog, 'uSKY2');
+    this.uSKY3 = gl.getUniformLocation(this.prog, 'uSKY3');
+    this.uSKY4 = gl.getUniformLocation(this.prog, 'uSKY4');
+    this.uSUNT = gl.getUniformLocation(this.prog, 'uSUNT');
     this.buf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
     gl.bufferData(
@@ -75,6 +90,11 @@ export class Sky {
     const gl = this.gl;
     gl.useProgram(this.prog);
     gl.uniform2f(this.uSize, W, H);
+    gl.uniform3f(this.uSKY1, SKY1[0], SKY1[1], SKY1[2]);
+    gl.uniform3f(this.uSKY2, SKY2[0], SKY2[1], SKY2[2]);
+    gl.uniform3f(this.uSKY3, SKY3[0], SKY3[1], SKY3[2]);
+    gl.uniform3f(this.uSKY4, SKY4[0], SKY4[1], SKY4[2]);
+    gl.uniform3f(this.uSUNT, SUNT[0], SUNT[1], SUNT[2]);
     if (sun) {
       gl.uniform2f(this.uSun, sun[0], H - sun[1]);
       gl.uniform1f(this.uSunR, H * 0.45);

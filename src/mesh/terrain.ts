@@ -2,7 +2,7 @@ import { dot, hash, norm, terrainHeight, treeSeed } from '../noise.ts';
 import type { Plane } from '../plane.ts';
 import { terrainColor, waterColor } from '../terrain.ts';
 import type { Vec3 } from '../types.ts';
-import { gridAxis, L, type MeshCtx, quadVisible, TS, VIEW } from './common.ts';
+import { AMB, gridAxis, L, type MeshCtx, quadVisible, TS, VIEW } from './common.ts';
 
 export function buildTerrain(
   ctx: MeshCtx,
@@ -38,7 +38,7 @@ export function buildTerrain(
         1,
         -(hgt[a * nz + bF] - hgt[a * nz + bB]) / dz,
       ]);
-      const shade = 0.42 + 0.58 * Math.max(0, dot(n, L));
+      const shade = AMB + (1 - AMB) * Math.max(0, dot(n, L));
       const col = terrainColor(h, shade, x, z, 1 - n[1]);
       o = ctx.pushV(d, o, x, h, z, col[0] / 255, col[1] / 255, col[2] / 255, 1);
     }

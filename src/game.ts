@@ -1,5 +1,6 @@
 import { Audio } from './audio.ts';
 import { drawHUD, drawStats } from './hud.ts';
+import { setTod } from './mesh/common.ts';
 import { clamp, fbm, reseedTerrain, terrainHeight } from './noise.ts';
 import { Plane } from './plane.ts';
 import { Renderer } from './renderer.ts';
@@ -35,6 +36,7 @@ export class Game {
   settingsOpen = false;
   newBest = false;
   showStats = false;
+  tod = 0;
   fps = 60;
   vaporAcc = 0;
   best = 0;
@@ -88,17 +90,21 @@ export class Game {
         muted?: boolean;
         showStats?: boolean;
         showFps?: boolean;
+        tod?: number;
       } | null;
-      if (!s) return;
-      if (typeof s.turbulence === 'boolean') this.turbulence = s.turbulence;
-      if (s.units === 'm' || s.units === 'ft') this.units = s.units;
-      if (typeof s.invertY === 'boolean') this.invertY = s.invertY;
-      if (typeof s.muted === 'boolean') this.audio.setMuted(s.muted);
-      if (typeof s.showStats === 'boolean') this.showStats = s.showStats;
-      else if (typeof s.showFps === 'boolean') this.showStats = s.showFps;
+      if (s) {
+        if (typeof s.turbulence === 'boolean') this.turbulence = s.turbulence;
+        if (s.units === 'm' || s.units === 'ft') this.units = s.units;
+        if (typeof s.invertY === 'boolean') this.invertY = s.invertY;
+        if (typeof s.muted === 'boolean') this.audio.setMuted(s.muted);
+        if (typeof s.showStats === 'boolean') this.showStats = s.showStats;
+        else if (typeof s.showFps === 'boolean') this.showStats = s.showFps;
+        if (typeof s.tod === 'number' && s.tod >= 0 && s.tod <= 2) this.tod = s.tod;
+      }
     } catch {
       // keep defaults
     }
+    setTod(this.tod);
   }
 
   saveSettings() {
@@ -111,6 +117,7 @@ export class Game {
           invertY: this.invertY,
           muted: this.audio.muted,
           showStats: this.showStats,
+          tod: this.tod,
         }),
       );
     } catch {
@@ -140,6 +147,12 @@ export class Game {
 
   toggleStats() {
     this.showStats = !this.showStats;
+    this.saveSettings();
+  }
+
+  cycleTod() {
+    this.tod = (this.tod + 1) % 3;
+    setTod(this.tod);
     this.saveSettings();
   }
 

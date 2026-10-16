@@ -1,4 +1,4 @@
-import { frustumPlanes, L, type MeshCtx, makeProgram } from './mesh/common.ts';
+import { FOG, frustumPlanes, L, type MeshCtx, makeProgram, TINT } from './mesh/common.ts';
 import {
   buildPlane,
   buildPropBlades,
@@ -35,9 +35,10 @@ const FS_MAIN = [
   'precision mediump float;',
   'varying vec4 vCol;',
   'varying mediump vec3 vVP;',
+  'uniform vec3 uFog;',
   'void main() {',
   '  float t = clamp((length(vVP) - 1800.0) / 4600.0, 0.0, 0.95);',
-  '  vec3 c = mix(vCol.rgb, vec3(0.7843, 0.8706, 0.9333), t);',
+  '  vec3 c = mix(vCol.rgb, uFog, t);',
   '  gl_FragColor = vec4(c, vCol.a);',
   '}',
 ].join('\n');
@@ -67,6 +68,7 @@ const FS_WATER = [
   'varying mediump vec3 vWP;',
   'uniform float uTime;',
   'uniform vec2 uSunXZ;',
+  'uniform vec3 uFog;',
   'void main() {',
   '  float depth = vCol.a * 60.0;',
   '  vec3 c = vCol.rgb;',
@@ -79,7 +81,7 @@ const FS_WATER = [
   '  float sun = max(0.0, dot(normalize(vVP.xz + vec2(0.001, 0.001)), uSunXZ));',
   '  c += g * (0.2 + 0.8 * sun) * vec3(1.0, 0.95, 0.75) * (1.0 - shore * 0.6);',
   '  float t = clamp((length(vVP) - 1800.0) / 4600.0, 0.0, 0.95);',
-  '  c = mix(c, vec3(0.7843, 0.8706, 0.9333), t);',
+  '  c = mix(c, uFog, t);',
   '  float a = mix(0.55, 0.97, clamp(depth / 22.0, 0.0, 1.0));',
   '  a = max(a, foam * 0.9);',
   '  gl_FragColor = vec4(c, a);',
@@ -106,9 +108,10 @@ const FS_SPR = [
   'varying vec2 vUV;',
   'varying float vA;',
   'uniform sampler2D uTex;',
+  'uniform vec3 uTint;',
   'void main() {',
   '  vec4 c = texture2D(uTex, vUV);',
-  '  gl_FragColor = vec4(c.rgb * vA, c.a * vA);',
+  '  gl_FragColor = vec4(c.rgb * vA * uTint, c.a * vA);',
   '}',
 ].join('\n');
 
@@ -142,6 +145,7 @@ export class Renderer implements MeshCtx {
   aMainCol!: number;
   uMainView!: WebGLUniformLocation | null;
   uMainProj!: WebGLUniformLocation | null;
+  uMainFog!: WebGLUniformLocation | null;
   aWPos!: number;
   aWCol!: number;
   uWView!: WebGLUniformLocation | null;
@@ -149,12 +153,14 @@ export class Renderer implements MeshCtx {
   uWTime!: WebGLUniformLocation | null;
   uWOrigin!: WebGLUniformLocation | null;
   uWSunXZ!: WebGLUniformLocation | null;
+  uWFog!: WebGLUniformLocation | null;
   aSprPos!: number;
   aSprUV!: number;
   aSprA!: number;
   uSprView!: WebGLUniformLocation | null;
   uSprProj!: WebGLUniformLocation | null;
   uSprTex!: WebGLUniformLocation | null;
+  uSprTint!: WebGLUniformLocation | null;
   bufOpaque!: WebGLBuffer;
   bufBlend!: WebGLBuffer;
   bufSpr!: WebGLBuffer;
@@ -203,6 +209,7 @@ export class Renderer implements MeshCtx {
     this.aMainCol = gl.getAttribLocation(this.progMain, 'aCol');
     this.uMainView = gl.getUniformLocation(this.progMain, 'uView');
     this.uMainProj = gl.getUniformLocation(this.progMain, 'uProj');
+    this.uMainFog = gl.getUniformLocation(this.progMain, 'uFog');
 
     this.progW = makeProgram(gl, VS_WATER, FS_WATER);
     this.aWPos = gl.getAttribLocation(this.progW, 'aPos');
@@ -212,6 +219,7 @@ export class Renderer implements MeshCtx {
     this.uWTime = gl.getUniformLocation(this.progW, 'uTime');
     this.uWOrigin = gl.getUniformLocation(this.progW, 'uOrigin');
     this.uWSunXZ = gl.getUniformLocation(this.progW, 'uSunXZ');
+    this.uWFog = gl.getUniformLocation(this.progW, 'uFog');
 
     this.progSpr = makeProgram(gl, VS_SPR, FS_SPR);
     this.aSprPos = gl.getAttribLocation(this.progSpr, 'aPos');
@@ -220,6 +228,7 @@ export class Renderer implements MeshCtx {
     this.uSprView = gl.getUniformLocation(this.progSpr, 'uView');
     this.uSprProj = gl.getUniformLocation(this.progSpr, 'uProj');
     this.uSprTex = gl.getUniformLocation(this.progSpr, 'uTex');
+    this.uSprTint = gl.getUniformLocation(this.progSpr, 'uTint');
 
     this.bufOpaque = gl.createBuffer()!;
     this.bufBlend = gl.createBuffer()!;
@@ -584,6 +593,7 @@ export class Renderer implements MeshCtx {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform1i(this.uSprTex, 0);
+      gl.uniform3f(this.uSprTint, TINT[0], TINT[1], TINT[2]);
       gl.bindTexture(gl.TEXTURE_2D, this.texPuff);
       gl.drawArrays(gl.TRIANGLES, 0, sprPuffEnd / 6);
       if (sprFireEnd > sprPuffEnd) {
@@ -622,6 +632,7 @@ export class Renderer implements MeshCtx {
     gl.useProgram(this.progMain);
     gl.uniformMatrix4fv(this.uMainView, false, view);
     gl.uniformMatrix4fv(this.uMainProj, false, proj);
+    gl.uniform3f(this.uMainFog, FOG[0], FOG[1], FOG[2]);
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * 7), gl.STREAM_DRAW);
     gl.enableVertexAttribArray(this.aMainPos);
@@ -652,6 +663,7 @@ export class Renderer implements MeshCtx {
     gl.uniform3f(this.uWOrigin, plane.x, plane.y, plane.z);
     const sl = Math.hypot(L[0], L[2]) || 1;
     gl.uniform2f(this.uWSunXZ, L[0] / sl, L[2] / sl);
+    gl.uniform3f(this.uWFog, FOG[0], FOG[1], FOG[2]);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bufWater);
     gl.bufferData(gl.ARRAY_BUFFER, this.waterData.subarray(0, verts), gl.STREAM_DRAW);
     gl.enableVertexAttribArray(this.aWPos);
