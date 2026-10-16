@@ -70,8 +70,20 @@ export class Audio {
     this.musicGain.connect(this.master);
 
     this.ready = true;
-    this.nextChord = ac.currentTime + 0.5;
-    this.musicTimer = setInterval(() => this.scheduleMusic(), 600);
+    this.setMusic(true);
+  }
+
+  setMusic(on: boolean) {
+    if (!this.ready) return;
+    this.musicGain.gain.setTargetAtTime(on ? 0.11 : 0, this.ac.currentTime, 0.3);
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    if (on) {
+      this.nextChord = this.ac.currentTime;
+      this.musicTimer = setInterval(() => this.scheduleMusic(), 600);
+    }
   }
 
   scheduleMusic() {
