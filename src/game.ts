@@ -346,7 +346,9 @@ export class Game {
         this.crashed = true;
         this.audio.crash();
         this.audio.silenceEngine();
-        this.renderer.explode(this.plane.x, this.plane.y, this.plane.z);
+        if (terrainHeight(this.plane.x, this.plane.z) < 0)
+          this.renderer.splash(this.plane.x, 0, this.plane.z);
+        else this.renderer.explode(this.plane.x, this.plane.y, this.plane.z);
         this.newBest = this.score > this.best;
         if (this.newBest) {
           this.best = this.score;

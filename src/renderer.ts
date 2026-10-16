@@ -272,6 +272,39 @@ export class Renderer implements MeshCtx {
     this.shake = 1;
   }
 
+  splash(x: number, y: number, z: number) {
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 14 + Math.random() * 46;
+      this.emit(
+        x + Math.cos(a) * (2 + Math.random() * 8),
+        y + Math.random() * 2,
+        z + Math.sin(a) * (2 + Math.random() * 8),
+        Math.cos(a) * sp * 0.5,
+        26 + Math.random() * 46,
+        Math.sin(a) * sp * 0.5,
+        0.7 + Math.random() * 0.9,
+        6 + Math.random() * 12,
+        0,
+      );
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      this.emit(
+        x + Math.cos(a) * 6,
+        y + 1,
+        z + Math.sin(a) * 6,
+        Math.cos(a) * 18,
+        6,
+        Math.sin(a) * 18,
+        1.2,
+        10,
+        0,
+      );
+    }
+    this.shake = 0.6;
+  }
+
   vapor(x: number, y: number, z: number) {
     this.emit(
       x,
