@@ -536,7 +536,9 @@ export class Renderer implements MeshCtx {
     let k = 0;
     [o, k] = buildTerrain(this, plane, pl, od, o, this.idxData, k);
     const kT = k;
-    const [wo, kW] = buildWater(this, plane, pl, time, this.waterData, this.idxData, k);
+    const [wo, kTW] = buildWater(this, plane, pl, time, this.waterData, this.idxData, k);
+    const kW = kTW - kT;
+    k = kTW;
     const indexed = o / 7;
     o = buildTrees(this, plane, cam, od, o);
     o = buildRings(this, world, cam, time, od, o, false);
