@@ -40,13 +40,13 @@ export class Game {
     crashOverlay: HTMLElement;
     crashScore: HTMLElement;
     helpBox: HTMLElement;
+    mainPanel: HTMLElement;
+    pausePanel: HTMLElement;
+    settings: HTMLElement;
     muteBtn: HTMLElement;
-    turbBtnMain: HTMLElement;
-    turbBtnPause: HTMLElement;
-    unitsBtnMain: HTMLElement;
-    unitsBtnPause: HTMLElement;
-    invertYBtnMain: HTMLElement;
-    invertYBtnPause: HTMLElement;
+    turbBtn: HTMLElement;
+    unitsBtn: HTMLElement;
+    invertYBtn: HTMLElement;
     bestLine: HTMLElement;
   };
 
@@ -83,13 +83,13 @@ export class Game {
       crashOverlay: mustGetEl('crashOverlay'),
       crashScore: mustGetEl('crashScore'),
       helpBox: mustGetEl('helpBox'),
+      mainPanel: mustGetEl('mainPanel'),
+      pausePanel: mustGetEl('pausePanel'),
+      settings: mustGetEl('settings'),
       muteBtn: mustGetEl('btnMute'),
-      turbBtnMain: mustGetEl('btnTurbMain'),
-      turbBtnPause: mustGetEl('btnTurbPause'),
-      unitsBtnMain: mustGetEl('btnUnitsMain'),
-      unitsBtnPause: mustGetEl('btnUnitsPause'),
-      invertYBtnMain: mustGetEl('btnInvertYMain'),
-      invertYBtnPause: mustGetEl('btnInvertYPause'),
+      turbBtn: mustGetEl('btnTurb'),
+      unitsBtn: mustGetEl('btnUnits'),
+      invertYBtn: mustGetEl('btnInvertY'),
       bestLine: mustGetEl('bestLine'),
     };
     this.el.bestLine.textContent = `best: ${this.best} rings`;
@@ -128,27 +128,15 @@ export class Game {
       this.audio.click();
       this.toMenu();
     });
-    this.bind('btnTurbMain', () => {
+    this.bind('btnTurb', () => {
       this.audio.click();
       this.toggleTurbulence();
     });
-    this.bind('btnTurbPause', () => {
-      this.audio.click();
-      this.toggleTurbulence();
-    });
-    this.bind('btnUnitsMain', () => {
+    this.bind('btnUnits', () => {
       this.audio.click();
       this.toggleUnits();
     });
-    this.bind('btnUnitsPause', () => {
-      this.audio.click();
-      this.toggleUnits();
-    });
-    this.bind('btnInvertYMain', () => {
-      this.audio.click();
-      this.toggleInvertY();
-    });
-    this.bind('btnInvertYPause', () => {
+    this.bind('btnInvertY', () => {
       this.audio.click();
       this.toggleInvertY();
     });
@@ -163,23 +151,17 @@ export class Game {
 
   toggleTurbulence() {
     this.turbulence = !this.turbulence;
-    const label = `Turbulence: ${this.turbulence ? 'On' : 'Off'}`;
-    this.el.turbBtnMain.textContent = label;
-    this.el.turbBtnPause.textContent = label;
+    this.el.turbBtn.textContent = `Turbulence: ${this.turbulence ? 'On' : 'Off'}`;
   }
 
   toggleUnits() {
     this.units = this.units === 'm' ? 'ft' : 'm';
-    const label = `Units: ${this.units === 'm' ? 'Meters' : 'Feet'}`;
-    this.el.unitsBtnMain.textContent = label;
-    this.el.unitsBtnPause.textContent = label;
+    this.el.unitsBtn.textContent = `Units: ${this.units === 'm' ? 'Meters' : 'Feet'}`;
   }
 
   toggleInvertY() {
     this.invertY = !this.invertY;
-    const label = `Invert Y: ${this.invertY ? 'On' : 'Off'}`;
-    this.el.invertYBtnMain.textContent = label;
-    this.el.invertYBtnPause.textContent = label;
+    this.el.invertYBtn.textContent = `Invert Y: ${this.invertY ? 'On' : 'Off'}`;
   }
 
   startFlight() {
@@ -209,6 +191,7 @@ export class Game {
     if (this.state === 'playing' && !this.crashed) {
       this.state = 'paused';
       this.audio.silenceEngine();
+      this.el.pausePanel.appendChild(this.el.settings);
       this.el.pauseMenu.classList.remove('hidden');
     } else if (this.state === 'paused') {
       this.resume();
@@ -231,6 +214,7 @@ export class Game {
     this.audio.silenceEngine();
     this.el.pauseMenu.classList.add('hidden');
     this.el.crashOverlay.classList.add('hidden');
+    this.el.mainPanel.appendChild(this.el.settings);
     this.el.mainMenu.classList.remove('hidden');
   }
 
