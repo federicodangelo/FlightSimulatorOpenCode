@@ -83,7 +83,20 @@ export class World {
       }
     }
     for (let i = 0; i < 10; i++) {
-      const r = {} as Ring;
+      const r: Ring = {
+        x: 0,
+        y: 0,
+        z: 0,
+        nx: 0,
+        nz: 0,
+        r: 0,
+        flash: 0,
+        kind: 0,
+        baseY: 0,
+        amp: 0,
+        spd: 0,
+        ph: 0,
+      };
       this.spawnRing(r, plane);
       this.rings.push(r);
     }
