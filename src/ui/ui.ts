@@ -387,11 +387,12 @@ function crashMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
 export function drawMenus(ctx: CanvasRenderingContext2D, W: number, H: number, g: Game) {
   if (!g.settingsOpen && g.state === 'playing' && !g.crashed && !g.over) return;
   if (g.state === 'demo' && !g.settingsOpen) {
+    const dm = MODES.find((mm) => mm[0] === g.demoMode);
     ctx.font = `14px ${FONT}`;
     ctx.fillStyle = 'rgba(143,176,204,0.75)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText('ESC \u2014 back to menu', W / 2, H - 24);
+    ctx.fillText(`attract \u2014 ${dm ? dm[1] : ''}   ESC \u2014 back to menu`, W / 2, H - 24);
     return;
   }
   ctx.fillStyle = 'rgba(8,12,20,0.35)';

@@ -27,6 +27,8 @@ function mustGetEl<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
+const DEMO_MODES: Mode[] = ['rings', 'free', 'landing', 'xc'];
+
 export class Game {
   terrain = new TerrainField();
   renderer: Renderer;
@@ -38,6 +40,8 @@ export class Game {
   input = new KeyInput();
   state: GameState = 'menu';
   mode: Mode = 'rings';
+  demoMode: Mode = 'rings';
+  demoIdx = 0;
   clock = 0;
   over = false;
   xcLeg = 0;
@@ -318,6 +322,8 @@ export class Game {
   }
 
   startDemo() {
+    this.demoIdx = (this.demoIdx + 1) % DEMO_MODES.length;
+    this.demoMode = DEMO_MODES[this.demoIdx];
     this.terrain.reseed();
     this.plane.reset();
     this.world = new World(this.plane, this.terrain);
@@ -584,7 +590,9 @@ export class Game {
     } else if (this.state === 'menu' || this.state === 'demo') {
       this.plane.update(dt, demoInput(this.plane, this.world.rings));
       this.world.update(dt, this.plane);
-      if (this.plane.y < this.plane.groundHeight() + 3) this.plane.reset();
+      if (this.state === 'demo' && (this.plane.y < this.plane.groundHeight() + 3 || this.time > 40))
+        this.startDemo();
+      else if (this.plane.y < this.plane.groundHeight() + 3) this.plane.reset();
     }
 
     this.renderer.render(this.plane, this.world, this.time, dt);

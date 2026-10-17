@@ -80,7 +80,10 @@ EXTRA INSTRUCTIONS
     DONE: skydrift_best_free/_rings/_landing/_xc keys; old skydrift_best
     migrated to rings key on read; menu shows best for selected mode
     (rings/points units); crash and time-up both save per-mode best.
-[ ] 2.4 Demo/attract mode cycles a different mode each visit.
+[x] 2.4 Demo/attract mode cycles a different mode each visit.
+    DONE: attract demo advances Rings -> Free -> Landing -> XC each visit
+    (and auto-restarts on crash or after 40s with the next mode); banner
+    shows the featured mode.
 
 ====================================================================
 3. GRAPHICS
