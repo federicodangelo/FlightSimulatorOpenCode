@@ -3,14 +3,16 @@ import type { Ring } from './types.ts';
 
 export class RingSpawner {
   height: (x: number, z: number) => number;
+  private avoid: ((x: number, z: number) => boolean) | null;
   private chainLeft = 0;
   private chainA = 0;
   private chainX = 0;
   private chainZ = 0;
   private chainSide = 1;
 
-  constructor(height: (x: number, z: number) => number) {
+  constructor(height: (x: number, z: number) => number, avoid?: (x: number, z: number) => boolean) {
     this.height = height;
+    this.avoid = avoid ?? null;
   }
 
   private placeRing(r: Ring, kind: number) {
@@ -34,25 +36,38 @@ export class RingSpawner {
       this.chainSide *= -1;
       r.x = this.chainX + Math.cos(this.chainA + Math.PI / 2) * 210 * this.chainSide;
       r.z = this.chainZ + Math.sin(this.chainA + Math.PI / 2) * 210 * this.chainSide;
-      r.nx = Math.cos(this.chainA);
-      r.nz = Math.sin(this.chainA);
-      this.placeRing(r, Math.random() < 0.4 ? 2 : 0);
-      return;
+      if (!this.avoid?.(r.x, r.z)) {
+        r.nx = Math.cos(this.chainA);
+        r.nz = Math.sin(this.chainA);
+        this.placeRing(r, Math.random() < 0.4 ? 2 : 0);
+        return;
+      }
+      this.chainLeft = 0;
     }
     if (Math.random() < 0.35) {
-      this.chainLeft = 3;
-      this.chainA = Math.random() * Math.PI * 2;
-      const d = 900 + Math.random() * 600;
-      this.chainX = plane.x + Math.cos(this.chainA) * d;
-      this.chainZ = plane.z + Math.sin(this.chainA) * d;
-      this.chainSide = 1;
-      this.spawn(r, plane);
-      return;
+      const a0 = Math.random() * Math.PI * 2;
+      const d0 = 900 + Math.random() * 600;
+      const cx = plane.x + Math.cos(a0) * d0,
+        cz = plane.z + Math.sin(a0) * d0;
+      if (!this.avoid?.(cx, cz)) {
+        this.chainLeft = 3;
+        this.chainA = a0;
+        this.chainX = cx;
+        this.chainZ = cz;
+        this.chainSide = 1;
+        this.spawn(r, plane);
+        return;
+      }
     }
-    const a = Math.random() * Math.PI * 2,
+    let a = Math.random() * Math.PI * 2,
       d = 700 + Math.random() * 2000;
-    r.x = plane.x + Math.cos(a) * d;
-    r.z = plane.z + Math.sin(a) * d;
+    for (let tries = 0; tries < 6; tries++) {
+      r.x = plane.x + Math.cos(a) * d;
+      r.z = plane.z + Math.sin(a) * d;
+      if (!this.avoid?.(r.x, r.z)) break;
+      a = Math.random() * Math.PI * 2;
+      d = 700 + Math.random() * 2000;
+    }
     const na = Math.random() * Math.PI * 2;
     r.nx = Math.sin(na);
     r.nz = Math.cos(na);

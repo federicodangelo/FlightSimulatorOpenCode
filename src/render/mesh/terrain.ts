@@ -1,3 +1,4 @@
+import { nearAirport } from '../../core/airport.ts';
 import { dot, hash, norm, type TerrainField } from '../../core/noise.ts';
 import type { Plane } from '../../core/plane.ts';
 import { terrainColor } from '../../core/terrain.ts';
@@ -104,6 +105,7 @@ export function buildTrees(
       if (hash(ix * 3 + 11 + tsx, iz * 7 + 5 + tsz) > 0.14) continue;
       const x = (ix + hash(ix + 17 + tsx, iz + 3 + tsz)) * TS;
       const z = (iz + hash(ix + 29 + tsx, iz + 23 + tsz)) * TS;
+      if (nearAirport(terrain.airports, x, z, 40)) continue;
       const th = terrain.height(x, z);
       if (th < 10 || th > 430) continue;
       const dist = Math.hypot(x - cam[0], z - cam[2]);

@@ -174,6 +174,17 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.arc(mcx, mcy, mr - 1, 0, Math.PI * 2);
   ctx.clip();
   const s = (mr * 2) / 5200;
+  for (const a of game.terrain.airports) {
+    const ax = mcx + (a.x - plane.x) * s;
+    const ay = mcy - (a.z - plane.z) * s;
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ax - Math.sin(a.hdg) * 6, ay + Math.cos(a.hdg) * 6);
+    ctx.lineTo(ax + Math.sin(a.hdg) * 6, ay - Math.cos(a.hdg) * 6);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+  }
   for (const r of game.world.rings) {
     const rx = mcx + (r.x - plane.x) * s;
     const ry = mcy - (r.z - plane.z) * s;

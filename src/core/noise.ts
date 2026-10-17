@@ -1,3 +1,4 @@
+import { type Airport, flattenHeight, placeAirports } from './airport.ts';
 import type { Vec2, Vec3 } from './types.ts';
 
 export function hash(x: number, y: number): number {
@@ -57,6 +58,7 @@ export class TerrainField {
   hscale: number;
   tx: number;
   tz: number;
+  airports: Airport[] = [];
 
   constructor(rand: () => number = Math.random) {
     this.ox = rand() * 4000;
@@ -64,6 +66,7 @@ export class TerrainField {
     this.hscale = 0.9 + rand() * 0.3;
     this.tx = rand() * 1000;
     this.tz = rand() * 1000;
+    this.airports = placeAirports((x, z) => this.heightRaw(x, z), rand);
   }
 
   reseed(rand: () => number = Math.random): void {
@@ -72,13 +75,14 @@ export class TerrainField {
     this.hscale = 0.9 + rand() * 0.3;
     this.tx = rand() * 1000;
     this.tz = rand() * 1000;
+    this.airports = placeAirports((x, z) => this.heightRaw(x, z), rand);
   }
 
   treeSeed(): Vec2 {
     return [this.tx, this.tz];
   }
 
-  height(x: number, z: number): number {
+  heightRaw(x: number, z: number): number {
     const s = 0.00055;
     const wx = (x + this.ox) * s + 13.7,
       wz = (z + this.oz) * s + 7.3;
@@ -91,6 +95,10 @@ export class TerrainField {
     const detail = fbm(px * 6 + 11.1, pz * 6 + 31.7);
     const mtn = Math.max(0, cont - 0.42) * 2.2;
     return (cont * 260 + ridge * (120 + mtn * 880) + detail * 24 * (0.4 + mtn) - 130) * this.hscale;
+  }
+
+  height(x: number, z: number): number {
+    return flattenHeight(this.airports, x, z, this.heightRaw(x, z));
   }
 }
 

@@ -5,6 +5,7 @@ import type { Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
 import { Env } from './env.ts';
 import { type MainProg, makeMainProg, makeSprProg, makeTexture, type SprProg } from './gl.ts';
+import { buildAirports } from './mesh/airport.ts';
 import { buildBirds } from './mesh/birds.ts';
 import { frustumPlanes, type MeshCtx } from './mesh/common.ts';
 import {
@@ -253,6 +254,7 @@ export class Renderer implements MeshCtx {
     [o, k] = buildTerrain(this, world, plane, this.terrain, pl, od, o, this.idxData, k);
     const indexed = o / 7;
     o = buildTrees(this, plane, cam, this.terrain, od, o);
+    o = buildAirports(this, this.terrain, cam, od, o);
     o = buildBirds(this, world, plane, time, od, o);
     o = buildRings(this, world, cam, time, od, o, false);
     if (!cockpit) {
