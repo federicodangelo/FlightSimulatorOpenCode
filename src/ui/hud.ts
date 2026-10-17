@@ -448,20 +448,6 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     }
   }
 
-  if (game.renderer.viewMode === 'cockpit') {
-    ctx.strokeStyle = 'rgba(18, 24, 32, 0.55)';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(0, 22);
-    ctx.lineTo(W, 22);
-    ctx.moveTo(W * 0.14, 0);
-    ctx.lineTo(W * 0.24, H * 0.5);
-    ctx.moveTo(W * 0.86, 0);
-    ctx.lineTo(W * 0.76, H * 0.5);
-    ctx.stroke();
-    ctx.lineWidth = 1;
-  }
-
   ctx.textAlign = 'left';
   ctx.font = '12.5px Consolas, monospace';
   const alpha = game.helpTimer > 0 ? 0.9 : 0.35;

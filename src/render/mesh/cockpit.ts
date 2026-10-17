@@ -1,0 +1,347 @@
+import { cross, dot, norm } from '../../core/noise.ts';
+import type { Plane } from '../../core/plane.ts';
+import type { Vec3 } from '../../core/types.ts';
+import type { MeshCtx } from './common.ts';
+
+const PANEL: Vec3 = [46, 48, 54];
+const GLARE: Vec3 = [26, 28, 33];
+const FRAME: Vec3 = [22, 24, 29];
+const BEZEL: Vec3 = [18, 18, 22];
+const FACE: Vec3 = [222, 226, 230];
+const TICK: Vec3 = [40, 42, 46];
+const NEEDLE: Vec3 = [222, 44, 44];
+const SKY: Vec3 = [92, 152, 222];
+const GND: Vec3 = [142, 96, 56];
+
+function sub(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+
+function pt(cx: number, cy: number, cz: number, a: number, r: number, w: number): Vec3[] {
+  const sa = Math.sin(a),
+    ca = Math.cos(a);
+  return [
+    [cx + sa * r - ca * w, cy + ca * r + sa * w, cz],
+    [cx + sa * r + ca * w, cy + ca * r - sa * w, cz],
+  ];
+}
+
+function poly(
+  ctx: MeshCtx,
+  d: Float32Array,
+  o: number,
+  plane: Plane,
+  pts: Vec3[],
+  col: Vec3,
+): number {
+  const n = norm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
+  const nw: Vec3 = [
+    plane.R[0] * n[0] + plane.U[0] * n[1] + plane.F[0] * n[2],
+    plane.R[1] * n[0] + plane.U[1] * n[1] + plane.F[1] * n[2],
+    plane.R[2] * n[0] + plane.U[2] * n[1] + plane.F[2] * n[2],
+  ];
+  const sh = 0.55 + 0.45 * Math.abs(dot(nw, ctx.env.L));
+  for (const p of pts) {
+    o = ctx.pushV(
+      d,
+      o,
+      plane.x + plane.R[0] * p[0] + plane.U[0] * p[1] + plane.F[0] * p[2],
+      plane.y + plane.R[1] * p[0] + plane.U[1] * p[1] + plane.F[1] * p[2],
+      plane.z + plane.R[2] * p[0] + plane.U[2] * p[1] + plane.F[2] * p[2],
+      (col[0] * sh) / 255,
+      (col[1] * sh) / 255,
+      (col[2] * sh) / 255,
+      1,
+    );
+  }
+  return o;
+}
+
+function octagon(cx: number, cy: number, cz: number, r: number): Vec3[] {
+  const v: Vec3[] = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    v.push([cx + Math.sin(a) * r, cy + Math.cos(a) * r, cz]);
+  }
+  return v;
+}
+
+function gauge(
+  ctx: MeshCtx,
+  d: Float32Array,
+  o: number,
+  plane: Plane,
+  cx: number,
+  cy: number,
+  cz: number,
+  r: number,
+): number {
+  const outer = octagon(cx, cy, cz, r * 1.22);
+  const inner = octagon(cx, cy, cz, r);
+  for (let i = 0; i < 8; i++) {
+    const j = (i + 1) % 8;
+    o = poly(ctx, d, o, plane, [outer[i], outer[j], inner[j], inner[i]], BEZEL);
+  }
+  for (let i = 1; i < 7; i++) o = poly(ctx, d, o, plane, [inner[0], inner[i], inner[i + 1]], FACE);
+  return o;
+}
+
+function needle(
+  ctx: MeshCtx,
+  d: Float32Array,
+  o: number,
+  plane: Plane,
+  cx: number,
+  cy: number,
+  cz: number,
+  a: number,
+  len: number,
+  col: Vec3,
+): number {
+  const sa = Math.sin(a),
+    ca = Math.cos(a);
+  return poly(
+    ctx,
+    d,
+    o,
+    plane,
+    [
+      [cx + sa * len, cy + ca * len, cz],
+      [cx - ca * 0.014 - sa * 0.012, cy + sa * 0.014 - ca * 0.012, cz],
+      [cx + ca * 0.014 - sa * 0.012, cy - sa * 0.014 - ca * 0.012, cz],
+    ],
+    col,
+  );
+}
+
+export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: number): number {
+  const z = 2.05;
+  o = poly(
+    ctx,
+    d,
+    o,
+    plane,
+    [
+      [-0.78, 0.05, z],
+      [0.78, 0.05, z],
+      [0.78, 0.6, z],
+      [-0.78, 0.6, z],
+    ],
+    PANEL,
+  );
+  o = poly(
+    ctx,
+    d,
+    o,
+    plane,
+    [
+      [-0.78, 0.6, z],
+      [0.78, 0.6, z],
+      [0.78, 0.52, z + 0.22],
+      [-0.78, 0.52, z + 0.22],
+    ],
+    GLARE,
+  );
+  o = poly(
+    ctx,
+    d,
+    o,
+    plane,
+    [
+      [-0.78, 1.34, 2.42],
+      [0.78, 1.34, 2.42],
+      [0.78, 1.5, 2.6],
+      [-0.78, 1.5, 2.6],
+    ],
+    FRAME,
+  );
+  for (const s of [1, -1]) {
+    o = poly(
+      ctx,
+      d,
+      o,
+      plane,
+      [
+        [s * 0.7, 0.6, 2.38],
+        [s * 0.76, 0.6, 2.38],
+        [s * 0.76, 1.42, 2.5],
+        [s * 0.7, 1.42, 2.5],
+      ],
+      FRAME,
+    );
+  }
+
+  const gz = z + 0.01;
+  for (const gx of [-0.38, 0, 0.38]) o = gauge(ctx, d, o, plane, gx, 0.42, gz, 0.115);
+  o = gauge(ctx, d, o, plane, 0, 0.14, gz, 0.085);
+
+  const av = Math.min(1, Math.max(0, plane.v / 130));
+  o = needle(ctx, d, o, plane, -0.38, 0.42, gz, av * 4.2 - 2.1, 0.095, NEEDLE);
+  for (let i = 0; i <= 4; i++) {
+    const a = -2.1 + (i / 4) * 4.2;
+    const q = pt(-0.38, 0.42, gz, a, 0.088, 0.004);
+    const q2 = pt(-0.38, 0.42, gz, a, 0.07, 0.004);
+    o = poly(ctx, d, o, plane, [q[0], q[1], q2[1], q2[0]], TICK);
+  }
+
+  const ay = ((plane.y % 4000) + 4000) % 4000;
+  o = needle(ctx, d, o, plane, 0.38, 0.42, gz, (ay / 4000) * Math.PI * 2, 0.095, TICK);
+  o = needle(ctx, d, o, plane, 0.38, 0.42, gz, ((ay % 400) / 400) * Math.PI * 2, 0.06, NEEDLE);
+
+  const roll = Math.max(-1.2, Math.min(1.2, plane.roll));
+  const pitch = Math.max(-0.35, Math.min(0.35, plane.pitch)) * 0.06;
+  const ha = -roll;
+  const sa = Math.sin(ha),
+    ca = Math.cos(ha);
+  const hcy = 0.42 + pitch;
+  const he = 0.068;
+  o = poly(
+    ctx,
+    d,
+    o,
+    plane,
+    [
+      [-ca * he, hcy + sa * he, gz],
+      [ca * he, hcy - sa * he, gz],
+      [ca * he + sa * he, hcy - sa * he - ca * he, gz],
+      [-ca * he + sa * he, hcy + sa * he - ca * he, gz],
+    ],
+    SKY,
+  );
+  o = poly(
+    ctx,
+    d,
+    o,
+    plane,
+    [
+      [-ca * he, hcy + sa * he, gz],
+      [ca * he, hcy - sa * he, gz],
+      [ca * he - sa * he, hcy - sa * he + ca * he, gz],
+      [-ca * he - sa * he, hcy + sa * he + ca * he, gz],
+    ],
+    GND,
+  );
+  o = poly(
+    ctx,
+    d,
+    o,
+    plane,
+    [
+      [-0.07, 0.42, gz + 0.005],
+      [-0.02, 0.42, gz + 0.005],
+      [-0.02, 0.405, gz + 0.005],
+      [-0.05, 0.405, gz + 0.005],
+      [-0.08, 0.405, gz + 0.005],
+      [-0.08, 0.42, gz + 0.005],
+    ],
+    NEEDLE,
+  );
+  o = poly(
+    ctx,
+    d,
+    o,
+    plane,
+    [
+      [0.02, 0.42, gz + 0.005],
+      [0.07, 0.42, gz + 0.005],
+      [0.07, 0.405, gz + 0.005],
+      [0.05, 0.405, gz + 0.005],
+      [0.02, 0.405, gz + 0.005],
+    ],
+    NEEDLE,
+  );
+
+  const yaw = ((plane.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 - yaw;
+    const big = i % 3 === 0;
+    const q = pt(0, 0.14, gz, a, 0.07, big ? 0.005 : 0.003);
+    const q2 = pt(0, 0.14, gz, a, big ? 0.05 : 0.06, big ? 0.005 : 0.003);
+    o = poly(ctx, d, o, plane, [q[0], q[1], q2[1], q2[0]], i === 0 ? NEEDLE : TICK);
+  }
+  o = poly(
+    ctx,
+    d,
+    o,
+    plane,
+    [
+      [-0.008, 0.225, gz + 0.005],
+      [0.008, 0.225, gz + 0.005],
+      [0, 0.205, gz + 0.005],
+    ],
+    NEEDLE,
+  );
+
+  const lit = plane.gear > 0.5;
+  for (let i = 0; i < 3; i++) {
+    const lx = -0.3 + i * 0.1;
+    o = poly(
+      ctx,
+      d,
+      o,
+      plane,
+      [
+        [lx - 0.02, 0.05, gz],
+        [lx + 0.02, 0.05, gz],
+        [lx + 0.02, 0.09, gz],
+        [lx - 0.02, 0.09, gz],
+      ],
+      lit ? [240, 70, 70] : [70, 26, 26],
+    );
+  }
+  o = poly(
+    ctx,
+    d,
+    o,
+    plane,
+    [
+      [0.12, 0.05, gz],
+      [0.42, 0.05, gz],
+      [0.42, 0.075, gz],
+      [0.12, 0.075, gz],
+    ],
+    [30, 32, 36],
+  );
+  if (plane.flap > 0.03)
+    o = poly(
+      ctx,
+      d,
+      o,
+      plane,
+      [
+        [0.12, 0.05, gz],
+        [0.12 + 0.3 * plane.flap, 0.05, gz],
+        [0.12 + 0.3 * plane.flap, 0.075, gz],
+        [0.12, 0.075, gz],
+      ],
+      [80, 210, 110],
+    );
+
+  o = poly(
+    ctx,
+    d,
+    o,
+    plane,
+    [
+      [0.62, 0.08, gz],
+      [0.66, 0.08, gz],
+      [0.66, 0.5, gz],
+      [0.62, 0.5, gz],
+    ],
+    [28, 30, 34],
+  );
+  o = poly(
+    ctx,
+    d,
+    o,
+    plane,
+    [
+      [0.615, 0.08 + plane.throttle * 0.34, gz + 0.01],
+      [0.665, 0.08 + plane.throttle * 0.34, gz + 0.01],
+      [0.665, 0.14 + plane.throttle * 0.34, gz + 0.01],
+      [0.615, 0.14 + plane.throttle * 0.34, gz + 0.01],
+    ],
+    [200, 204, 210],
+  );
+  return o;
+}

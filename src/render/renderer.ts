@@ -7,6 +7,7 @@ import { Env } from './env.ts';
 import { type MainProg, makeMainProg, makeSprProg, makeTexture, type SprProg } from './gl.ts';
 import { buildAirports } from './mesh/airport.ts';
 import { buildBirds } from './mesh/birds.ts';
+import { buildCockpit } from './mesh/cockpit.ts';
 import { frustumPlanes, type MeshCtx } from './mesh/common.ts';
 import {
   buildPlane,
@@ -263,6 +264,7 @@ export class Renderer implements MeshCtx {
       o = buildPlane(this, plane, this.planeMesh, od, o);
       o = buildPropBlades(this, plane, od, o);
     } else {
+      o = buildCockpit(this, plane, od, o);
       o = buildPropBlades(this, plane, od, o);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufIdx);
