@@ -1,8 +1,8 @@
-import { terrainHeight } from './noise.ts';
 import type { Plane } from './plane.ts';
 import type { Cloud, CloudPuff, Flock, FogBank, RainZone } from './types.ts';
 
 export class Weather {
+  height: (x: number, z: number) => number;
   clouds: Cloud[] = [];
   shadowCircles: Float32Array;
   shadowCells: Map<number, number[]> = new Map();
@@ -11,7 +11,8 @@ export class Weather {
   fogs: FogBank[] = [];
   t = 0;
 
-  constructor() {
+  constructor(height: (x: number, z: number) => number) {
+    this.height = height;
     for (let i = 0; i < 70; i++) {
       const x = (Math.random() * 2 - 1) * 3200;
       const z = (Math.random() * 2 - 1) * 3200;
@@ -68,7 +69,7 @@ export class Weather {
           fz = zz + Math.sin(a) * d;
         this.fogs.push({
           x: fx,
-          y: Math.max(terrainHeight(fx, fz), 0) + 60 + Math.random() * 260,
+          y: Math.max(this.height(fx, fz), 0) + 60 + Math.random() * 260,
           z: fz,
           r: 140 + Math.random() * 180,
         });
@@ -89,7 +90,7 @@ export class Weather {
           d2 = 1500 + Math.random() * 1200;
         f.x = plane.x + Math.cos(a2) * d2;
         f.z = plane.z + Math.sin(a2) * d2;
-        f.y = Math.max(terrainHeight(f.x, f.z), 0) + 150 + Math.random() * 500;
+        f.y = Math.max(this.height(f.x, f.z), 0) + 150 + Math.random() * 500;
         f.a = Math.atan2(plane.z - f.z, plane.x - f.x) + (Math.random() - 0.5) * 1.2;
       }
     }

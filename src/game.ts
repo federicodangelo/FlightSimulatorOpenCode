@@ -1,14 +1,13 @@
 import { demoInput } from './core/autopilot.ts';
 import { FlightFx } from './core/fx.ts';
 import { applyTurbulence, mapKeys } from './core/input.ts';
-import { reseedTerrain, terrainHeight } from './core/noise.ts';
+import { TerrainField } from './core/noise.ts';
 import { Plane } from './core/plane.ts';
 import { Scoring } from './core/scoring.ts';
 import type { GameState, InputState } from './core/types.ts';
 import { World } from './core/world.ts';
 import { Audio } from './platform/audio.ts';
 import { KeyInput } from './platform/input.ts';
-import { setTod } from './render/mesh/common.ts';
 import { Renderer } from './render/renderer.ts';
 import { drawHUD, drawStats } from './ui/hud.ts';
 import { drawMenus, UI } from './ui/ui.ts';
@@ -20,6 +19,7 @@ function mustGetEl<T extends HTMLElement>(id: string): T {
 }
 
 export class Game {
+  terrain = new TerrainField();
   renderer: Renderer;
   audio: Audio;
   plane: Plane;
@@ -45,10 +45,10 @@ export class Game {
   ui: UI;
 
   constructor() {
-    this.renderer = new Renderer(mustGetEl('scene'));
+    this.renderer = new Renderer(mustGetEl('scene'), this.terrain);
     this.audio = new Audio();
-    this.plane = new Plane();
-    this.world = new World(this.plane);
+    this.plane = new Plane((x, z) => this.terrain.height(x, z));
+    this.world = new World(this.plane, this.terrain);
     this.scoring = new Scoring(this.loadBest());
     this.loadSettings();
 
@@ -115,7 +115,7 @@ export class Game {
     } catch {
       // keep defaults
     }
-    setTod(this.tod);
+    this.renderer.env.setTod(this.tod);
   }
 
   saveSettings() {
@@ -163,7 +163,7 @@ export class Game {
 
   cycleTod() {
     this.tod = (this.tod + 1) % 3;
-    setTod(this.tod);
+    this.renderer.env.setTod(this.tod);
     this.saveSettings();
   }
 
@@ -176,9 +176,9 @@ export class Game {
   }
 
   startFlight() {
-    reseedTerrain();
+    this.terrain.reseed();
     this.plane.reset();
-    this.world = new World(this.plane);
+    this.world = new World(this.plane, this.terrain);
     this.time = 0;
     this.scoring.reset();
     this.crashed = false;
@@ -198,9 +198,9 @@ export class Game {
   }
 
   startDemo() {
-    reseedTerrain();
+    this.terrain.reseed();
     this.plane.reset();
-    this.world = new World(this.plane);
+    this.world = new World(this.plane, this.terrain);
     this.time = 0;
     this.crashed = false;
     this.settingsOpen = false;
@@ -231,9 +231,9 @@ export class Game {
     this.state = 'menu';
     this.crashed = false;
     this.time = 0;
-    reseedTerrain();
+    this.terrain.reseed();
     this.plane.reset();
-    this.world = new World(this.plane);
+    this.world = new World(this.plane, this.terrain);
     this.renderer.camPos = null;
     this.renderer.parts.length = 0;
     this.renderer.viewMode = 'chase';
@@ -252,7 +252,7 @@ export class Game {
     this.crashed = true;
     this.audio.crash();
     this.audio.silenceEngine();
-    if (terrainHeight(this.plane.x, this.plane.z) < 0)
+    if (this.terrain.height(this.plane.x, this.plane.z) < 0)
       this.renderer.splash(this.plane.x, 0, this.plane.z);
     else this.renderer.explode(this.plane.x, this.plane.y, this.plane.z);
     if (this.scoring.checkBest()) {

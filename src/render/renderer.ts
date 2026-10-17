@@ -1,9 +1,11 @@
 import { Camera, type ViewMode } from '../core/camera.ts';
+import type { TerrainField } from '../core/noise.ts';
 import type { Plane } from '../core/plane.ts';
 import type { Particle, Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
+import { Env } from './env.ts';
 import { buildBirds } from './mesh/birds.ts';
-import { FOG, frustumPlanes, L, type MeshCtx, makeProgram, TINT } from './mesh/common.ts';
+import { frustumPlanes, type MeshCtx, makeProgram } from './mesh/common.ts';
 import {
   buildPlane,
   buildPropBlades,
@@ -141,9 +143,12 @@ export class Renderer implements MeshCtx {
   statVerts = 0;
   statTris = 0;
   statCalls = 0;
+  env = new Env();
+  terrain: TerrainField;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, terrain: TerrainField) {
     this.cv = canvas;
+    this.terrain = terrain;
     this.gl = canvas.getContext('webgl', { alpha: false, antialias: true, depth: true });
     this.hudCv = document.getElementById('hud') as HTMLCanvasElement;
     this.ctx = this.hudCv.getContext('2d')!;
@@ -430,13 +435,17 @@ export class Renderer implements MeshCtx {
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const sun = this.project([cam[0] + L[0] * 9000, cam[1] + L[1] * 9000, cam[2] + L[2] * 9000]);
+    const sun = this.project([
+      cam[0] + this.env.L[0] * 9000,
+      cam[1] + this.env.L[1] * 9000,
+      cam[2] + this.env.L[2] * 9000,
+    ]);
     gl.disableVertexAttribArray(this.aMainPos);
     gl.disableVertexAttribArray(this.aMainCol);
     gl.disableVertexAttribArray(this.aSprPos);
     gl.disableVertexAttribArray(this.aSprUV);
     gl.disableVertexAttribArray(this.aSprA);
-    this.sky.draw(this.W, this.H, sun ? [sun[0], sun[1]] : null);
+    this.sky.draw(this.W, this.H, sun ? [sun[0], sun[1]] : null, this.env);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(true);
@@ -445,9 +454,9 @@ export class Renderer implements MeshCtx {
     const od = this.opaqueData;
     const pl = frustumPlanes(view, proj);
     let k = 0;
-    [o, k] = buildTerrain(this, world, plane, pl, od, o, this.idxData, k);
+    [o, k] = buildTerrain(this, world, plane, this.terrain, pl, od, o, this.idxData, k);
     const indexed = o / 7;
-    o = buildTrees(this, plane, cam, od, o);
+    o = buildTrees(this, plane, cam, this.terrain, od, o);
     o = buildBirds(this, world, plane, time, od, o);
     o = buildRings(this, world, cam, time, od, o, false);
     if (!cockpit) {
@@ -460,7 +469,17 @@ export class Renderer implements MeshCtx {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.idxData.subarray(0, k), gl.STREAM_DRAW);
     this.drawMain(view, proj, this.bufOpaque, od, o / 7, k, indexed);
 
-    const [wVerts, wTris] = this.water.draw(this, world, plane, pl, view, proj, cam, time);
+    const [wVerts, wTris] = this.water.draw(
+      this,
+      world,
+      plane,
+      (x, z) => this.terrain.height(x, z),
+      pl,
+      view,
+      proj,
+      cam,
+      time,
+    );
 
     let b = 0;
     const bd = this.blendData;
@@ -497,7 +516,7 @@ export class Renderer implements MeshCtx {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform1i(this.uSprTex, 0);
-      gl.uniform3f(this.uSprTint, TINT[0], TINT[1], TINT[2]);
+      gl.uniform3f(this.uSprTint, this.env.TINT[0], this.env.TINT[1], this.env.TINT[2]);
       gl.bindTexture(gl.TEXTURE_2D, this.texPuff);
       gl.drawArrays(gl.TRIANGLES, 0, sprCloudEnd / 6);
       if (sprFogEnd > sprCloudEnd) {
@@ -505,7 +524,7 @@ export class Renderer implements MeshCtx {
         gl.drawArrays(gl.TRIANGLES, sprCloudEnd / 6, (sprFogEnd - sprCloudEnd) / 6);
       }
       if (sprPuffEnd > sprFogEnd) {
-        gl.uniform3f(this.uSprTint, TINT[0], TINT[1], TINT[2]);
+        gl.uniform3f(this.uSprTint, this.env.TINT[0], this.env.TINT[1], this.env.TINT[2]);
         gl.drawArrays(gl.TRIANGLES, sprFogEnd / 6, (sprPuffEnd - sprFogEnd) / 6);
       }
       if (sprFireEnd > sprPuffEnd) {
@@ -546,7 +565,7 @@ export class Renderer implements MeshCtx {
     gl.useProgram(this.progMain);
     gl.uniformMatrix4fv(this.uMainView, false, view);
     gl.uniformMatrix4fv(this.uMainProj, false, proj);
-    gl.uniform3f(this.uMainFog, FOG[0], FOG[1], FOG[2]);
+    gl.uniform3f(this.uMainFog, this.env.FOG[0], this.env.FOG[1], this.env.FOG[2]);
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * 7), gl.STREAM_DRAW);
     gl.enableVertexAttribArray(this.aMainPos);

@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test';
+import { TerrainField } from '../src/core/noise.ts';
 import { Plane } from '../src/core/plane.ts';
 import type { Ring } from '../src/core/types.ts';
 import { World } from '../src/core/world.ts';
 
 const flat = () => 0;
+const terrain = () => new TerrainField(() => 0.5);
 
 function makeRing(over: Partial<Ring> = {}): Ring {
   return {
@@ -29,7 +31,7 @@ function farRing(): Ring {
 
 describe('World constructor', () => {
   test('starts with ten rings above ground clearance', () => {
-    const world = new World(new Plane(flat));
+    const world = new World(new Plane(flat), terrain());
     expect(world.rings.length).toBe(10);
     for (const r of world.rings) {
       expect(r.y).toBeGreaterThanOrEqual(200);
@@ -43,7 +45,7 @@ describe('World.update', () => {
     const plane = new Plane(flat);
     plane.F = [0, 0, 1];
     plane.v = 70;
-    const world = new World(plane);
+    const world = new World(plane, terrain());
     for (let i = 1; i < world.rings.length; i++) world.rings[i] = farRing();
     const target = makeRing({ x: 0, y: plane.y, z: -15 });
     world.rings[0] = target;
@@ -59,7 +61,7 @@ describe('World.update', () => {
     const plane = new Plane(flat);
     plane.F = [0, 0, -1];
     plane.v = 70;
-    const world = new World(plane);
+    const world = new World(plane, terrain());
     for (let i = 1; i < world.rings.length; i++) world.rings[i] = farRing();
     world.rings[0] = makeRing({ x: 0, y: plane.y, z: -15 });
     expect(world.update(0.5, plane)).toBe(0);
@@ -67,7 +69,7 @@ describe('World.update', () => {
 
   test('bobbing rings move with time', () => {
     const plane = new Plane(flat);
-    const world = new World(plane);
+    const world = new World(plane, terrain());
     const bobber = makeRing({ x: 50000, z: 0, baseY: 500, amp: 100, spd: 1, ph: 0 });
     bobber.y = 500;
     world.rings[0] = bobber;
@@ -77,7 +79,7 @@ describe('World.update', () => {
 
   test('flash counts down over time', () => {
     const plane = new Plane(flat);
-    const world = new World(plane);
+    const world = new World(plane, terrain());
     const r = makeRing({ x: 50000, z: 0, flash: 1.5 });
     world.rings[0] = r;
     world.update(1, plane);

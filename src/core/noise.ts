@@ -94,16 +94,6 @@ export class TerrainField {
   }
 }
 
-export const defaultTerrain = new TerrainField();
-
-export function reseedTerrain(): void {
-  defaultTerrain.reseed();
-}
-
-export const treeSeed = (): Vec2 => defaultTerrain.treeSeed();
-
-export const terrainHeight = (x: number, z: number): number => defaultTerrain.height(x, z);
-
 export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 export const cross = (a: Vec3, b: Vec3): Vec3 => [
   a[1] * b[2] - a[2] * b[1],

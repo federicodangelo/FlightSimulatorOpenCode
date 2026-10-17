@@ -1,14 +1,15 @@
-import { dot, hash, norm, terrainHeight, treeSeed } from '../../core/noise.ts';
+import { dot, hash, norm, type TerrainField } from '../../core/noise.ts';
 import type { Plane } from '../../core/plane.ts';
 import { terrainColor } from '../../core/terrain.ts';
 import type { Vec3 } from '../../core/types.ts';
 import type { World } from '../../core/world.ts';
-import { AMB, gridAxis, L, type MeshCtx, quadVisible, shadowFactor, TS, VIEW } from './common.ts';
+import { gridAxis, type MeshCtx, quadVisible, shadowFactor, TS, VIEW } from './common.ts';
 
 export function buildTerrain(
   ctx: MeshCtx,
   world: World,
   plane: Plane,
+  terrain: TerrainField,
   pl: Float32Array,
   d: Float32Array,
   o: number,
@@ -21,7 +22,7 @@ export function buildTerrain(
     nz = zs.length;
   const hgt = new Float32Array(nx * nz);
   for (let a = 0; a < nx; a++)
-    for (let b = 0; b < nz; b++) hgt[a * nz + b] = terrainHeight(xs[a], zs[b]);
+    for (let b = 0; b < nz; b++) hgt[a * nz + b] = terrain.height(xs[a], zs[b]);
 
   const vbase = o / 7;
   if (vbase + nx * nz > 65536) throw new Error('terrain exceeds 16-bit index range');
@@ -41,7 +42,7 @@ export function buildTerrain(
         1,
         -(hgt[a * nz + bF] - hgt[a * nz + bB]) / dz,
       ]);
-      const shade = AMB + (1 - AMB) * Math.max(0, dot(n, L));
+      const shade = ctx.env.AMB + (1 - ctx.env.AMB) * Math.max(0, dot(n, ctx.env.L));
       const col = terrainColor(h, shade, x, z, 1 - n[1]);
       const sh = shadowFactor(world, x, z);
       o = ctx.pushV(
@@ -85,8 +86,15 @@ export function buildTerrain(
   return [o, k];
 }
 
-export function buildTrees(ctx: MeshCtx, plane: Plane, cam: Vec3, d: Float32Array, o: number) {
-  const [tsx, tsz] = treeSeed();
+export function buildTrees(
+  ctx: MeshCtx,
+  plane: Plane,
+  cam: Vec3,
+  terrain: TerrainField,
+  d: Float32Array,
+  o: number,
+) {
+  const [tsx, tsz] = terrain.treeSeed();
   const ix0 = Math.floor((plane.x - VIEW) / TS),
     ix1 = Math.ceil((plane.x + VIEW) / TS);
   const iz0 = Math.floor((plane.z - VIEW) / TS),
@@ -96,7 +104,7 @@ export function buildTrees(ctx: MeshCtx, plane: Plane, cam: Vec3, d: Float32Arra
       if (hash(ix * 3 + 11 + tsx, iz * 7 + 5 + tsz) > 0.14) continue;
       const x = (ix + hash(ix + 17 + tsx, iz + 3 + tsz)) * TS;
       const z = (iz + hash(ix + 29 + tsx, iz + 23 + tsz)) * TS;
-      const th = terrainHeight(x, z);
+      const th = terrain.height(x, z);
       if (th < 10 || th > 430) continue;
       const dist = Math.hypot(x - cam[0], z - cam[2]);
       if (dist > 2600) continue;

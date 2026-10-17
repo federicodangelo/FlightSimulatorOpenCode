@@ -25,6 +25,19 @@ EXTRA INSTRUCTIONS
 [x] 0.5 Extract camera math (view/proj matrices, project()) from
     renderer.ts into core/camera.ts.
 [x] 0.6 Add bun test script + CI step; unit tests for core/.
+[x] 0.7 Eliminate all global mutable state (no module-level `let` or
+    singletons in src/; dependencies flow by injection from Game):
+    - noise.ts: delete the defaultTerrain singleton and the
+      reseedTerrain()/terrainHeight()/treeSeed() wrappers. One
+      TerrainField instance is created in Game and injected into
+      Plane, World (Weather + RingSpawner) and Renderer (terrain
+      mesh, trees, water grid). Reseed = terrain.reseed() on Game.
+    - mesh/common.ts: replace the mutable palette globals (L, AMB,
+      FOG, SKY1-4, SUNT, TINT) and setTod() with an Env class owned
+      by the Renderer; Sky/Water/mesh builders read it via MeshCtx
+      or an explicit env param. TOD presets move to render/env.ts.
+    - Plane/RingSpawner height fns and Weather height become required
+      constructor params (no terrainHeight default).
 
 ====================================================================
 1. WORLD AND OPERATIONS

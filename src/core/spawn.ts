@@ -1,4 +1,3 @@
-import { terrainHeight } from './noise.ts';
 import type { Plane } from './plane.ts';
 import type { Ring } from './types.ts';
 
@@ -10,7 +9,7 @@ export class RingSpawner {
   private chainZ = 0;
   private chainSide = 1;
 
-  constructor(height: (x: number, z: number) => number = terrainHeight) {
+  constructor(height: (x: number, z: number) => number) {
     this.height = height;
   }
 

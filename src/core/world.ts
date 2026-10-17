@@ -1,3 +1,4 @@
+import type { TerrainField } from './noise.ts';
 import type { Plane } from './plane.ts';
 import { STALL } from './plane.ts';
 import { crossesRing, RING_PTS } from './rings.ts';
@@ -10,9 +11,10 @@ export class World {
   spawner: RingSpawner;
   rings: Ring[] = [];
 
-  constructor(plane: Plane) {
-    this.weather = new Weather();
-    this.spawner = new RingSpawner();
+  constructor(plane: Plane, terrain: TerrainField) {
+    const height = (x: number, z: number): number => terrain.height(x, z);
+    this.weather = new Weather(height);
+    this.spawner = new RingSpawner(height);
     for (let i = 0; i < 10; i++) {
       const r: Ring = {
         x: 0,

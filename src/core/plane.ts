@@ -1,4 +1,4 @@
-import { clamp, cross, dot, norm, terrainHeight } from './noise.ts';
+import { clamp, cross, dot, norm } from './noise.ts';
 import type { InputState, Vec3 } from './types.ts';
 
 export const STALL = 27;
@@ -18,7 +18,7 @@ export class Plane {
   U: Vec3 = [0, 1, 0];
   height: (x: number, z: number) => number;
 
-  constructor(height: (x: number, z: number) => number = terrainHeight) {
+  constructor(height: (x: number, z: number) => number) {
     this.height = height;
     this.reset();
   }

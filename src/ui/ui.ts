@@ -1,5 +1,5 @@
 import type { Game } from '../game.ts';
-import { TOD_NAMES } from '../render/mesh/common.ts';
+import { TOD_NAMES } from '../render/env.ts';
 
 const FONT = '"Segoe UI", system-ui, -apple-system, sans-serif';
 const BW = 280;

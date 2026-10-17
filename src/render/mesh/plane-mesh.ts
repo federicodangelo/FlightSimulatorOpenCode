@@ -1,7 +1,7 @@
 import { cross, dot, norm } from '../../core/noise.ts';
 import type { Plane } from '../../core/plane.ts';
 import type { RGBA, Vec3 } from '../../core/types.ts';
-import { L, type MeshCtx } from './common.ts';
+import type { MeshCtx } from './common.ts';
 
 export interface MeshTri {
   v: Vec3[];
@@ -136,7 +136,7 @@ export function buildPlane(
       plane.R[1] * n[0] + plane.U[1] * n[1] + plane.F[1] * n[2],
       plane.R[2] * n[0] + plane.U[2] * n[1] + plane.F[2] * n[2],
     ];
-    let sh = 0.5 + 0.5 * Math.abs(dot(nw, L));
+    let sh = 0.5 + 0.5 * Math.abs(dot(nw, ctx.env.L));
     if (f.glass) sh = Math.min(1.12, sh + 0.28);
     const c = f.c;
     for (const p of wv)

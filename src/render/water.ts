@@ -1,19 +1,9 @@
-import { clamp, terrainHeight } from '../core/noise.ts';
+import { clamp } from '../core/noise.ts';
 import type { Plane } from '../core/plane.ts';
 import { waterDeep, waterShallow } from '../core/terrain.ts';
 import type { Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
-import {
-  FOG,
-  L,
-  type MeshCtx,
-  makeProgram,
-  quadVisible,
-  SKY2,
-  SUNT,
-  shadowFactor,
-  VIEW,
-} from './mesh/common.ts';
+import { type MeshCtx, makeProgram, quadVisible, shadowFactor, VIEW } from './mesh/common.ts';
 
 const VS_WATER = [
   'attribute vec3 aPos;',
@@ -91,6 +81,7 @@ export function buildWater(
   ctx: MeshCtx,
   world: World,
   plane: Plane,
+  height: (x: number, z: number) => number,
   pl: Float32Array,
   d: Float32Array,
   o: number,
@@ -110,7 +101,7 @@ export function buildWater(
     for (let iz = iz0; iz <= iz1; iz++) {
       const x = ix * step,
         z = iz * step;
-      const h = terrainHeight(x, z);
+      const h = height(x, z);
       const depth = clamp(-h / 40, 0, 1);
       const sh = shadowFactor(world, x, z);
       o = ctx.pushV(d, o, x, 0, z, depth, 0, 0, sh);
@@ -186,6 +177,7 @@ export class Water {
     ctx: MeshCtx,
     world: World,
     plane: Plane,
+    height: (x: number, z: number) => number,
     pl: Float32Array,
     view: Float32Array,
     proj: Float32Array,
@@ -194,7 +186,7 @@ export class Water {
   ): [number, number] {
     let o = 0;
     let k = 0;
-    [o, k] = buildWater(ctx, world, plane, pl, this.data, 0, this.idx, 0);
+    [o, k] = buildWater(ctx, world, plane, height, pl, this.data, 0, this.idx, 0);
     if (!k) return [0, 0];
     const gl = this.gl;
     gl.depthMask(true);
@@ -203,11 +195,11 @@ export class Water {
     gl.uniformMatrix4fv(this.uProj, false, proj);
     gl.uniform1f(this.uTime, time);
     gl.uniform3f(this.uCam, cam[0], cam[1], cam[2]);
-    gl.uniform3f(this.uFog, FOG[0], FOG[1], FOG[2]);
-    gl.uniform3f(this.uL, L[0], L[1], L[2]);
-    gl.uniform3f(this.uSUNT, SUNT[0], SUNT[1], SUNT[2]);
-    gl.uniform3f(this.uSkyH, FOG[0], FOG[1], FOG[2]);
-    gl.uniform3f(this.uSkyZ, SKY2[0], SKY2[1], SKY2[2]);
+    gl.uniform3f(this.uFog, ctx.env.FOG[0], ctx.env.FOG[1], ctx.env.FOG[2]);
+    gl.uniform3f(this.uL, ctx.env.L[0], ctx.env.L[1], ctx.env.L[2]);
+    gl.uniform3f(this.uSUNT, ctx.env.SUNT[0], ctx.env.SUNT[1], ctx.env.SUNT[2]);
+    gl.uniform3f(this.uSkyH, ctx.env.FOG[0], ctx.env.FOG[1], ctx.env.FOG[2]);
+    gl.uniform3f(this.uSkyZ, ctx.env.SKY2[0], ctx.env.SKY2[1], ctx.env.SKY2[2]);
     const dc = waterDeep();
     const sc = waterShallow();
     gl.uniform3f(this.uDeep, dc[0] / 255, dc[1] / 255, dc[2] / 255);
