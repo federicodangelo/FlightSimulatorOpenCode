@@ -1,4 +1,4 @@
-import { clamp, dot } from '../core/noise.ts';
+import { Camera, type ViewMode } from '../core/camera.ts';
 import type { Plane } from '../core/plane.ts';
 import type { Particle, Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
@@ -73,29 +73,45 @@ const FS_SPR = [
   '}',
 ].join('\n');
 
-export type ViewMode = 'chase' | 'cockpit';
-
 export class Renderer implements MeshCtx {
   cv: HTMLCanvasElement;
   gl: WebGLRenderingContext | null;
   hudCv: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
-  camPos: Vec3 | null = null;
+  cam = new Camera();
   parts: Particle[] = [];
-  shake = 0;
-  sx = 0;
-  sy = 0;
-  viewMode: ViewMode = 'chase';
   planeMesh: MeshTri[];
   W = 0;
   H = 0;
-  CX = 0;
-  CY = 0;
-  FOCAL = 0;
   vignette!: CanvasGradient;
-  F: Vec3 = [0, 0, 1];
-  R: Vec3 = [1, 0, 0];
-  U: Vec3 = [0, 1, 0];
+
+  get camPos(): Vec3 | null {
+    return this.cam.pos;
+  }
+  set camPos(v: Vec3 | null) {
+    this.cam.pos = v;
+  }
+  get viewMode(): ViewMode {
+    return this.cam.viewMode;
+  }
+  set viewMode(v: ViewMode) {
+    this.cam.viewMode = v;
+  }
+  get shake(): number {
+    return this.cam.shake;
+  }
+  set shake(v: number) {
+    this.cam.shake = v;
+  }
+  get F(): Vec3 {
+    return this.cam.F;
+  }
+  get R(): Vec3 {
+    return this.cam.R;
+  }
+  get U(): Vec3 {
+    return this.cam.U;
+  }
   progMain!: WebGLProgram;
   progSpr!: WebGLProgram;
   aMainPos!: number;
@@ -191,14 +207,13 @@ export class Renderer implements MeshCtx {
     this.cv.height = this.H;
     this.hudCv.width = this.W;
     this.hudCv.height = this.H;
-    this.CX = this.W / 2;
-    this.CY = this.H / 2;
+    this.cam.resize(this.W, this.H);
     const g = this.ctx.createRadialGradient(
-      this.CX,
-      this.CY,
+      this.cam.cx,
+      this.cam.cy,
       this.H * 0.35,
-      this.CX,
-      this.CY,
+      this.cam.cx,
+      this.cam.cy,
       this.H * 0.95,
     );
     g.addColorStop(0, 'rgba(0,0,0,0)');
@@ -340,71 +355,19 @@ export class Renderer implements MeshCtx {
   }
 
   project(p: Vec3): [number, number, number] | null {
-    const cam = this.camPos;
-    if (!cam) return null;
-    const dx = p[0] - cam[0],
-      dy = p[1] - cam[1],
-      dz = p[2] - cam[2];
-    const zc = dx * this.F[0] + dy * this.F[1] + dz * this.F[2];
-    if (zc < 1) return null;
-    const xc = dx * this.R[0] + dy * this.R[1] + dz * this.R[2];
-    const yc = dx * this.U[0] + dy * this.U[1] + dz * this.U[2];
-    const s = this.FOCAL / zc;
-    return [this.CX + this.sx + xc * s, this.CY + this.sy - yc * s, zc];
+    return this.cam.project(p);
   }
 
   fogT(d: number): number {
-    return clamp((d - 1800) / 6500, 0, 0.92);
+    return this.cam.fogT(d);
   }
 
   buildView(): Float32Array {
-    const c = this.camPos!;
-    const R = this.R,
-      U = this.U,
-      F = this.F;
-    return new Float32Array([
-      R[0],
-      U[0],
-      -F[0],
-      0,
-      R[1],
-      U[1],
-      -F[1],
-      0,
-      R[2],
-      U[2],
-      -F[2],
-      0,
-      -dot(R, c),
-      -dot(U, c),
-      dot(F, c),
-      1,
-    ]);
+    return this.cam.buildView();
   }
 
   buildProj(): Float32Array {
-    const f = (2 * this.FOCAL) / this.H,
-      a = this.W / this.H,
-      zn = 2,
-      zf = 12000;
-    return new Float32Array([
-      f / a,
-      0,
-      0,
-      0,
-      0,
-      f,
-      0,
-      0,
-      0,
-      0,
-      (zf + zn) / (zn - zf),
-      -1,
-      0,
-      0,
-      (2 * zf * zn) / (zn - zf),
-      0,
-    ]);
+    return this.cam.buildProj();
   }
 
   pushV(
@@ -452,40 +415,9 @@ export class Renderer implements MeshCtx {
   render(plane: Plane, world: World, time: number, dt: number) {
     if (!this.gl) return;
     const cockpit = this.viewMode === 'cockpit';
-    this.F = plane.F;
-    this.R = plane.R;
-    this.U = plane.U;
-    this.FOCAL = this.H * (cockpit ? 1.35 : 1.12 - (plane.v / 120) * 0.1);
-
-    let target: Vec3;
-    if (cockpit) {
-      target = [
-        plane.x + this.F[0] * 1.5 + this.U[0] * 0.9,
-        plane.y + this.F[1] * 1.5 + this.U[1] * 0.9,
-        plane.z + this.F[2] * 1.5 + this.U[2] * 0.9,
-      ];
-    } else {
-      target = [
-        plane.x - this.F[0] * 26 + this.U[0] * 7,
-        plane.y - this.F[1] * 26 + this.U[1] * 7,
-        plane.z - this.F[2] * 26 + this.U[2] * 7,
-      ];
-    }
-    if (!this.camPos) this.camPos = target;
-    else {
-      const rate = cockpit ? 30 : 10;
-      const cp = this.camPos;
-      for (let i = 0; i < 3; i++) cp[i] += (target[i] - cp[i]) * Math.min(1, rate * dt);
-    }
-    const cam = this.camPos;
-
-    this.sx = 0;
-    this.sy = 0;
-    if (this.shake > 0) {
-      this.shake = Math.max(0, this.shake - dt * 1.6);
-      this.sx = (Math.random() * 2 - 1) * 16 * this.shake;
-      this.sy = (Math.random() * 2 - 1) * 16 * this.shake;
-    }
+    this.cam.follow(plane, dt);
+    const cam = this.cam.pos!;
+    this.cam.updateShake(dt);
 
     this.ctx.clearRect(0, 0, this.W, this.H);
 
