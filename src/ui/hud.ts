@@ -214,7 +214,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
 
   ctx.textAlign = 'center';
   ctx.font = 'bold 22px Consolas, monospace';
-  if (plane.isStalled() && !game.crashed) {
+  if (plane.isStalled() && !game.crashed && !game.landed) {
     ctx.fillStyle = Date.now() % 600 < 300 ? '#ff5555' : '#aa2222';
     ctx.fillText('STALL', W / 2, H / 2 - 92);
   }
@@ -416,7 +416,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const alpha = game.helpTimer > 0 ? 0.9 : 0.35;
   const lines = [
     'W/S throttle   Arrows pitch/roll   A/D rudder   C camera',
-    'Rings   TAB direct-to   V visibility   ESC pause   R reset',
+    'Rings   TAB direct-to   ESC pause   R reset',
   ];
   let maxW = 0;
   for (const l of lines) maxW = Math.max(maxW, ctx.measureText(l).width);
@@ -430,9 +430,4 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.fillStyle = `rgba(220, 235, 250, ${alpha.toFixed(2)})`;
   ctx.fillText(lines[0], 28, H - 54);
   ctx.fillText(lines[1], 28, H - 34);
-
-  if (game.flash > 0) {
-    ctx.fillStyle = `rgba(255,255,255,${Math.min(0.4, game.flash * 2.2).toFixed(3)})`;
-    ctx.fillRect(0, 0, W, H);
-  }
 }

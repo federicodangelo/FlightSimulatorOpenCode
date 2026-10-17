@@ -47,7 +47,7 @@ export class Plane {
     this.throttle = throttle;
     this.propAngle = 0;
     this.F = [Math.sin(yaw), 0, Math.cos(yaw)];
-    this.R = [1, 0, 0];
+    this.R = [Math.cos(yaw), 0, -Math.sin(yaw)];
     this.axes();
   }
 

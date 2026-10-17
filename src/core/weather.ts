@@ -73,8 +73,6 @@ export class Weather {
         x: (Math.random() * 2 - 1) * 2600,
         z: (Math.random() * 2 - 1) * 2600,
         r: 250 + Math.random() * 200,
-        flash: 0,
-        next: 1.5 + Math.random() * 6,
       });
     }
   }
@@ -128,12 +126,6 @@ export class Weather {
     for (const s of this.storms) {
       s.x += wx * 0.25 * dt;
       s.z += wz * 0.25 * dt;
-      s.flash = Math.max(0, s.flash - dt);
-      s.next -= dt;
-      if (s.next <= 0) {
-        s.flash = 0.15;
-        s.next = 2 + Math.random() * 7;
-      }
       const sx = s.x - plane.x,
         sz = s.z - plane.z;
       if (sx * sx + sz * sz > 6000 * 6000) {

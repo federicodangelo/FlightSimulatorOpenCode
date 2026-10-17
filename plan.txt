@@ -18,9 +18,9 @@ PROGRESS
   TAB cycles direct-to airport, dashed direct-to line + highlight on minimap.
 - 1.4 done: persistent wind vector in Weather (clouds drift, plane ground
   track, particles advect, rain slants, windsock orients to wind), hangar
-  smoke drifts downwind, thunderstorm cores (severe turbulence, lightning
-  flash + HUD white-out, heavy rain), V cycles visibility presets
-  (Clear/Hazy/Overcast fog), WIND readout in NAV panel.
+  smoke drifts downwind, thunderstorm cores (severe turbulence, heavy rain),
+  visibility presets (Clear/Hazy/Overcast fog) in settings, WIND readout in
+  NAV panel.
 - 1.5 done: core/fuel.ts (throttle-based burn, refuel on ground, endurance),
   FUEL bar in HUD, FLAMEOUT (throttle forced to 0) + BINGO FUEL warning,
   range ring on minimap, Fuel On/Off toggle in settings.

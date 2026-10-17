@@ -169,9 +169,6 @@ describe('Weather storms', () => {
     for (const s of weather.storms) {
       expect(s.r).toBeGreaterThanOrEqual(250);
       expect(s.r).toBeLessThan(450);
-      expect(s.flash).toBe(0);
-      expect(s.next).toBeGreaterThanOrEqual(1.5);
-      expect(s.next).toBeLessThan(7.5);
     }
   });
 
@@ -180,16 +177,6 @@ describe('Weather storms', () => {
     const s = weather.storms[0];
     expect(weather.stormAt(s.x, s.z)).toBe(s);
     expect(weather.stormAt(s.x + s.r + 50, s.z)).toBeNull();
-  });
-
-  test('storms flash repeatedly over time', () => {
-    const { plane, weather } = make();
-    let flashes = 0;
-    for (let i = 0; i < 400; i++) {
-      weather.update(0.1, plane);
-      for (const s of weather.storms) if (s.flash > 0) flashes++;
-    }
-    expect(flashes).toBeGreaterThan(0);
   });
 
   test('far storms respawn near the plane', () => {

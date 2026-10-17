@@ -72,8 +72,6 @@ export interface Storm {
   x: number;
   z: number;
   r: number;
-  flash: number;
-  next: number;
 }
 
 export interface Flock {

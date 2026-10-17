@@ -164,6 +164,17 @@ describe('Plane.place', () => {
     expect(plane.F[0]).toBeCloseTo(Math.sin(1.2), 9);
     expect(plane.F[2]).toBeCloseTo(Math.cos(1.2), 9);
   });
+
+  test('headings with negative cosine keep up upright and roll zero', () => {
+    const plane = new Plane(() => 0);
+    plane.place(0, 5, 0, Math.PI, 0, 0);
+    expect(plane.U[1]).toBeCloseTo(1, 9);
+    expect(plane.roll).toBeCloseTo(0, 9);
+    expect(plane.pitch).toBeCloseTo(0, 9);
+    plane.place(0, 5, 0, 4, 0, 0);
+    expect(plane.U[1]).toBeCloseTo(1, 9);
+    expect(plane.roll).toBeCloseTo(0, 9);
+  });
 });
 
 describe('Scoring.addBonus', () => {

@@ -45,7 +45,6 @@ export class Game {
   pattern = new PatternTracker();
   directTo: number | null = null;
   nav: NavReadout | null = null;
-  flash = 0;
   smokeTimer = 0;
   fuelOn = true;
   fuel = new Fuel();
@@ -81,7 +80,6 @@ export class Game {
       }
       if (k === 'r' && (this.state === 'playing' || this.crashed)) this.restart();
       if (k === 'tab' && this.state === 'playing') this.cycleDirectTo();
-      if (k === 'v' && this.state === 'playing') this.cycleVis();
       if (k === 'c' && this.state === 'playing') {
         this.renderer.viewMode = this.renderer.viewMode === 'chase' ? 'cockpit' : 'chase';
         this.renderer.camPos = null;
@@ -227,6 +225,7 @@ export class Game {
 
   spawnPlane(): void {
     const aps = this.terrain.airports;
+    this.landed = false;
     if (aps.length === 0) {
       this.plane.reset();
       return;
@@ -235,12 +234,13 @@ export class Game {
     const al = -a.len / 2 + 30;
     this.plane.place(
       a.x + Math.sin(a.hdg) * al,
-      a.padH + 4,
+      a.padH + 3.2,
       a.z + Math.cos(a.hdg) * al,
       a.hdg,
       0,
-      1,
+      0,
     );
+    this.landed = true;
   }
 
   startFlight() {
@@ -250,14 +250,12 @@ export class Game {
     this.time = 0;
     this.scoring.reset();
     this.crashed = false;
-    this.landed = false;
     this.lastLanding = null;
     this.landTimer = 0;
     this.landings = 0;
     this.pattern.reset();
     this.directTo = null;
     this.nav = null;
-    this.flash = 0;
     this.smokeTimer = 0;
     this.fuel = new Fuel();
     this.prevY = null;
@@ -323,12 +321,12 @@ export class Game {
   readInput(): InputState {
     const inp = mapKeys(this.input.keys, this.invertY);
     if (this.fuelOn && this.fuel.empty()) inp.throttleHold = 0;
-    const st = this.world.weather.stormAt(this.plane.x, this.plane.z);
+    const st = this.landed ? null : this.world.weather.stormAt(this.plane.x, this.plane.z);
     if (st) {
       applyTurbulence(inp, this.time * 2.3 + 700);
       inp.turbPitch = (inp.turbPitch ?? 0) * 2.4;
       inp.turbRoll = (inp.turbRoll ?? 0) * 2.4;
-    } else if (this.turbulence) applyTurbulence(inp, this.time);
+    } else if (this.turbulence && !this.landed) applyTurbulence(inp, this.time);
     return inp;
   }
 
@@ -358,8 +356,10 @@ export class Game {
     if (this.state === 'playing' && !this.crashed) {
       this.plane.update(dt, this.readInput());
       const wv = this.world.weather.windVec();
-      this.plane.x += wv[0] * dt;
-      this.plane.z += wv[1] * dt;
+      if (!this.landed) {
+        this.plane.x += wv[0] * dt;
+        this.plane.z += wv[1] * dt;
+      }
       if (this.fuelOn) {
         this.fuel.update(dt, this.plane.throttle);
         if (this.landed) this.fuel.refuel(dt);
@@ -370,12 +370,6 @@ export class Game {
         this.scoring.addRing(pts);
       }
       this.scoring.update(dt);
-      this.flash = Math.max(0, this.flash - dt * 2.5);
-      for (const st of this.world.weather.storms) {
-        if (st.flash <= 0) continue;
-        const d = Math.hypot(st.x - this.plane.x, st.z - this.plane.z);
-        if (d < 6000) this.flash = Math.max(this.flash, st.flash * (1 - d / 6000));
-      }
       this.smokeTimer -= dt;
       if (this.smokeTimer <= 0) {
         this.smokeTimer = 0.3;
@@ -398,7 +392,7 @@ export class Game {
         }
       }
       if (this.prevY != null && dt > 0) {
-        const inst = ((this.plane.y - this.prevY) / dt) * 196.85;
+        const inst = this.landed ? 0 : ((this.plane.y - this.prevY) / dt) * 196.85;
         this.vsi += (inst - this.vsi) * Math.min(1, 3 * dt);
       }
       this.prevY = this.plane.y;
@@ -421,7 +415,7 @@ export class Game {
           p.z - p.F[2] * 6.4 + p.U[2] * -0.3,
         );
       }
-      if (this.plane.isStalled()) {
+      if (this.plane.isStalled() && !this.landed) {
         this.stallTimer -= dt;
         if (this.stallTimer <= 0) {
           this.audio.stallBeep();
