@@ -411,7 +411,7 @@ export class Game {
         if (this.landed) this.fuel.refuel(dt);
       }
       const pts = this.world.update(dt, this.plane);
-      if (pts && (this.mode === 'rings' || this.mode === 'free')) {
+      if (pts && this.mode === 'rings') {
         this.audio.ring();
         this.scoring.addRing(pts);
       }
@@ -546,18 +546,29 @@ export class Game {
         } else this.pattern.reset();
       }
       const aps = this.terrain.airports;
-      const tgt =
-        this.mode === 'xc' && aps.length > 0
-          ? aps[this.xcLeg % aps.length]
-          : this.directTo != null
-            ? (aps[this.directTo] ?? null)
-            : nearestAirport(aps, this.plane.x, this.plane.z);
-      if (tgt) {
-        const obs =
-          this.mode === 'xc' || this.directTo != null
-            ? Math.atan2(tgt.x - this.plane.x, tgt.z - this.plane.z)
-            : tgt.hdg;
-        this.nav = navReadout(tgt, this.plane.x, this.plane.y, this.plane.z, obs);
+      if (this.mode === 'xc' && aps.length > 0) {
+        const tgt = aps[this.xcLeg % aps.length];
+        this.nav = navReadout(
+          tgt,
+          this.plane.x,
+          this.plane.y,
+          this.plane.z,
+          Math.atan2(tgt.x - this.plane.x, tgt.z - this.plane.z),
+        );
+      } else if (this.directTo != null) {
+        const tgt = aps[this.directTo] ?? null;
+        this.nav = tgt
+          ? navReadout(
+              tgt,
+              this.plane.x,
+              this.plane.y,
+              this.plane.z,
+              Math.atan2(tgt.x - this.plane.x, tgt.z - this.plane.z),
+            )
+          : null;
+      } else if (this.mode === 'landing') {
+        const tgt = nearestAirport(aps, this.plane.x, this.plane.z);
+        this.nav = tgt ? navReadout(tgt, this.plane.x, this.plane.y, this.plane.z, tgt.hdg) : null;
       } else this.nav = null;
       if (this.landTimer > 0) this.landTimer -= dt;
       if (this.helpTimer > 0) this.helpTimer -= dt;

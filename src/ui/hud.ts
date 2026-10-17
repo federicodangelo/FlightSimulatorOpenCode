@@ -141,12 +141,15 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.textAlign = 'right';
   ctx.font = 'bold 20px Consolas, monospace';
   ctx.fillStyle = '#ffd24d';
-  const scoreLabel = game.mode === 'landing' || game.mode === 'xc' ? 'POINTS' : 'RINGS';
-  ctx.fillText(`${scoreLabel} ${game.score}`, W - 16, 34);
-  if (game.combo >= 2) {
-    ctx.font = 'bold 15px Consolas, monospace';
-    ctx.fillStyle = '#7fff9f';
-    ctx.fillText(`COMBO x${game.combo}`, W - 16, 56);
+  if (game.mode === 'rings') {
+    ctx.fillText(`RINGS ${game.score}`, W - 16, 34);
+    if (game.combo >= 2) {
+      ctx.font = 'bold 15px Consolas, monospace';
+      ctx.fillStyle = '#7fff9f';
+      ctx.fillText(`COMBO x${game.combo}`, W - 16, 56);
+    }
+  } else if (game.mode === 'landing' || game.mode === 'xc') {
+    ctx.fillText(`POINTS ${game.score}`, W - 16, 34);
   }
   if (game.mode === 'rings' || game.mode === 'xc') {
     const s = Math.max(0, Math.ceil(game.clock));
@@ -287,7 +290,16 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
       ctx.stroke();
     }
   }
-  const dtA = game.directTo != null ? game.terrain.airports[game.directTo] : null;
+  const cpIdx =
+    game.mode === 'xc' && game.terrain.airports.length > 0
+      ? game.xcLeg % game.terrain.airports.length
+      : -1;
+  const dtA =
+    game.directTo != null
+      ? game.terrain.airports[game.directTo]
+      : cpIdx >= 0
+        ? game.terrain.airports[cpIdx]
+        : null;
   if (dtA) {
     ctx.strokeStyle = 'rgba(127,212,255,0.7)';
     ctx.lineWidth = 1.5;
@@ -302,35 +314,38 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   game.terrain.airports.forEach((a, i) => {
     const ax = mcx + (a.x - plane.x) * s;
     const ay = mcy - (a.z - plane.z) * s;
-    ctx.strokeStyle = i === game.directTo ? '#7fd4ff' : 'rgba(255,255,255,0.85)';
+    const sel = i === game.directTo || i === cpIdx;
+    ctx.strokeStyle = sel ? '#7fd4ff' : 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(ax - Math.sin(a.hdg) * 6, ay + Math.cos(a.hdg) * 6);
     ctx.lineTo(ax + Math.sin(a.hdg) * 6, ay - Math.cos(a.hdg) * 6);
     ctx.stroke();
-    if (i === game.directTo) {
+    if (sel) {
       ctx.beginPath();
       ctx.arc(ax, ay, 8, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.lineWidth = 1;
   });
-  for (const r of game.world.rings) {
-    const rx = mcx + (r.x - plane.x) * s;
-    const ry = mcy - (r.z - plane.z) * s;
-    ctx.fillStyle =
-      r.flash > 0
-        ? '#6f6'
-        : r.kind === 1
-          ? '#6fd8ff'
-          : r.kind === 2
-            ? '#ff72cc'
-            : r.kind === 3
-              ? '#fff08a'
-              : '#ffd24d';
-    ctx.beginPath();
-    ctx.arc(rx, ry, 3, 0, Math.PI * 2);
-    ctx.fill();
+  if (game.mode === 'rings') {
+    for (const r of game.world.rings) {
+      const rx = mcx + (r.x - plane.x) * s;
+      const ry = mcy - (r.z - plane.z) * s;
+      ctx.fillStyle =
+        r.flash > 0
+          ? '#6f6'
+          : r.kind === 1
+            ? '#6fd8ff'
+            : r.kind === 2
+              ? '#ff72cc'
+              : r.kind === 3
+                ? '#fff08a'
+                : '#ffd24d';
+      ctx.beginPath();
+      ctx.arc(rx, ry, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.translate(mcx, mcy);
   ctx.rotate(plane.yaw);
@@ -347,61 +362,63 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.textAlign = 'center';
   ctx.fillText('N', mcx, mcy - mr + 14);
 
-  let nr: Ring | null = null,
-    nd = Infinity;
-  for (const r of game.world.rings) {
-    const d = Math.hypot(r.x - plane.x, r.y - plane.y, r.z - plane.z);
-    if (d < nd) {
-      nd = d;
-      nr = r;
+  if (game.mode === 'rings') {
+    let nr: Ring | null = null,
+      nd = Infinity;
+    for (const r of game.world.rings) {
+      const d = Math.hypot(r.x - plane.x, r.y - plane.y, r.z - plane.z);
+      if (d < nd) {
+        nd = d;
+        nr = r;
+      }
     }
-  }
-  if (nr) {
-    const R2 = game.renderer;
-    ctx.textAlign = 'right';
-    ctx.font = '13px Consolas, monospace';
-    ctx.fillStyle = 'rgba(255,210,77,0.8)';
-    ctx.fillText(
-      `NEXT RING ${metric ? Math.round(nd) : Math.round(nd * 3.281)} ${metric ? 'm' : 'ft'}`,
-      W - 16,
-      76,
-    );
-    const cam = R2.camPos ?? [0, 0, 0];
-    const dx = nr.x - cam[0],
-      dy = nr.y - cam[1],
-      dz = nr.z - cam[2];
-    const zc = dx * R2.F[0] + dy * R2.F[1] + dz * R2.F[2];
-    const xc = dx * R2.R[0] + dy * R2.R[1] + dz * R2.R[2];
-    const yc = dx * R2.U[0] + dy * R2.U[1] + dz * R2.U[2];
-    const onScreen = R2.project([nr.x, nr.y, nr.z]);
-    if (onScreen) {
-      ctx.strokeStyle = 'rgba(255,210,77,0.85)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(onScreen[0], onScreen[1] - 10);
-      ctx.lineTo(onScreen[0] + 7, onScreen[1]);
-      ctx.lineTo(onScreen[0], onScreen[1] + 10);
-      ctx.lineTo(onScreen[0] - 7, onScreen[1]);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.lineWidth = 1;
-    } else {
-      const ang = Math.atan2(-yc, zc < 0 ? -xc : xc) + (zc < 0 ? Math.PI : 0);
-      const rad2 = Math.min(W, H) * 0.36;
-      const ax = W / 2 + Math.cos(ang) * rad2,
-        ay = H / 2 + Math.sin(ang) * rad2;
-      ctx.save();
-      ctx.translate(ax, ay);
-      ctx.rotate(ang);
-      ctx.fillStyle = 'rgba(255,210,77,0.9)';
-      ctx.beginPath();
-      ctx.moveTo(10, 0);
-      ctx.lineTo(-6, -7);
-      ctx.lineTo(-2, 0);
-      ctx.lineTo(-6, 7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+    if (nr) {
+      const R2 = game.renderer;
+      ctx.textAlign = 'right';
+      ctx.font = '13px Consolas, monospace';
+      ctx.fillStyle = 'rgba(255,210,77,0.8)';
+      ctx.fillText(
+        `NEXT RING ${metric ? Math.round(nd) : Math.round(nd * 3.281)} ${metric ? 'm' : 'ft'}`,
+        W - 16,
+        76,
+      );
+      const cam = R2.camPos ?? [0, 0, 0];
+      const dx = nr.x - cam[0],
+        dy = nr.y - cam[1],
+        dz = nr.z - cam[2];
+      const zc = dx * R2.F[0] + dy * R2.F[1] + dz * R2.F[2];
+      const xc = dx * R2.R[0] + dy * R2.R[1] + dz * R2.R[2];
+      const yc = dx * R2.U[0] + dy * R2.U[1] + dz * R2.U[2];
+      const onScreen = R2.project([nr.x, nr.y, nr.z]);
+      if (onScreen) {
+        ctx.strokeStyle = 'rgba(255,210,77,0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(onScreen[0], onScreen[1] - 10);
+        ctx.lineTo(onScreen[0] + 7, onScreen[1]);
+        ctx.lineTo(onScreen[0], onScreen[1] + 10);
+        ctx.lineTo(onScreen[0] - 7, onScreen[1]);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.lineWidth = 1;
+      } else {
+        const ang = Math.atan2(-yc, zc < 0 ? -xc : xc) + (zc < 0 ? Math.PI : 0);
+        const rad2 = Math.min(W, H) * 0.36;
+        const ax = W / 2 + Math.cos(ang) * rad2,
+          ay = H / 2 + Math.sin(ang) * rad2;
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(ang);
+        ctx.fillStyle = 'rgba(255,210,77,0.9)';
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-6, -7);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-6, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
     }
   }
 
@@ -424,7 +441,9 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const alpha = game.helpTimer > 0 ? 0.9 : 0.35;
   const lines = [
     'W/S throttle   Arrows pitch/roll   A/D rudder   C camera',
-    'Rings   TAB direct-to   ESC pause   R reset',
+    game.mode === 'rings'
+      ? 'Rings   TAB direct-to   ESC pause   R reset'
+      : 'TAB direct-to   ESC pause   R reset',
   ];
   let maxW = 0;
   for (const l of lines) maxW = Math.max(maxW, ctx.measureText(l).width);
