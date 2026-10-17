@@ -59,6 +59,8 @@ export interface RainZone {
   x: number;
   z: number;
   r: number;
+  fogFrom: number;
+  fogCount: number;
 }
 
 export interface FogBank {

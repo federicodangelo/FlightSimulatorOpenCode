@@ -281,6 +281,22 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.arc(mcx, mcy, mr - 1, 0, Math.PI * 2);
   ctx.clip();
   const s = (mr * 2) / 5200;
+  for (const zn of game.world.zones) {
+    ctx.fillStyle = 'rgba(110,160,220,0.10)';
+    ctx.strokeStyle = 'rgba(110,160,220,0.35)';
+    ctx.beginPath();
+    ctx.arc(mcx + (zn.x - plane.x) * s, mcy - (zn.z - plane.z) * s, zn.r * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  for (const st of game.world.weather.storms) {
+    ctx.fillStyle = 'rgba(150,95,210,0.16)';
+    ctx.strokeStyle = 'rgba(185,130,255,0.5)';
+    ctx.beginPath();
+    ctx.arc(mcx + (st.x - plane.x) * s, mcy - (st.z - plane.z) * s, st.r * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
   if (game.fuelOn) {
     const rng = game.fuel.endurance() * Math.max(plane.v, 40) * s;
     if (rng < mr - 2) {

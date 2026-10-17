@@ -49,11 +49,11 @@ export class Weather {
         ph,
       });
     }
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       const zx = (Math.random() * 2 - 1) * 2600,
         zz = (Math.random() * 2 - 1) * 2600;
       const zr = 700 + Math.random() * 400;
-      this.zones.push({ x: zx, z: zz, r: zr });
+      const fogFrom = this.fogs.length;
       const nf = 8 + Math.floor(Math.random() * 5);
       for (let j = 0; j < nf; j++) {
         const a = Math.random() * Math.PI * 2,
@@ -67,6 +67,7 @@ export class Weather {
           r: 140 + Math.random() * 180,
         });
       }
+      this.zones.push({ x: zx, z: zz, r: zr, fogFrom, fogCount: nf });
     }
     for (let i = 0; i < 3; i++) {
       this.storms.push({
@@ -123,6 +124,26 @@ export class Weather {
       else if (c.z < -3400) c.z += 6800;
     }
     this.buildShadows();
+    for (const zn of this.zones) {
+      zn.x += wx * 0.3 * dt;
+      zn.z += wz * 0.3 * dt;
+      const zx = zn.x - plane.x,
+        zz = zn.z - plane.z;
+      if (zx * zx + zz * zz > 5200 * 5200) {
+        const a = Math.random() * Math.PI * 2,
+          d = 1800 + Math.random() * 1800;
+        const nx = plane.x + Math.cos(a) * d,
+          nz = plane.z + Math.sin(a) * d;
+        const mx = nx - zn.x,
+          mz = nz - zn.z;
+        zn.x = nx;
+        zn.z = nz;
+        for (let j = zn.fogFrom; j < zn.fogFrom + zn.fogCount; j++) {
+          this.fogs[j].x += mx;
+          this.fogs[j].z += mz;
+        }
+      }
+    }
     for (const s of this.storms) {
       s.x += wx * 0.25 * dt;
       s.z += wz * 0.25 * dt;

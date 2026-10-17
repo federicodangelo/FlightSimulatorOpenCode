@@ -70,11 +70,11 @@ describe('Weather constructor', () => {
     }
   });
 
-  test('generates 2 rain zones with fogs inside them', () => {
+  test('generates 3 rain zones with fogs inside them', () => {
     const { weather } = make();
-    expect(weather.zones.length).toBe(2);
-    expect(weather.fogs.length).toBeGreaterThanOrEqual(16);
-    expect(weather.fogs.length).toBeLessThanOrEqual(24);
+    expect(weather.zones.length).toBe(3);
+    expect(weather.fogs.length).toBeGreaterThanOrEqual(24);
+    expect(weather.fogs.length).toBeLessThanOrEqual(36);
     for (const z of weather.zones) {
       expect(z.r).toBeGreaterThanOrEqual(700);
       expect(z.r).toBeLessThan(1100);
@@ -94,6 +94,37 @@ describe('Weather constructor', () => {
     const weather = new Weather(() => 500);
     for (const f of weather.fogs) expect(f.y).toBeGreaterThanOrEqual(560);
     expect(plane.x).toBe(0);
+  });
+});
+
+describe('Weather rain zones', () => {
+  test('zones drift with wind', () => {
+    const { weather, plane } = make();
+    const z = weather.zones[0];
+    const bx = z.x,
+      bz = z.z;
+    weather.update(1, plane);
+    const [wx, wz] = weather.windVec();
+    expect(z.x).toBeCloseTo(bx + wx * 0.3, 6);
+    expect(z.z).toBeCloseTo(bz + wz * 0.3, 6);
+  });
+
+  test('far zones respawn near the plane and carry their fogs', () => {
+    const { weather, plane } = make();
+    const z = weather.zones[0];
+    z.x = plane.x + 9000;
+    z.z = plane.z;
+    const fogs = weather.fogs.slice(z.fogFrom, z.fogFrom + z.fogCount);
+    const before = fogs.map((f) => [f.x, f.z]);
+    weather.update(1, plane);
+    expect(Math.hypot(z.x - plane.x, z.z - plane.z)).toBeLessThanOrEqual(3600);
+    const [wx, wz] = weather.windVec();
+    const mx = z.x - (plane.x + 9000 + wx * 0.3);
+    const mz = z.z - (plane.z + wz * 0.3);
+    for (let i = 0; i < fogs.length; i++) {
+      expect(fogs[i].x).toBeCloseTo(before[i][0] + mx, 6);
+      expect(fogs[i].z).toBeCloseTo(before[i][1] + mz, 6);
+    }
   });
 });
 
