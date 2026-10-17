@@ -164,3 +164,5 @@ EXTRA INSTRUCTIONS
 [ ] 8.2 Split Plane into Aerodynamics + RigidBodies for reuse (glider?).
 [ ] 8.3 Unit tests for new aero model (tests/ dir exists).
 [ ] 8.4 Save/load of flight state (position, fuel, damage) — stretch.
+[x] 8.5 Remove the HUD vignette overlay (full-screen gradient fillRect
+    every frame; cost without gameplay value).

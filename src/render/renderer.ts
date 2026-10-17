@@ -36,7 +36,6 @@ export class Renderer implements MeshCtx {
   planeMesh: MeshTri[];
   W = 0;
   H = 0;
-  vignette!: CanvasGradient;
   env = new Env();
   terrain: TerrainField;
   main!: MainProg;
@@ -124,17 +123,6 @@ export class Renderer implements MeshCtx {
     this.hudCv.width = this.W;
     this.hudCv.height = this.H;
     this.cam.resize(this.W, this.H);
-    const g = this.ctx.createRadialGradient(
-      this.cam.cx,
-      this.cam.cy,
-      this.H * 0.35,
-      this.cam.cx,
-      this.cam.cy,
-      this.H * 0.95,
-    );
-    g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(1, 'rgba(0,0,0,0.28)');
-    this.vignette = g;
   }
 
   emit(
@@ -331,9 +319,6 @@ export class Renderer implements MeshCtx {
     this.statVerts = o / 7 + wVerts + b / 7 + sprVerts;
     this.statTris = k / 3 + (o / 7 - indexed) / 3 + wTris + b / 21 + (sprVerts * 2) / 3;
     this.statCalls = calls;
-
-    this.ctx.fillStyle = this.vignette;
-    this.ctx.fillRect(0, 0, this.W, this.H);
   }
 
   drawMain(
