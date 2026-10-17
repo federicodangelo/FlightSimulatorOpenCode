@@ -269,7 +269,7 @@ function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
 
 function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = BW + PAD * 2;
-  const h = VPAD + 40 + (8 * BH + 7 * GAP) + VPAD;
+  const h = VPAD + 40 + (9 * BH + 8 * GAP) + VPAD;
   const cx = W / 2;
   const cy = H / 2;
   panel(ctx, cx, cy, w, h, false);
@@ -304,6 +304,11 @@ function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number,
   if (button(ctx, ui, cx, y, `Visibility: ${VIS_NAMES[g.vis]}`)) {
     g.audio.click();
     g.cycleVis();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, `Fuel: ${g.fuelOn ? 'On' : 'Off'}`)) {
+    g.audio.click();
+    g.toggleFuel();
   }
   y += BH + GAP;
   if (button(ctx, ui, cx, y, `Render Stats: ${g.showStats ? 'On' : 'Off'}`)) {

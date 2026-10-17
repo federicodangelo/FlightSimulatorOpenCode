@@ -71,6 +71,16 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.fillRect(70, 118, 108, 8);
   ctx.fillStyle = '#7fd4ff';
   ctx.fillRect(70, 118, 108 * plane.throttle, 8);
+  if (game.fuelOn) {
+    const fp = game.fuel.percent();
+    ctx.fillStyle = '#7fd4ff';
+    ctx.font = '14px Consolas, monospace';
+    ctx.fillText('FUEL', 28, 148);
+    ctx.fillStyle = '#39434f';
+    ctx.fillRect(70, 140, 108, 8);
+    ctx.fillStyle = fp > 0.5 ? '#7fff9f' : fp > 0.25 ? '#ffd24d' : '#ff5555';
+    ctx.fillRect(70, 140, 108 * fp, 8);
+  }
 
   if (game.nav) {
     const nv = game.nav;
@@ -213,6 +223,15 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     ctx.fillStyle = '#ffb040';
     ctx.fillText('PULL UP', W / 2, H / 2 + 112);
   }
+  if (game.fuelOn && !game.crashed) {
+    if (game.fuel.empty()) {
+      ctx.fillStyle = Date.now() % 600 < 300 ? '#ff5555' : '#aa2222';
+      ctx.fillText('FLAMEOUT', W / 2, H / 2 - 92);
+    } else if (game.fuel.percent() < 0.25) {
+      ctx.fillStyle = Date.now() % 800 < 400 ? '#ffb040' : '#8a5a1a';
+      ctx.fillText('BINGO FUEL', W / 2, H / 2 + 140);
+    }
+  }
   if (game.landTimer > 0 && game.lastLanding) {
     const r = game.lastLanding;
     const gc: Record<string, string> = {
@@ -251,6 +270,15 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.arc(mcx, mcy, mr - 1, 0, Math.PI * 2);
   ctx.clip();
   const s = (mr * 2) / 5200;
+  if (game.fuelOn) {
+    const rng = game.fuel.endurance() * Math.max(plane.v, 40) * s;
+    if (rng < mr - 2) {
+      ctx.strokeStyle = 'rgba(127,212,255,0.35)';
+      ctx.beginPath();
+      ctx.arc(mcx, mcy, rng, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
   const dtA = game.directTo != null ? game.terrain.airports[game.directTo] : null;
   if (dtA) {
     ctx.strokeStyle = 'rgba(127,212,255,0.7)';

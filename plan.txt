@@ -21,6 +21,9 @@ PROGRESS
   smoke drifts downwind, thunderstorm cores (severe turbulence, lightning
   flash + HUD white-out, heavy rain), V cycles visibility presets
   (Clear/Hazy/Overcast fog), WIND readout in NAV panel.
+- 1.5 done: core/fuel.ts (throttle-based burn, refuel on ground, endurance),
+  FUEL bar in HUD, FLAMEOUT (throttle forced to 0) + BINGO FUEL warning,
+  range ring on minimap, Fuel On/Off toggle in settings.
 
 EXTRA INSTRUCTIONS
 - A single commit per step (one for 1.1, another for 1.2, etc.).
@@ -46,7 +49,7 @@ EXTRA INSTRUCTIONS
     - Weather cells: rain zones already exist -> add thunderstorm cores
       (severe turbulence, lightning flash) to avoid.
     - Ceiling/visibility presets beyond current 3-step ToD.
-[ ] 1.5 Fuel
+[x] 1.5 Fuel
     - Burn rate from throttle; range on minimap; bingo-fuel warning;
       land to refuel. Optional (can be off in settings).
 

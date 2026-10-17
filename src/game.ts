@@ -1,5 +1,6 @@
 import { type Airport, rwyFrame } from './core/airport.ts';
 import { demoInput } from './core/autopilot.ts';
+import { Fuel } from './core/fuel.ts';
 import { FlightFx } from './core/fx.ts';
 import { applyTurbulence, mapKeys } from './core/input.ts';
 import {
@@ -46,6 +47,8 @@ export class Game {
   nav: NavReadout | null = null;
   flash = 0;
   smokeTimer = 0;
+  fuelOn = true;
+  fuel = new Fuel();
   helpTimer = 8;
   stallTimer = 0;
   time = 0;
@@ -123,6 +126,7 @@ export class Game {
         showFps?: boolean;
         tod?: number;
         vis?: number;
+        fuelOn?: boolean;
       } | null;
       if (s) {
         if (typeof s.turbulence === 'boolean') this.turbulence = s.turbulence;
@@ -133,6 +137,7 @@ export class Game {
         else if (typeof s.showFps === 'boolean') this.showStats = s.showFps;
         if (typeof s.tod === 'number' && s.tod >= 0 && s.tod <= 2) this.tod = s.tod;
         if (typeof s.vis === 'number' && s.vis >= 0 && s.vis <= 2) this.vis = s.vis;
+        if (typeof s.fuelOn === 'boolean') this.fuelOn = s.fuelOn;
       }
     } catch {
       // keep defaults
@@ -153,6 +158,7 @@ export class Game {
           showStats: this.showStats,
           tod: this.tod,
           vis: this.vis,
+          fuelOn: this.fuelOn,
         }),
       );
     } catch {
@@ -194,6 +200,11 @@ export class Game {
   cycleVis() {
     this.vis = (this.vis + 1) % 3;
     this.renderer.env.setVis(this.vis);
+    this.saveSettings();
+  }
+
+  toggleFuel() {
+    this.fuelOn = !this.fuelOn;
     this.saveSettings();
   }
 
@@ -248,6 +259,7 @@ export class Game {
     this.nav = null;
     this.flash = 0;
     this.smokeTimer = 0;
+    this.fuel = new Fuel();
     this.prevY = null;
     this.vsi = 0;
     this.helpTimer = 8;
@@ -310,6 +322,7 @@ export class Game {
 
   readInput(): InputState {
     const inp = mapKeys(this.input.keys, this.invertY);
+    if (this.fuelOn && this.fuel.empty()) inp.throttleHold = 0;
     const st = this.world.weather.stormAt(this.plane.x, this.plane.z);
     if (st) {
       applyTurbulence(inp, this.time * 2.3 + 700);
@@ -347,6 +360,10 @@ export class Game {
       const wv = this.world.weather.windVec();
       this.plane.x += wv[0] * dt;
       this.plane.z += wv[1] * dt;
+      if (this.fuelOn) {
+        this.fuel.update(dt, this.plane.throttle);
+        if (this.landed) this.fuel.refuel(dt);
+      }
       const pts = this.world.update(dt, this.plane);
       if (pts) {
         this.audio.ring();
