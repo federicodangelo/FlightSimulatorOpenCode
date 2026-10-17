@@ -1,6 +1,6 @@
-import { norm } from '../noise.ts';
-import type { Vec3 } from '../types.ts';
-import type { World } from '../world.ts';
+import { norm } from '../../core/noise.ts';
+import type { Vec3 } from '../../core/types.ts';
+import type { World } from '../../core/world.ts';
 
 export const TS = 70;
 export const VIEW = 6000;

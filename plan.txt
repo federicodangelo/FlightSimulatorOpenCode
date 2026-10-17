@@ -10,6 +10,23 @@ EXTRA INSTRUCTIONS
 - Update plan.txt before each commit with updated progress.
 
 ====================================================================
+0. CODE ORGANIZATION (prerequisite for tests)
+====================================================================
+[x] 0.1 Directory reorg: src/core (pure logic), src/render (GL/mesh),
+    src/platform (audio/input), src/ui (hud/menus). Rule: core/ never
+    imports from the other three.
+[ ] 0.2 noise.ts: wrap module-level terrain seed in a TerrainField
+    class (default instance keeps call sites unchanged).
+[ ] 0.3 Split world.ts into core/rings.ts (pure crossesRing() frame-
+    crossing test), core/spawn.ts (ring placement/chains) and
+    core/weather.ts (clouds, flocks, rain zones, fog).
+[ ] 0.4 Extract from game.ts: scoring.ts (combo/points/best),
+    input.ts (key handling), fx.ts (vapor/trail/crash effects).
+[ ] 0.5 Extract camera math (view/proj matrices, project()) from
+    renderer.ts into core/camera.ts.
+[ ] 0.6 Add bun test script + CI step; unit tests for core/.
+
+====================================================================
 1. WORLD AND OPERATIONS
 ====================================================================
 [ ] 1.1 Airports

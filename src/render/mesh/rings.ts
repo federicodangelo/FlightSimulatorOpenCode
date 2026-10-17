@@ -1,6 +1,6 @@
-import { cross, norm } from '../noise.ts';
-import type { RGBA, Vec3 } from '../types.ts';
-import type { World } from '../world.ts';
+import { cross, norm } from '../../core/noise.ts';
+import type { RGBA, Vec3 } from '../../core/types.ts';
+import type { World } from '../../core/world.ts';
 import type { MeshCtx } from './common.ts';
 
 export function buildRings(

@@ -1,8 +1,8 @@
-import { dot, hash, norm, terrainHeight, treeSeed } from '../noise.ts';
-import type { Plane } from '../plane.ts';
-import { terrainColor } from '../terrain.ts';
-import type { Vec3 } from '../types.ts';
-import type { World } from '../world.ts';
+import { dot, hash, norm, terrainHeight, treeSeed } from '../../core/noise.ts';
+import type { Plane } from '../../core/plane.ts';
+import { terrainColor } from '../../core/terrain.ts';
+import type { Vec3 } from '../../core/types.ts';
+import type { World } from '../../core/world.ts';
 import { AMB, gridAxis, L, type MeshCtx, quadVisible, shadowFactor, TS, VIEW } from './common.ts';
 
 export function buildTerrain(

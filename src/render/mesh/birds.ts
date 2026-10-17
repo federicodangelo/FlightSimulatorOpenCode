@@ -1,5 +1,5 @@
-import type { Plane } from '../plane.ts';
-import type { World } from '../world.ts';
+import type { Plane } from '../../core/plane.ts';
+import type { World } from '../../core/world.ts';
 import type { MeshCtx } from './common.ts';
 
 export function buildBirds(

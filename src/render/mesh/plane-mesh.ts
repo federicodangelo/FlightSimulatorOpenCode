@@ -1,6 +1,6 @@
-import { cross, dot, norm } from '../noise.ts';
-import type { Plane } from '../plane.ts';
-import type { RGBA, Vec3 } from '../types.ts';
+import { cross, dot, norm } from '../../core/noise.ts';
+import type { Plane } from '../../core/plane.ts';
+import type { RGBA, Vec3 } from '../../core/types.ts';
 import { L, type MeshCtx } from './common.ts';
 
 export interface MeshTri {

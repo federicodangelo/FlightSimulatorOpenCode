@@ -1,12 +1,12 @@
-import { Audio } from './audio.ts';
-import { drawHUD, drawStats } from './hud.ts';
-import { setTod } from './mesh/common.ts';
-import { clamp, fbm, reseedTerrain, terrainHeight } from './noise.ts';
-import { Plane } from './plane.ts';
-import { Renderer } from './renderer.ts';
-import type { GameState, InputState, Ring } from './types.ts';
-import { drawMenus, UI } from './ui.ts';
-import { World } from './world.ts';
+import { clamp, fbm, reseedTerrain, terrainHeight } from './core/noise.ts';
+import { Plane } from './core/plane.ts';
+import type { GameState, InputState, Ring } from './core/types.ts';
+import { World } from './core/world.ts';
+import { Audio } from './platform/audio.ts';
+import { setTod } from './render/mesh/common.ts';
+import { Renderer } from './render/renderer.ts';
+import { drawHUD, drawStats } from './ui/hud.ts';
+import { drawMenus, UI } from './ui/ui.ts';
 
 function mustGetEl<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);

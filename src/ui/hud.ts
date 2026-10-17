@@ -1,5 +1,5 @@
-import type { Game } from './game.ts';
-import type { Ring } from './types.ts';
+import type { Ring } from '../core/types.ts';
+import type { Game } from '../game.ts';
 import { rr } from './ui.ts';
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

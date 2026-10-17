@@ -1,3 +1,8 @@
+import { clamp, terrainHeight } from '../core/noise.ts';
+import type { Plane } from '../core/plane.ts';
+import { waterDeep, waterShallow } from '../core/terrain.ts';
+import type { Vec3 } from '../core/types.ts';
+import type { World } from '../core/world.ts';
 import {
   FOG,
   L,
@@ -9,11 +14,6 @@ import {
   shadowFactor,
   VIEW,
 } from './mesh/common.ts';
-import { clamp, terrainHeight } from './noise.ts';
-import type { Plane } from './plane.ts';
-import { waterDeep, waterShallow } from './terrain.ts';
-import type { Vec3 } from './types.ts';
-import type { World } from './world.ts';
 
 const VS_WATER = [
   'attribute vec3 aPos;',

@@ -1,3 +1,7 @@
+import { clamp, dot } from '../core/noise.ts';
+import type { Plane } from '../core/plane.ts';
+import type { Particle, Vec3 } from '../core/types.ts';
+import type { World } from '../core/world.ts';
 import { buildBirds } from './mesh/birds.ts';
 import { FOG, frustumPlanes, L, type MeshCtx, makeProgram, TINT } from './mesh/common.ts';
 import {
@@ -12,12 +16,8 @@ import { buildRain } from './mesh/rain.ts';
 import { buildRings } from './mesh/rings.ts';
 import { buildClouds, buildFogs, buildParticles } from './mesh/sprites.ts';
 import { buildTerrain, buildTrees } from './mesh/terrain.ts';
-import { clamp, dot } from './noise.ts';
-import type { Plane } from './plane.ts';
 import { Sky } from './sky.ts';
-import type { Particle, Vec3 } from './types.ts';
 import { Water } from './water.ts';
-import type { World } from './world.ts';
 
 const VS_MAIN = [
   'attribute vec3 aPos;',

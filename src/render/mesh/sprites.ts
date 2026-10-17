@@ -1,5 +1,5 @@
-import type { Cloud, FogBank, Particle, Vec3 } from '../types.ts';
-import type { World } from '../world.ts';
+import type { Cloud, FogBank, Particle, Vec3 } from '../../core/types.ts';
+import type { World } from '../../core/world.ts';
 import type { MeshCtx } from './common.ts';
 
 export function buildClouds(

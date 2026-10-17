@@ -1,6 +1,6 @@
-import { hash } from '../noise.ts';
-import type { Plane } from '../plane.ts';
-import type { World } from '../world.ts';
+import { hash } from '../../core/noise.ts';
+import type { Plane } from '../../core/plane.ts';
+import type { World } from '../../core/world.ts';
 import type { MeshCtx } from './common.ts';
 
 export function buildRain(
