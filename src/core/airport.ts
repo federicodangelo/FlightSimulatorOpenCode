@@ -97,7 +97,7 @@ export function placeAirports(
   height: (x: number, z: number) => number,
   rand: () => number,
 ): Airport[] {
-  const count = 1 + Math.floor(rand() * 3);
+  const count = 2 + Math.floor(rand() * 3);
   const airports: Airport[] = [];
   for (let n = 0; n < count; n++) {
     const near = n === 0;

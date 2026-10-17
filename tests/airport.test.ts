@@ -70,10 +70,10 @@ describe('runwayNumbers', () => {
 });
 
 describe('placeAirports', () => {
-  test('flat land yields 1-3 airports with spacing and valid data', () => {
+  test('flat land yields 2-4 airports with spacing and valid data', () => {
     const aps = placeAirports(() => 100, lcg(42));
-    expect(aps.length).toBeGreaterThanOrEqual(1);
-    expect(aps.length).toBeLessThanOrEqual(3);
+    expect(aps.length).toBeGreaterThanOrEqual(2);
+    expect(aps.length).toBeLessThanOrEqual(4);
     for (const a of aps) {
       expect(a.padH).toBe(100);
       expect(a.len).toBeGreaterThan(0);
@@ -90,6 +90,11 @@ describe('placeAirports', () => {
 
   test('water yields no airports', () => {
     expect(placeAirports(() => -50, lcg(7))).toEqual([]);
+  });
+
+  test('flat land always yields at least 2 airports across seeds', () => {
+    for (let seed = 0; seed < 40; seed++)
+      expect(placeAirports(() => 100, lcg(seed)).length).toBeGreaterThanOrEqual(2);
   });
 
   test('mountain tops are rejected', () => {

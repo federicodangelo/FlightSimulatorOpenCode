@@ -309,7 +309,7 @@ export class Game {
     this.scoring.best = this.loadBest(this.mode);
     this.crashed = false;
     this.over = false;
-    this.xcLeg = 0;
+    this.xcLeg = this.mode === 'xc' && this.terrain.airports.length > 1 ? 1 : 0;
     this.clock = this.mode === 'rings' ? this.ringClock : this.mode === 'xc' ? 300 : 0;
     this.ringDl = this.mode === 'rings' ? this.world.rings.map(() => 45) : [];
     this.lastLanding = null;
