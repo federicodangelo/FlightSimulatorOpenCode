@@ -56,12 +56,19 @@ EXTRA INSTRUCTIONS
 ====================================================================
 2. GAME MODES (game.ts state machine)
 ====================================================================
-[ ] 2.1 Mode-select menu (main menu rework):
+[x] 2.1 Mode-select menu (main menu rework):
       - FREE FLIGHT: sandbox, airports, no crash penalty (respawn).
       - RING CHALLENGE: current ring scoring as a timed minigame (60/120s
         clock, ring timer per ring, leaderboard best per mode).
       - LANDING CHALLENGE: circuit + graded landings, points per landing.
       - CROSS-COUNTRY: waypoint nav with VOR/CDI, time-boxed.
+      DONE: main menu mode buttons (Free/Rings/Landing/XC) with description;
+      Mode type in core/types; rings mode = countdown clock (settings
+      60/120s) + 45s per-ring respawn timer; landing mode scores graded
+      landings only; xc mode = airport checkpoints (400m) +500 pts, +30s
+      each, 300s clock, forced direct-to nav (TO bearing obs); free mode
+      respawns on runway after crash (combo reset, no penalty screen);
+      Time Up results menu reuses crash panel; HUD clock readout.
 [ ] 2.2 Per-mode HUD configuration (hide ring widgets in free flight,
     show ILS/CDI in nav modes).
 [ ] 2.3 Per-mode best scores in localStorage (skydrift_best_<mode>).

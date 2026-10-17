@@ -85,3 +85,5 @@ export interface Flock {
 }
 
 export type GameState = 'menu' | 'demo' | 'playing' | 'paused';
+
+export type Mode = 'free' | 'rings' | 'landing' | 'xc';

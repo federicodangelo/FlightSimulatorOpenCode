@@ -13,7 +13,7 @@ import { type NavReadout, navReadout, nearestAirport } from './core/nav.ts';
 import { TerrainField } from './core/noise.ts';
 import { Plane } from './core/plane.ts';
 import { Scoring } from './core/scoring.ts';
-import type { GameState, InputState } from './core/types.ts';
+import type { GameState, InputState, Mode } from './core/types.ts';
 import { World } from './core/world.ts';
 import { Audio } from './platform/audio.ts';
 import { KeyInput } from './platform/input.ts';
@@ -37,6 +37,11 @@ export class Game {
   fx = new FlightFx();
   input = new KeyInput();
   state: GameState = 'menu';
+  mode: Mode = 'rings';
+  clock = 0;
+  over = false;
+  xcLeg = 0;
+  ringDl: number[] = [];
   crashed = false;
   landed = false;
   lastLanding: LandingResult | null = null;
@@ -48,6 +53,7 @@ export class Game {
   smokeTimer = 0;
   fuelOn = true;
   fuel = new Fuel();
+  ringClock = 120;
   helpTimer = 8;
   stallTimer = 0;
   time = 0;
@@ -76,9 +82,10 @@ export class Game {
       if (k === 'escape') {
         if (this.settingsOpen) this.closeSettings();
         else if (this.state === 'demo') this.toMenu();
+        else if (this.over) this.toMenu();
         else this.togglePause();
       }
-      if (k === 'r' && (this.state === 'playing' || this.crashed)) this.restart();
+      if (k === 'r' && (this.state === 'playing' || this.crashed || this.over)) this.restart();
       if (k === 'tab' && this.state === 'playing') this.cycleDirectTo();
       if (k === 'c' && this.state === 'playing') {
         this.renderer.viewMode = this.renderer.viewMode === 'chase' ? 'cockpit' : 'chase';
@@ -125,6 +132,7 @@ export class Game {
         tod?: number;
         vis?: number;
         fuelOn?: boolean;
+        ringClock?: number;
       } | null;
       if (s) {
         if (typeof s.turbulence === 'boolean') this.turbulence = s.turbulence;
@@ -136,6 +144,7 @@ export class Game {
         if (typeof s.tod === 'number' && s.tod >= 0 && s.tod <= 2) this.tod = s.tod;
         if (typeof s.vis === 'number' && s.vis >= 0 && s.vis <= 2) this.vis = s.vis;
         if (typeof s.fuelOn === 'boolean') this.fuelOn = s.fuelOn;
+        if (s.ringClock === 60 || s.ringClock === 120) this.ringClock = s.ringClock;
       }
     } catch {
       // keep defaults
@@ -157,6 +166,7 @@ export class Game {
           tod: this.tod,
           vis: this.vis,
           fuelOn: this.fuelOn,
+          ringClock: this.ringClock,
         }),
       );
     } catch {
@@ -206,6 +216,15 @@ export class Game {
     this.saveSettings();
   }
 
+  cycleRingClock() {
+    this.ringClock = this.ringClock === 120 ? 60 : 120;
+    this.saveSettings();
+  }
+
+  setMode(m: Mode) {
+    this.mode = m;
+  }
+
   openSettings() {
     this.settingsOpen = true;
   }
@@ -250,6 +269,10 @@ export class Game {
     this.time = 0;
     this.scoring.reset();
     this.crashed = false;
+    this.over = false;
+    this.xcLeg = 0;
+    this.clock = this.mode === 'rings' ? this.ringClock : this.mode === 'xc' ? 300 : 0;
+    this.ringDl = this.mode === 'rings' ? this.world.rings.map(() => 45) : [];
     this.lastLanding = null;
     this.landTimer = 0;
     this.landings = 0;
@@ -306,6 +329,7 @@ export class Game {
   toMenu() {
     this.state = 'menu';
     this.crashed = false;
+    this.over = false;
     this.time = 0;
     this.terrain.reseed();
     this.plane.reset();
@@ -331,12 +355,34 @@ export class Game {
   }
 
   crash() {
-    this.crashed = true;
     this.audio.crash();
     this.audio.silenceEngine();
     if (this.terrain.height(this.plane.x, this.plane.z) < 0)
       this.renderer.splash(this.plane.x, 0, this.plane.z);
     else this.renderer.explode(this.plane.x, this.plane.y, this.plane.z);
+    if (this.mode === 'free') {
+      this.spawnPlane();
+      this.scoring.combo = 0;
+      this.scoring.comboTimer = 0;
+      this.prevY = null;
+      this.vsi = 0;
+      this.renderer.shake = 0;
+      return;
+    }
+    this.crashed = true;
+    if (this.scoring.checkBest()) {
+      try {
+        localStorage.setItem('skydrift_best', String(this.scoring.best));
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  finish() {
+    this.over = true;
+    this.audio.silenceEngine();
+    this.audio.setMusic(false);
     if (this.scoring.checkBest()) {
       try {
         localStorage.setItem('skydrift_best', String(this.scoring.best));
@@ -353,7 +399,7 @@ export class Game {
     this.time += dt;
     if (dt > 0) this.fps += (1 / dt - this.fps) * Math.min(1, 6 * dt);
 
-    if (this.state === 'playing' && !this.crashed) {
+    if (this.state === 'playing' && !this.crashed && !this.over) {
       this.plane.update(dt, this.readInput());
       const wv = this.world.weather.windVec();
       if (!this.landed) {
@@ -365,9 +411,42 @@ export class Game {
         if (this.landed) this.fuel.refuel(dt);
       }
       const pts = this.world.update(dt, this.plane);
-      if (pts) {
+      if (pts && (this.mode === 'rings' || this.mode === 'free')) {
         this.audio.ring();
         this.scoring.addRing(pts);
+      }
+      if (this.mode === 'rings') {
+        for (let i = 0; i < this.ringDl.length; i++) {
+          this.ringDl[i] -= dt;
+          if (this.ringDl[i] <= 0) {
+            const r = this.world.rings[i];
+            if (r) this.world.spawner.spawn(r, this.plane);
+            this.ringDl[i] = 45;
+          }
+        }
+        this.clock -= dt;
+        if (this.clock <= 0) {
+          this.clock = 0;
+          this.finish();
+        }
+      }
+      if (this.mode === 'xc') {
+        this.clock -= dt;
+        if (this.clock <= 0) {
+          this.clock = 0;
+          this.finish();
+        } else {
+          const aps = this.terrain.airports;
+          if (aps.length > 0) {
+            const cp = aps[this.xcLeg % aps.length];
+            if (Math.hypot(cp.x - this.plane.x, cp.z - this.plane.z) < 400) {
+              this.scoring.addBonus(500);
+              this.clock += 30;
+              this.xcLeg++;
+              this.audio.ring();
+            }
+          }
+        }
       }
       this.scoring.update(dt);
       this.smokeTimer -= dt;
@@ -468,12 +547,16 @@ export class Game {
       }
       const aps = this.terrain.airports;
       const tgt =
-        this.directTo != null
-          ? (aps[this.directTo] ?? null)
-          : nearestAirport(aps, this.plane.x, this.plane.z);
+        this.mode === 'xc' && aps.length > 0
+          ? aps[this.xcLeg % aps.length]
+          : this.directTo != null
+            ? (aps[this.directTo] ?? null)
+            : nearestAirport(aps, this.plane.x, this.plane.z);
       if (tgt) {
         const obs =
-          this.directTo != null ? Math.atan2(tgt.x - this.plane.x, tgt.z - this.plane.z) : tgt.hdg;
+          this.mode === 'xc' || this.directTo != null
+            ? Math.atan2(tgt.x - this.plane.x, tgt.z - this.plane.z)
+            : tgt.hdg;
         this.nav = navReadout(tgt, this.plane.x, this.plane.y, this.plane.z, obs);
       } else this.nav = null;
       if (this.landTimer > 0) this.landTimer -= dt;

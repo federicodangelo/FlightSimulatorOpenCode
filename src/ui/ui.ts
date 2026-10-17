@@ -1,3 +1,4 @@
+import type { Mode } from '../core/types.ts';
 import type { Game } from '../game.ts';
 import { TOD_NAMES, VIS_NAMES } from '../render/env.ts';
 
@@ -19,8 +20,15 @@ const HELP: [string, string][] = [
   ['R', 'restart'],
 ];
 const HELP_FOOT = [
-  'Fly through the rings fast for combo',
-  'multipliers. Don\u2019t stall. Don\u2019t crash.',
+  'Pick a mode, then Start Flight. Rings give',
+  'combo multipliers. Don\u2019t stall. Don\u2019t crash.',
+];
+
+const MODES: [Mode, string, string][] = [
+  ['free', 'Free Flight', 'sandbox \u2014 respawn on crash, no penalty'],
+  ['rings', 'Ring Challenge', 'collect rings before the clock runs out'],
+  ['landing', 'Landing Challenge', 'graded landings, points per landing'],
+  ['xc', 'Cross-Country', 'fly checkpoints before time runs out'],
 ];
 
 export function rr(
@@ -207,7 +215,7 @@ function helpBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number)
 function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = BW + PAD * 2;
   const helpH = 28 + (HELP.length + HELP_FOOT.length) * LH;
-  const h = VPAD + 70 + 36 + 36 + (3 * BH + 2 * GAP) + 20 + helpH + VPAD;
+  const h = VPAD + 70 + 36 + 36 + (4 * BH + 4 * GAP) + 36 + (3 * BH + 2 * GAP) + 20 + helpH + VPAD;
   const cx = W / 2;
   const cy = H / 2;
   panel(ctx, cx, cy, w, h, false);
@@ -217,6 +225,16 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
   tag(ctx, 'a tiny flight simulator', cx, y + 14);
   y += 36;
   tag(ctx, `best: ${g.best} rings`, cx, y + 14);
+  y += 36;
+  for (const [m, name] of MODES) {
+    if (button(ctx, ui, cx, y, `${g.mode === m ? '\u25b8 ' : ''}${name}`, g.mode === m)) {
+      g.audio.click();
+      g.setMode(m);
+    }
+    y += BH + GAP;
+  }
+  const desc = MODES.find((mm) => mm[0] === g.mode);
+  tag(ctx, desc ? desc[2] : '', cx, y + 14);
   y += 36;
   if (button(ctx, ui, cx, y, 'Start Flight', true)) {
     g.audio.init();
@@ -269,7 +287,7 @@ function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
 
 function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = BW + PAD * 2;
-  const h = VPAD + 40 + (9 * BH + 8 * GAP) + VPAD;
+  const h = VPAD + 40 + (10 * BH + 9 * GAP) + VPAD;
   const cx = W / 2;
   const cy = H / 2;
   panel(ctx, cx, cy, w, h, false);
@@ -311,6 +329,11 @@ function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number,
     g.toggleFuel();
   }
   y += BH + GAP;
+  if (button(ctx, ui, cx, y, `Ring clock: ${g.ringClock}s`)) {
+    g.audio.click();
+    g.cycleRingClock();
+  }
+  y += BH + GAP;
   if (button(ctx, ui, cx, y, `Render Stats: ${g.showStats ? 'On' : 'Off'}`)) {
     g.audio.click();
     g.toggleStats();
@@ -323,19 +346,26 @@ function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number,
 }
 
 function crashMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
+  const over = g.over;
   const w = BW + PAD * 2;
   const h = VPAD + 40 + 36 + (2 * BH + GAP) + VPAD;
   const cx = W / 2;
   const cy = H / 2;
-  panel(ctx, cx, cy, w, h, true);
+  panel(ctx, cx, cy, w, h, !over);
   let y = cy - h / 2 + VPAD;
-  title(ctx, 'Crashed', cx, y + 26, true, true);
+  title(ctx, over ? 'Time Up' : 'Crashed', cx, y + 26, true, !over);
   y += 40;
+  const label =
+    g.mode === 'landing'
+      ? 'landing points'
+      : g.mode === 'xc'
+        ? 'checkpoint points'
+        : 'rings collected';
   tag(
     ctx,
     g.newBest
-      ? `rings collected: ${g.score}  \u2014  NEW BEST!`
-      : `rings collected: ${g.score}  (best: ${g.best})`,
+      ? `${label}: ${g.score}  \u2014  NEW BEST!`
+      : `${label}: ${g.score}  (best: ${g.best})`,
     cx,
     y + 14,
   );
@@ -352,7 +382,7 @@ function crashMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
 }
 
 export function drawMenus(ctx: CanvasRenderingContext2D, W: number, H: number, g: Game) {
-  if (!g.settingsOpen && g.state === 'playing' && !g.crashed) return;
+  if (!g.settingsOpen && g.state === 'playing' && !g.crashed && !g.over) return;
   if (g.state === 'demo' && !g.settingsOpen) {
     ctx.font = `14px ${FONT}`;
     ctx.fillStyle = 'rgba(143,176,204,0.75)';
@@ -364,7 +394,7 @@ export function drawMenus(ctx: CanvasRenderingContext2D, W: number, H: number, g
   ctx.fillStyle = 'rgba(8,12,20,0.35)';
   ctx.fillRect(0, 0, W, H);
   if (g.settingsOpen) settingsMenu(ctx, g.ui, g, W, H);
-  else if (g.crashed) crashMenu(ctx, g.ui, g, W, H);
+  else if (g.crashed || g.over) crashMenu(ctx, g.ui, g, W, H);
   else if (g.state === 'paused') pauseMenu(ctx, g.ui, g, W, H);
   else mainMenu(ctx, g.ui, g, W, H);
 }

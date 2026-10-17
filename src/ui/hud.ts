@@ -141,11 +141,19 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.textAlign = 'right';
   ctx.font = 'bold 20px Consolas, monospace';
   ctx.fillStyle = '#ffd24d';
-  ctx.fillText(`RINGS ${game.score}`, W - 16, 34);
+  const scoreLabel = game.mode === 'landing' || game.mode === 'xc' ? 'POINTS' : 'RINGS';
+  ctx.fillText(`${scoreLabel} ${game.score}`, W - 16, 34);
   if (game.combo >= 2) {
     ctx.font = 'bold 15px Consolas, monospace';
     ctx.fillStyle = '#7fff9f';
     ctx.fillText(`COMBO x${game.combo}`, W - 16, 56);
+  }
+  if (game.mode === 'rings' || game.mode === 'xc') {
+    const s = Math.max(0, Math.ceil(game.clock));
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 22px Consolas, monospace';
+    ctx.fillStyle = game.clock < 15 ? '#ff6a6a' : '#eef6ff';
+    ctx.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, W / 2, 34);
   }
 
   const rad = 64;
