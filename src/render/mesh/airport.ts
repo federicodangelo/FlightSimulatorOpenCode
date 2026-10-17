@@ -168,16 +168,20 @@ function drawNumber(
   sh: number,
 ): number {
   const lats = dir > 0 ? [-7.5, 7.5] : [7.5, -7.5];
+  const rp = (al: number, la: number): P3 => {
+    const [x, z] = rpOf(a, al, la);
+    return [x, y, z];
+  };
   for (let di = 0; di < 2; di++) {
     const mask = DIGITS[num[di]] ?? 0;
     const latC = lats[di];
     for (let s = 0; s < 7; s++) {
       if (!(mask & (1 << s))) continue;
       const [u0, u1, v0, v1] = SEG[s];
-      const p00: P3 = [...rpOf(a, along0 + dir * v0, latC + dir * (u0 - 4.5)), y] as P3;
-      const p01: P3 = [...rpOf(a, along0 + dir * v0, latC + dir * (u1 - 4.5)), y] as P3;
-      const p11: P3 = [...rpOf(a, along0 + dir * v1, latC + dir * (u1 - 4.5)), y] as P3;
-      const p10: P3 = [...rpOf(a, along0 + dir * v1, latC + dir * (u0 - 4.5)), y] as P3;
+      const p00 = rp(along0 + dir * v0, latC + dir * (u0 - 4.5));
+      const p01 = rp(along0 + dir * v0, latC + dir * (u1 - 4.5));
+      const p11 = rp(along0 + dir * v1, latC + dir * (u1 - 4.5));
+      const p10 = rp(along0 + dir * v1, latC + dir * (u0 - 4.5));
       o = quad(ctx, d, o, p00, p01, p11, p10, MARK, sh);
     }
   }
