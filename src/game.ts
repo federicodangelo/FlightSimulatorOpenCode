@@ -504,7 +504,8 @@ export class Game {
         this.vsi += (inst - this.vsi) * Math.min(1, 3 * dt);
       }
       this.prevY = this.plane.y;
-      const fx = this.fx.update(dt, this.plane);
+      const hum = this.world.weather.humidity(this.plane.x, this.plane.z, this.plane.y);
+      const fx = this.fx.update(dt, this.plane, hum);
       if (fx.wings) {
         const p = this.plane;
         for (const s of [1, -1]) {

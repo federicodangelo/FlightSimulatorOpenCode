@@ -96,6 +96,20 @@ export class Weather {
     return best;
   }
 
+  humidity(x: number, z: number, y: number): number {
+    let h = 0.35 + 0.3 * Math.sin(x * 0.00035) * Math.cos(z * 0.00035);
+    if (y > 1500) h += 0.25;
+    for (const zn of this.zones) {
+      const dx = x - zn.x,
+        dz = z - zn.z;
+      if (dx * dx + dz * dz < zn.r * zn.r) {
+        h += 0.4;
+        break;
+      }
+    }
+    return Math.min(1, Math.max(0, h));
+  }
+
   private buildShadows(): void {
     const circ: number[] = [];
     for (const c of this.clouds)

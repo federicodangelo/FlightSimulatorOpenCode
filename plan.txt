@@ -104,7 +104,10 @@ EXTRA INSTRUCTIONS
 [x] 3.4 Shadows: plane shadow blob on ground (cloud shadows exist).
     DONE: buildShadow already draws an altitude-faded blob under the plane
     (blend pass, skipped in cockpit view and above 350 m AGL).
-[ ] 3.5 Contrails/condensation already exist — tie to humidity per weather.
+[x] 3.5 Contrails/condensation already exist — tie to humidity per weather.
+    DONE: Weather.humidity(x, z, y) blends a spatial base with +0.4 inside
+    rain zones and +0.25 above 1500 m; FlightFx tail contrail only emits when
+    humidity > 0.55 and its cadence scales with humidity.
 
 ====================================================================
 4. FLIGHT MODEL (plane.ts)

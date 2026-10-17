@@ -307,3 +307,31 @@ describe('Weather storms', () => {
     }
   });
 });
+
+describe('Weather.humidity', () => {
+  test('stays in [0, 1] over a sampled grid', () => {
+    const { weather } = make();
+    for (let x = -4000; x <= 4000; x += 977) {
+      for (let z = -4000; z <= 4000; z += 613) {
+        const h = weather.humidity(x, z, 900);
+        expect(h).toBeGreaterThanOrEqual(0);
+        expect(h).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test('rain zones raise humidity inside the circle', () => {
+    const { weather } = make();
+    const zn = weather.zones[0];
+    const inside = weather.humidity(zn.x, zn.z, 500);
+    const outside = weather.humidity(zn.x + zn.r + 400, zn.z, 500);
+    expect(inside).toBeGreaterThan(outside);
+  });
+
+  test('altitude adds humidity above 1500 m', () => {
+    const { weather } = make();
+    const zn = weather.zones[0];
+    const x = zn.x + zn.r + 400;
+    expect(weather.humidity(x, zn.z, 2000)).toBeGreaterThan(weather.humidity(x, zn.z, 500));
+  });
+});

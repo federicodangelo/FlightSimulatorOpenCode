@@ -9,7 +9,7 @@ export class FlightFx {
   vaporAcc = 0;
   trailAcc = 0;
 
-  update(dt: number, plane: Plane): FxEmitters {
+  update(dt: number, plane: Plane, humidity: number): FxEmitters {
     let wings = false,
       tail = false;
     if ((Math.abs(Math.sin(plane.roll)) > 0.5 && plane.v > 55) || plane.isStalled()) {
@@ -19,8 +19,8 @@ export class FlightFx {
         wings = true;
       }
     }
-    if (plane.v > 95) {
-      this.trailAcc += dt;
+    if (plane.v > 95 && humidity > 0.55) {
+      this.trailAcc += dt * (0.5 + humidity);
       if (this.trailAcc > 0.06) {
         this.trailAcc = 0;
         tail = true;
