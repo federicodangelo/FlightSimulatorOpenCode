@@ -1,11 +1,12 @@
 import { Camera, type ViewMode } from '../core/camera.ts';
 import type { TerrainField } from '../core/noise.ts';
 import type { Plane } from '../core/plane.ts';
-import type { Particle, Vec3 } from '../core/types.ts';
+import type { Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
 import { Env } from './env.ts';
+import { type MainProg, makeMainProg, makeSprProg, makeTexture, type SprProg } from './gl.ts';
 import { buildBirds } from './mesh/birds.ts';
-import { frustumPlanes, type MeshCtx, makeProgram } from './mesh/common.ts';
+import { frustumPlanes, type MeshCtx } from './mesh/common.ts';
 import {
   buildPlane,
   buildPropBlades,
@@ -18,62 +19,12 @@ import { buildRain } from './mesh/rain.ts';
 import { buildRings } from './mesh/rings.ts';
 import { buildClouds, buildFogs, buildParticles } from './mesh/sprites.ts';
 import { buildTerrain, buildTrees } from './mesh/terrain.ts';
+import { ParticleSystem } from './particles.ts';
+import { FS_MAIN, FS_SPR, VS_MAIN, VS_SPR } from './shaders.ts';
 import { Sky } from './sky.ts';
+import { SpritePass } from './spritepass.ts';
+import { makeFireSprite, makePuffSprites } from './sprites.ts';
 import { Water } from './water.ts';
-
-const VS_MAIN = [
-  'attribute vec3 aPos;',
-  'attribute vec4 aCol;',
-  'uniform mat4 uView;',
-  'uniform mat4 uProj;',
-  'varying vec4 vCol;',
-  'varying mediump vec3 vVP;',
-  'void main() {',
-  '  vec4 vp = uView * vec4(aPos, 1.0);',
-  '  vVP = vp.xyz;',
-  '  gl_Position = uProj * vp;',
-  '  vCol = aCol;',
-  '}',
-].join('\n');
-
-const FS_MAIN = [
-  'precision mediump float;',
-  'varying vec4 vCol;',
-  'varying mediump vec3 vVP;',
-  'uniform vec3 uFog;',
-  'void main() {',
-  '  float t = clamp((length(vVP) - 1800.0) / 6500.0, 0.0, 0.92);',
-  '  vec3 c = mix(vCol.rgb, uFog, t);',
-  '  gl_FragColor = vec4(c, vCol.a);',
-  '}',
-].join('\n');
-
-const VS_SPR = [
-  'attribute vec3 aPos;',
-  'attribute vec2 aUV;',
-  'attribute float aA;',
-  'uniform mat4 uView;',
-  'uniform mat4 uProj;',
-  'varying vec2 vUV;',
-  'varying float vA;',
-  'void main() {',
-  '  gl_Position = uProj * uView * vec4(aPos, 1.0);',
-  '  vUV = aUV;',
-  '  vA = aA;',
-  '}',
-].join('\n');
-
-const FS_SPR = [
-  'precision mediump float;',
-  'varying vec2 vUV;',
-  'varying float vA;',
-  'uniform sampler2D uTex;',
-  'uniform vec3 uTint;',
-  'void main() {',
-  '  vec4 c = texture2D(uTex, vUV);',
-  '  gl_FragColor = vec4(c.rgb * vA * uTint, c.a * vA);',
-  '}',
-].join('\n');
 
 export class Renderer implements MeshCtx {
   cv: HTMLCanvasElement;
@@ -81,11 +32,29 @@ export class Renderer implements MeshCtx {
   hudCv: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   cam = new Camera();
-  parts: Particle[] = [];
+  ps = new ParticleSystem();
   planeMesh: MeshTri[];
   W = 0;
   H = 0;
   vignette!: CanvasGradient;
+  env = new Env();
+  terrain: TerrainField;
+  main!: MainProg;
+  sprProg!: SprProg;
+  spr!: SpritePass;
+  bufOpaque!: WebGLBuffer;
+  bufBlend!: WebGLBuffer;
+  bufIdx!: WebGLBuffer;
+  opaqueData!: Float32Array;
+  blendData!: Float32Array;
+  idxData!: Uint16Array;
+  texPuff!: WebGLTexture;
+  texFire!: WebGLTexture;
+  sky!: Sky;
+  water!: Water;
+  statVerts = 0;
+  statTris = 0;
+  statCalls = 0;
 
   get camPos(): Vec3 | null {
     return this.cam.pos;
@@ -114,37 +83,6 @@ export class Renderer implements MeshCtx {
   get U(): Vec3 {
     return this.cam.U;
   }
-  progMain!: WebGLProgram;
-  progSpr!: WebGLProgram;
-  aMainPos!: number;
-  aMainCol!: number;
-  uMainView!: WebGLUniformLocation | null;
-  uMainProj!: WebGLUniformLocation | null;
-  uMainFog!: WebGLUniformLocation | null;
-  aSprPos!: number;
-  aSprUV!: number;
-  aSprA!: number;
-  uSprView!: WebGLUniformLocation | null;
-  uSprProj!: WebGLUniformLocation | null;
-  uSprTex!: WebGLUniformLocation | null;
-  uSprTint!: WebGLUniformLocation | null;
-  bufOpaque!: WebGLBuffer;
-  bufBlend!: WebGLBuffer;
-  bufSpr!: WebGLBuffer;
-  bufIdx!: WebGLBuffer;
-  opaqueData!: Float32Array;
-  blendData!: Float32Array;
-  sprData!: Float32Array;
-  idxData!: Uint16Array;
-  texPuff!: WebGLTexture;
-  texFire!: WebGLTexture;
-  sky!: Sky;
-  water!: Water;
-  statVerts = 0;
-  statTris = 0;
-  statCalls = 0;
-  env = new Env();
-  terrain: TerrainField;
 
   constructor(canvas: HTMLCanvasElement, terrain: TerrainField) {
     this.cv = canvas;
@@ -158,49 +96,22 @@ export class Renderer implements MeshCtx {
     window.addEventListener('resize', () => this.resize());
   }
 
-  makeTexture(canvas: HTMLCanvasElement): WebGLTexture {
-    const gl = this.gl!;
-    const t = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    return t;
-  }
-
   initGL() {
     const gl = this.gl!;
-    this.progMain = makeProgram(gl, VS_MAIN, FS_MAIN);
-    this.aMainPos = gl.getAttribLocation(this.progMain, 'aPos');
-    this.aMainCol = gl.getAttribLocation(this.progMain, 'aCol');
-    this.uMainView = gl.getUniformLocation(this.progMain, 'uView');
-    this.uMainProj = gl.getUniformLocation(this.progMain, 'uProj');
-    this.uMainFog = gl.getUniformLocation(this.progMain, 'uFog');
-
-    this.progSpr = makeProgram(gl, VS_SPR, FS_SPR);
-    this.aSprPos = gl.getAttribLocation(this.progSpr, 'aPos');
-    this.aSprUV = gl.getAttribLocation(this.progSpr, 'aUV');
-    this.aSprA = gl.getAttribLocation(this.progSpr, 'aA');
-    this.uSprView = gl.getUniformLocation(this.progSpr, 'uView');
-    this.uSprProj = gl.getUniformLocation(this.progSpr, 'uProj');
-    this.uSprTex = gl.getUniformLocation(this.progSpr, 'uTex');
-    this.uSprTint = gl.getUniformLocation(this.progSpr, 'uTint');
+    this.main = makeMainProg(gl, VS_MAIN, FS_MAIN);
+    this.sprProg = makeSprProg(gl, VS_SPR, FS_SPR);
+    this.spr = new SpritePass(gl, this.sprProg);
 
     this.bufOpaque = gl.createBuffer()!;
     this.bufBlend = gl.createBuffer()!;
-    this.bufSpr = gl.createBuffer()!;
     this.bufIdx = gl.createBuffer()!;
 
     this.opaqueData = new Float32Array(70000 * 7);
     this.blendData = new Float32Array(4000 * 7);
-    this.sprData = new Float32Array(6000 * 6);
     this.idxData = new Uint16Array(130000);
 
-    this.texPuff = this.makeTexture(this.makePuffSprites()[0]);
-    this.texFire = this.makeTexture(this.makeFireSprite());
+    this.texPuff = makeTexture(gl, makePuffSprites()[0]);
+    this.texFire = makeTexture(gl, makeFireSprite());
     this.sky = new Sky(gl);
     this.water = new Water(gl);
   }
@@ -226,38 +137,6 @@ export class Renderer implements MeshCtx {
     this.vignette = g;
   }
 
-  makePuffSprites(): HTMLCanvasElement[] {
-    const sprites: HTMLCanvasElement[] = [];
-    for (let i = 0; i < 3; i++) {
-      const c = document.createElement('canvas');
-      c.width = c.height = 128;
-      const x = c.getContext('2d')!;
-      const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-      const a = 0.92 - i * 0.08;
-      g.addColorStop(0, `rgba(255,255,255,${a})`);
-      g.addColorStop(0.55, `rgba(250,252,255,${a * 0.6})`);
-      g.addColorStop(1, 'rgba(245,250,255,0)');
-      x.fillStyle = g;
-      x.fillRect(0, 0, 128, 128);
-      sprites.push(c);
-    }
-    return sprites;
-  }
-
-  makeFireSprite(): HTMLCanvasElement {
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const x = c.getContext('2d')!;
-    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,235,160,0.95)');
-    g.addColorStop(0.35, 'rgba(255,140,50,0.7)');
-    g.addColorStop(0.7, 'rgba(170,55,20,0.32)');
-    g.addColorStop(1, 'rgba(110,30,10,0)');
-    x.fillStyle = g;
-    x.fillRect(0, 0, 128, 128);
-    return c;
-  }
-
   emit(
     x: number,
     y: number,
@@ -269,94 +148,25 @@ export class Renderer implements MeshCtx {
     r: number,
     kind: number,
   ) {
-    this.parts.push({ x, y, z, vx, vy, vz, life, max: life, r, kind });
+    this.ps.emit(x, y, z, vx, vy, vz, life, r, kind);
   }
 
   explode(x: number, y: number, z: number) {
-    for (let i = 0; i < 34; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 20 + Math.random() * 70;
-      const kind = i < 14 ? 1 : 0;
-      this.emit(
-        x,
-        y,
-        z,
-        Math.cos(a) * sp,
-        Math.abs(Math.sin(a * 1.7)) * sp * 0.6 + (kind ? 12 : -4),
-        Math.sin(a) * sp,
-        0.5 + Math.random() * 1.1,
-        5 + Math.random() * 10,
-        kind,
-      );
-    }
+    this.ps.explode(x, y, z);
     this.shake = 1;
   }
 
   splash(x: number, y: number, z: number) {
-    for (let i = 0; i < 26; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 14 + Math.random() * 46;
-      this.emit(
-        x + Math.cos(a) * (2 + Math.random() * 8),
-        y + Math.random() * 2,
-        z + Math.sin(a) * (2 + Math.random() * 8),
-        Math.cos(a) * sp * 0.5,
-        26 + Math.random() * 46,
-        Math.sin(a) * sp * 0.5,
-        0.7 + Math.random() * 0.9,
-        6 + Math.random() * 12,
-        0,
-      );
-    }
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      this.emit(
-        x + Math.cos(a) * 6,
-        y + 1,
-        z + Math.sin(a) * 6,
-        Math.cos(a) * 18,
-        6,
-        Math.sin(a) * 18,
-        1.2,
-        10,
-        0,
-      );
-    }
+    this.ps.splash(x, y, z);
     this.shake = 0.6;
   }
 
   vapor(x: number, y: number, z: number) {
-    this.emit(
-      x,
-      y,
-      z,
-      (Math.random() * 2 - 1) * 3,
-      (Math.random() * 2 - 1) * 3,
-      (Math.random() * 2 - 1) * 3,
-      0.9,
-      2.4,
-      0,
-    );
+    this.ps.vapor(x, y, z);
   }
 
-  updateParticles(dt: number) {
-    for (let i = this.parts.length - 1; i >= 0; i--) {
-      const p = this.parts[i];
-      p.life -= dt;
-      if (p.life <= 0) {
-        this.parts.splice(i, 1);
-        continue;
-      }
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.z += p.vz * dt;
-      const d = Math.max(0, 1 - 1.1 * dt);
-      p.vx *= d;
-      p.vy *= d;
-      p.vz *= d;
-      if (p.kind === 0) p.vy += 3 * dt;
-    }
-    if (this.parts.length > 400) this.parts.splice(0, this.parts.length - 400);
+  clearParts() {
+    this.ps.clear();
   }
 
   project(p: Vec3): [number, number, number] | null {
@@ -440,11 +250,9 @@ export class Renderer implements MeshCtx {
       cam[1] + this.env.L[1] * 9000,
       cam[2] + this.env.L[2] * 9000,
     ]);
-    gl.disableVertexAttribArray(this.aMainPos);
-    gl.disableVertexAttribArray(this.aMainCol);
-    gl.disableVertexAttribArray(this.aSprPos);
-    gl.disableVertexAttribArray(this.aSprUV);
-    gl.disableVertexAttribArray(this.aSprA);
+    gl.disableVertexAttribArray(this.main.aPos);
+    gl.disableVertexAttribArray(this.main.aCol);
+    this.spr.disableAttribs();
     this.sky.draw(this.W, this.H, sun ? [sun[0], sun[1]] : null, this.env);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
@@ -492,46 +300,26 @@ export class Renderer implements MeshCtx {
     gl.depthMask(false);
     this.drawMain(view, proj, this.bufBlend, bd, b / 7, 0, b / 7);
 
-    this.updateParticles(dt);
+    this.ps.update(dt);
     let s = 0;
-    const sd = this.sprData;
+    const sd = this.spr.data;
     s = buildClouds(this, world, cam, sd, s);
     const sprCloudEnd = s;
     s = buildFogs(this, world, cam, sd, s);
     const sprFogEnd = s;
-    const sprPuffEnd = buildParticles(this, this.parts, cam, sd, sprFogEnd, 0);
-    const sprFireEnd = buildParticles(this, this.parts, cam, sd, sprPuffEnd, 1);
-    if (sprFireEnd > 0) {
-      gl.useProgram(this.progSpr);
-      gl.uniformMatrix4fv(this.uSprView, false, view);
-      gl.uniformMatrix4fv(this.uSprProj, false, proj);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bufSpr);
-      gl.bufferData(gl.ARRAY_BUFFER, sd.subarray(0, sprFireEnd), gl.STREAM_DRAW);
-      gl.enableVertexAttribArray(this.aSprPos);
-      gl.vertexAttribPointer(this.aSprPos, 3, gl.FLOAT, false, 24, 0);
-      gl.enableVertexAttribArray(this.aSprUV);
-      gl.vertexAttribPointer(this.aSprUV, 2, gl.FLOAT, false, 24, 12);
-      gl.enableVertexAttribArray(this.aSprA);
-      gl.vertexAttribPointer(this.aSprA, 1, gl.FLOAT, false, 24, 20);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.uniform1i(this.uSprTex, 0);
-      gl.uniform3f(this.uSprTint, this.env.TINT[0], this.env.TINT[1], this.env.TINT[2]);
-      gl.bindTexture(gl.TEXTURE_2D, this.texPuff);
-      gl.drawArrays(gl.TRIANGLES, 0, sprCloudEnd / 6);
-      if (sprFogEnd > sprCloudEnd) {
-        gl.uniform3f(this.uSprTint, 0.8, 0.82, 0.86);
-        gl.drawArrays(gl.TRIANGLES, sprCloudEnd / 6, (sprFogEnd - sprCloudEnd) / 6);
-      }
-      if (sprPuffEnd > sprFogEnd) {
-        gl.uniform3f(this.uSprTint, this.env.TINT[0], this.env.TINT[1], this.env.TINT[2]);
-        gl.drawArrays(gl.TRIANGLES, sprFogEnd / 6, (sprPuffEnd - sprFogEnd) / 6);
-      }
-      if (sprFireEnd > sprPuffEnd) {
-        gl.bindTexture(gl.TEXTURE_2D, this.texFire);
-        gl.drawArrays(gl.TRIANGLES, sprPuffEnd / 6, (sprFireEnd - sprPuffEnd) / 6);
-      }
-    }
+    const sprPuffEnd = buildParticles(this, this.ps.parts, cam, sd, sprFogEnd, 0);
+    const sprFireEnd = buildParticles(this, this.ps.parts, cam, sd, sprPuffEnd, 1);
+    const sprCalls = this.spr.draw(
+      view,
+      proj,
+      this.env,
+      this.texPuff,
+      this.texFire,
+      sprCloudEnd,
+      sprFogEnd,
+      sprPuffEnd,
+      sprFireEnd,
+    );
 
     const sprVerts = sprFireEnd / 6;
     let calls = 0;
@@ -539,10 +327,7 @@ export class Renderer implements MeshCtx {
     if (o / 7 > indexed) calls++;
     if (wTris) calls++;
     if (b) calls++;
-    if (sprFireEnd > 0) calls++;
-    if (sprFogEnd > sprCloudEnd) calls++;
-    if (sprPuffEnd > sprFogEnd) calls++;
-    if (sprFireEnd > sprPuffEnd) calls++;
+    calls += sprCalls;
     this.statVerts = o / 7 + wVerts + b / 7 + sprVerts;
     this.statTris = k / 3 + (o / 7 - indexed) / 3 + wTris + b / 21 + (sprVerts * 2) / 3;
     this.statCalls = calls;
@@ -562,16 +347,16 @@ export class Renderer implements MeshCtx {
   ) {
     if (!count && !idxCount) return;
     const gl = this.gl!;
-    gl.useProgram(this.progMain);
-    gl.uniformMatrix4fv(this.uMainView, false, view);
-    gl.uniformMatrix4fv(this.uMainProj, false, proj);
-    gl.uniform3f(this.uMainFog, this.env.FOG[0], this.env.FOG[1], this.env.FOG[2]);
+    gl.useProgram(this.main.prog);
+    gl.uniformMatrix4fv(this.main.uView, false, view);
+    gl.uniformMatrix4fv(this.main.uProj, false, proj);
+    gl.uniform3f(this.main.uFog, this.env.FOG[0], this.env.FOG[1], this.env.FOG[2]);
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * 7), gl.STREAM_DRAW);
-    gl.enableVertexAttribArray(this.aMainPos);
-    gl.vertexAttribPointer(this.aMainPos, 3, gl.FLOAT, false, 28, 0);
-    gl.enableVertexAttribArray(this.aMainCol);
-    gl.vertexAttribPointer(this.aMainCol, 4, gl.FLOAT, false, 28, 12);
+    gl.enableVertexAttribArray(this.main.aPos);
+    gl.vertexAttribPointer(this.main.aPos, 3, gl.FLOAT, false, 28, 0);
+    gl.enableVertexAttribArray(this.main.aCol);
+    gl.vertexAttribPointer(this.main.aCol, 4, gl.FLOAT, false, 28, 12);
     if (idxCount) {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufIdx);
       gl.drawElements(gl.TRIANGLES, idxCount, gl.UNSIGNED_SHORT, 0);

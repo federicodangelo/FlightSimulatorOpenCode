@@ -187,7 +187,7 @@ export class Game {
     this.helpTimer = 8;
     this.state = 'playing';
     this.renderer.camPos = null;
-    this.renderer.parts.length = 0;
+    this.renderer.clearParts();
     this.renderer.shake = 0;
     this.settingsOpen = false;
     this.audio.setMusic(true);
@@ -206,7 +206,7 @@ export class Game {
     this.settingsOpen = false;
     this.state = 'demo';
     this.renderer.camPos = null;
-    this.renderer.parts.length = 0;
+    this.renderer.clearParts();
     this.renderer.shake = 0;
     this.audio.silenceEngine();
     this.audio.setMusic(true);
@@ -235,7 +235,7 @@ export class Game {
     this.plane.reset();
     this.world = new World(this.plane, this.terrain);
     this.renderer.camPos = null;
-    this.renderer.parts.length = 0;
+    this.renderer.clearParts();
     this.renderer.viewMode = 'chase';
     this.audio.silenceEngine();
     this.audio.setMusic(false);

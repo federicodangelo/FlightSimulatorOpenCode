@@ -1,0 +1,59 @@
+import { makeProgram } from './mesh/common.ts';
+
+export function makeTexture(gl: WebGLRenderingContext, canvas: HTMLCanvasElement): WebGLTexture {
+  const t = gl.createTexture()!;
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+
+export interface MainProg {
+  prog: WebGLProgram;
+  aPos: number;
+  aCol: number;
+  uView: WebGLUniformLocation | null;
+  uProj: WebGLUniformLocation | null;
+  uFog: WebGLUniformLocation | null;
+}
+
+export interface SprProg {
+  prog: WebGLProgram;
+  aPos: number;
+  aUV: number;
+  aA: number;
+  uView: WebGLUniformLocation | null;
+  uProj: WebGLUniformLocation | null;
+  uTex: WebGLUniformLocation | null;
+  uTint: WebGLUniformLocation | null;
+}
+
+export function makeMainProg(gl: WebGLRenderingContext, vs: string, fs: string): MainProg {
+  const prog = makeProgram(gl, vs, fs);
+  return {
+    prog,
+    aPos: gl.getAttribLocation(prog, 'aPos'),
+    aCol: gl.getAttribLocation(prog, 'aCol'),
+    uView: gl.getUniformLocation(prog, 'uView'),
+    uProj: gl.getUniformLocation(prog, 'uProj'),
+    uFog: gl.getUniformLocation(prog, 'uFog'),
+  };
+}
+
+export function makeSprProg(gl: WebGLRenderingContext, vs: string, fs: string): SprProg {
+  const prog = makeProgram(gl, vs, fs);
+  return {
+    prog,
+    aPos: gl.getAttribLocation(prog, 'aPos'),
+    aUV: gl.getAttribLocation(prog, 'aUV'),
+    aA: gl.getAttribLocation(prog, 'aA'),
+    uView: gl.getUniformLocation(prog, 'uView'),
+    uProj: gl.getUniformLocation(prog, 'uProj'),
+    uTex: gl.getUniformLocation(prog, 'uTex'),
+    uTint: gl.getUniformLocation(prog, 'uTint'),
+  };
+}

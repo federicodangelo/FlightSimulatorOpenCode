@@ -38,6 +38,17 @@ EXTRA INSTRUCTIONS
       or an explicit env param. TOD presets move to render/env.ts.
     - Plane/RingSpawner height fns and Weather height become required
       constructor params (no terrainHeight default).
+[x] 0.8 Split renderer.ts (581 lines) into focused modules:
+    - render/particles.ts: ParticleSystem (emit/explode/splash/vapor,
+      update, clear); Renderer delegates and keeps shake.
+    - render/sprites.ts: puff/fire sprite canvas generators.
+    - render/shaders.ts: VS/FS source strings for main + sprite progs.
+    - render/gl.ts: makeTexture + MainProg/SprProg structs and their
+      attribute/uniform lookups.
+    - render/spritepass.ts: SpritePass owns the sprite buffer/data and
+      the cloud/fog/puff/fire batched draw, returns draw-call count.
+    - renderer.ts keeps only lifecycle, MeshCtx push helpers, camera
+      delegation and the render() orchestration.
 
 ====================================================================
 1. WORLD AND OPERATIONS
