@@ -153,9 +153,30 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     ctx.fillText('STALL', W / 2, H / 2 - 92);
   }
   const clearance = plane.y - plane.groundHeight();
-  if (clearance < 80 && clearance > 3 && !game.crashed) {
+  if (clearance < 80 && clearance > 3 && !game.crashed && !game.landed) {
     ctx.fillStyle = '#ffb040';
     ctx.fillText('PULL UP', W / 2, H / 2 + 112);
+  }
+  if (game.landTimer > 0 && game.lastLanding) {
+    const r = game.lastLanding;
+    const gc: Record<string, string> = {
+      A: '#66ff66',
+      B: '#a6e66f',
+      C: '#ffd24d',
+      D: '#ff9a40',
+      E: '#ff6a40',
+      F: '#ff4040',
+    };
+    ctx.fillStyle = gc[r.grade];
+    ctx.font = 'bold 34px Consolas, monospace';
+    ctx.fillText(`LANDING GRADE ${r.grade}  +${r.pts}`, W / 2, H / 2 - 140);
+    ctx.font = '14px Consolas, monospace';
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillText(
+      `${r.speed.toFixed(0)} m/s   ${r.sink.toFixed(1)} m/s sink   ${Math.abs(r.offset).toFixed(1)} m off center`,
+      W / 2,
+      H / 2 - 116,
+    );
   }
 
   const mr = 72,

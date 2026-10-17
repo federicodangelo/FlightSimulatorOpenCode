@@ -39,6 +39,18 @@ export class Plane {
     this.U = cross(this.F, this.R);
   }
 
+  place(x: number, y: number, z: number, yaw: number, v: number, throttle: number): void {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.v = v;
+    this.throttle = throttle;
+    this.propAngle = 0;
+    this.F = [Math.sin(yaw), 0, Math.cos(yaw)];
+    this.R = [1, 0, 0];
+    this.axes();
+  }
+
   axes() {
     this.F = norm(this.F);
     const d = dot(this.F, this.R);

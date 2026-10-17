@@ -1,6 +1,13 @@
+import type { Airport } from './core/airport.ts';
 import { demoInput } from './core/autopilot.ts';
 import { FlightFx } from './core/fx.ts';
 import { applyTurbulence, mapKeys } from './core/input.ts';
+import {
+  detectTouchdown,
+  gradeLanding,
+  type LandingResult,
+  PatternTracker,
+} from './core/landing.ts';
 import { TerrainField } from './core/noise.ts';
 import { Plane } from './core/plane.ts';
 import { Scoring } from './core/scoring.ts';
@@ -29,6 +36,11 @@ export class Game {
   input = new KeyInput();
   state: GameState = 'menu';
   crashed = false;
+  landed = false;
+  lastLanding: LandingResult | null = null;
+  landTimer = 0;
+  landings = 0;
+  pattern = new PatternTracker();
   helpTimer = 8;
   stallTimer = 0;
   time = 0;
@@ -175,13 +187,36 @@ export class Game {
     this.settingsOpen = false;
   }
 
+  spawnPlane(): void {
+    const aps = this.terrain.airports;
+    if (aps.length === 0) {
+      this.plane.reset();
+      return;
+    }
+    const a = aps[0];
+    const al = -a.len / 2 + 30;
+    this.plane.place(
+      a.x + Math.sin(a.hdg) * al,
+      a.padH + 4,
+      a.z + Math.cos(a.hdg) * al,
+      a.hdg,
+      0,
+      1,
+    );
+  }
+
   startFlight() {
     this.terrain.reseed();
-    this.plane.reset();
+    this.spawnPlane();
     this.world = new World(this.plane, this.terrain);
     this.time = 0;
     this.scoring.reset();
     this.crashed = false;
+    this.landed = false;
+    this.lastLanding = null;
+    this.landTimer = 0;
+    this.landings = 0;
+    this.pattern.reset();
     this.prevY = null;
     this.vsi = 0;
     this.helpTimer = 8;
@@ -313,7 +348,48 @@ export class Game {
         this.stallTimer = 0;
       }
       this.audio.setEngine(this.plane.v, this.plane.throttle);
-      if (this.plane.y < this.plane.groundHeight() + 3) this.crash();
+      const g = this.plane.groundHeight();
+      if (this.landed) {
+        this.plane.v = Math.max(0, this.plane.v - (12 + this.plane.v * 0.35) * dt);
+        if (this.plane.y > g + 12) this.landed = false;
+        else {
+          if (this.plane.y < g + 3.2) this.plane.y = g + 3.2;
+          if (this.plane.F[1] < 0) {
+            this.plane.F[1] = 0;
+            this.plane.axes();
+          }
+        }
+      } else if (this.plane.y < g + 3) {
+        const td = detectTouchdown(this.plane, this.terrain.airports);
+        const res = td ? gradeLanding(td) : null;
+        if (res && !res.crash) {
+          this.landed = true;
+          this.lastLanding = res;
+          this.landTimer = 6;
+          this.landings++;
+          this.scoring.addBonus(res.pts);
+          this.pattern.reset();
+          this.audio.ring();
+        } else {
+          this.crash();
+        }
+      }
+      if (!this.crashed) {
+        let na: Airport | null = null;
+        let nd = 3000;
+        for (const a of this.terrain.airports) {
+          const d = Math.hypot(a.x - this.plane.x, a.z - this.plane.z);
+          if (d < nd) {
+            nd = d;
+            na = a;
+          }
+        }
+        if (na) {
+          const pp = this.pattern.update(na, this.plane.x, this.plane.z, this.plane.yaw);
+          if (pp) this.scoring.addBonus(pp);
+        } else this.pattern.reset();
+      }
+      if (this.landTimer > 0) this.landTimer -= dt;
       if (this.helpTimer > 0) this.helpTimer -= dt;
     } else if (this.state === 'menu' || this.state === 'demo') {
       this.plane.update(dt, demoInput(this.plane, this.world.rings));

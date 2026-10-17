@@ -22,6 +22,10 @@ export class Scoring {
     this.score += this.combo * pts;
   }
 
+  addBonus(pts: number): void {
+    this.score += pts;
+  }
+
   update(dt: number): void {
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;

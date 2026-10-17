@@ -10,6 +10,9 @@ PROGRESS
   TerrainField.airports + heightRaw/height split, airport mesh (asphalt,
   thresholds, 7-seg numbers, centerline, apron, hangar, windsock), trees and
   ring spawns avoid pads, minimap runway ticks.
+- 1.2 done: core/landing.ts (touchdown detect, A-F grading, pattern tracker),
+  spawn on runway threshold at map start, ground roll + re-takeoff, landing
+  banner + bonus points (Scoring.addBonus), downwind/base/final leg scoring.
 
 EXTRA INSTRUCTIONS
 - A single commit per step (one for 1.1, another for 1.2, etc.).
@@ -22,7 +25,7 @@ EXTRA INSTRUCTIONS
     - Flat cleared area + runway mesh (asphalt, threshold marks, numbers).
     - Windsock, apron, hangar props; 1-3 airports per map, spaced far apart.
     - Runway heading data for pattern/landing logic.
-[ ] 1.2 Takeoff and landing
+[x] 1.2 Takeoff and landing
     - Departure from runway start; landing detection: touchdown speed,
       sink rate, centerline offset, touchdown zone -> grade A-F.
     - Traffic pattern legs (downwind/base/final) optional scoring.
