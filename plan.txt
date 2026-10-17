@@ -20,7 +20,7 @@ EXTRA INSTRUCTIONS
 [x] 0.3 Split world.ts into core/rings.ts (pure crossesRing() frame-
     crossing test), core/spawn.ts (ring placement/chains) and
     core/weather.ts (clouds, flocks, rain zones, fog).
-[ ] 0.4 Extract from game.ts: scoring.ts (combo/points/best),
+[x] 0.4 Extract from game.ts: scoring.ts (combo/points/best),
     input.ts (key handling), fx.ts (vapor/trail/crash effects).
 [ ] 0.5 Extract camera math (view/proj matrices, project()) from
     renderer.ts into core/camera.ts.

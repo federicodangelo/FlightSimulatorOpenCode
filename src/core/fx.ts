@@ -1,0 +1,31 @@
+import type { Plane } from './plane.ts';
+
+export interface FxEmitters {
+  wings: boolean;
+  tail: boolean;
+}
+
+export class FlightFx {
+  vaporAcc = 0;
+  trailAcc = 0;
+
+  update(dt: number, plane: Plane): FxEmitters {
+    let wings = false,
+      tail = false;
+    if ((Math.abs(Math.sin(plane.roll)) > 0.5 && plane.v > 55) || plane.isStalled()) {
+      this.vaporAcc += dt;
+      if (this.vaporAcc > 0.045) {
+        this.vaporAcc = 0;
+        wings = true;
+      }
+    }
+    if (plane.v > 95) {
+      this.trailAcc += dt;
+      if (this.trailAcc > 0.06) {
+        this.trailAcc = 0;
+        tail = true;
+      }
+    }
+    return { wings, tail };
+  }
+}
