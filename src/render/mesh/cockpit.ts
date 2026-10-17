@@ -181,7 +181,7 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     );
   }
 
-  const gz = z + 0.01;
+  const gz = z - 0.01;
   for (const gx of [-0.3, 0, 0.3]) o = gauge(ctx, d, o, plane, gx, 0.42, gz, 0.115);
   o = gauge(ctx, d, o, plane, 0, 0.14, gz, 0.085);
 
@@ -237,12 +237,12 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [-0.07, 0.42, gz + 0.005],
-      [-0.02, 0.42, gz + 0.005],
-      [-0.02, 0.405, gz + 0.005],
-      [-0.05, 0.405, gz + 0.005],
-      [-0.08, 0.405, gz + 0.005],
-      [-0.08, 0.42, gz + 0.005],
+      [-0.07, 0.42, gz - 0.005],
+      [-0.02, 0.42, gz - 0.005],
+      [-0.02, 0.405, gz - 0.005],
+      [-0.05, 0.405, gz - 0.005],
+      [-0.08, 0.405, gz - 0.005],
+      [-0.08, 0.42, gz - 0.005],
     ],
     NEEDLE,
   );
@@ -252,11 +252,11 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [0.02, 0.42, gz + 0.005],
-      [0.07, 0.42, gz + 0.005],
-      [0.07, 0.405, gz + 0.005],
-      [0.05, 0.405, gz + 0.005],
-      [0.02, 0.405, gz + 0.005],
+      [0.02, 0.42, gz - 0.005],
+      [0.07, 0.42, gz - 0.005],
+      [0.07, 0.405, gz - 0.005],
+      [0.05, 0.405, gz - 0.005],
+      [0.02, 0.405, gz - 0.005],
     ],
     NEEDLE,
   );
@@ -275,9 +275,9 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [-0.008, 0.225, gz + 0.005],
-      [0.008, 0.225, gz + 0.005],
-      [0, 0.205, gz + 0.005],
+      [-0.008, 0.225, gz - 0.005],
+      [0.008, 0.225, gz - 0.005],
+      [0, 0.205, gz - 0.005],
     ],
     NEEDLE,
   );
@@ -346,10 +346,10 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [0.385, 0.08 + plane.throttle * 0.34, gz + 0.01],
-      [0.455, 0.08 + plane.throttle * 0.34, gz + 0.01],
-      [0.455, 0.14 + plane.throttle * 0.34, gz + 0.01],
-      [0.385, 0.14 + plane.throttle * 0.34, gz + 0.01],
+      [0.385, 0.08 + plane.throttle * 0.34, gz - 0.01],
+      [0.455, 0.08 + plane.throttle * 0.34, gz - 0.01],
+      [0.455, 0.14 + plane.throttle * 0.34, gz - 0.01],
+      [0.385, 0.14 + plane.throttle * 0.34, gz - 0.01],
     ],
     [200, 204, 210],
   );
