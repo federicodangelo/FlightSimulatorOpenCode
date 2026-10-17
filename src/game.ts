@@ -157,6 +157,7 @@ export class Game {
         vis?: number;
         fuelOn?: boolean;
         ringClock?: number;
+        mode?: string;
       } | null;
       if (s) {
         if (typeof s.turbulence === 'boolean') this.turbulence = s.turbulence;
@@ -169,6 +170,8 @@ export class Game {
         if (typeof s.vis === 'number' && s.vis >= 0 && s.vis <= 2) this.vis = s.vis;
         if (typeof s.fuelOn === 'boolean') this.fuelOn = s.fuelOn;
         if (s.ringClock === 60 || s.ringClock === 120) this.ringClock = s.ringClock;
+        if (s.mode === 'free' || s.mode === 'rings' || s.mode === 'landing' || s.mode === 'xc')
+          this.mode = s.mode;
       }
     } catch {
       // keep defaults
@@ -191,6 +194,7 @@ export class Game {
           vis: this.vis,
           fuelOn: this.fuelOn,
           ringClock: this.ringClock,
+          mode: this.mode,
         }),
       );
     } catch {
@@ -247,6 +251,7 @@ export class Game {
 
   setMode(m: Mode) {
     this.mode = m;
+    this.saveSettings();
   }
 
   openSettings() {
