@@ -51,36 +51,58 @@ export function fbmRidge(x: number, y: number): number {
   return s / n;
 }
 
-let ox = Math.random() * 4000,
-  oz = Math.random() * 4000,
-  hscale = 0.9 + Math.random() * 0.3,
-  tx = Math.random() * 1000,
-  tz = Math.random() * 1000;
+export class TerrainField {
+  ox: number;
+  oz: number;
+  hscale: number;
+  tx: number;
+  tz: number;
+
+  constructor(rand: () => number = Math.random) {
+    this.ox = rand() * 4000;
+    this.oz = rand() * 4000;
+    this.hscale = 0.9 + rand() * 0.3;
+    this.tx = rand() * 1000;
+    this.tz = rand() * 1000;
+  }
+
+  reseed(rand: () => number = Math.random): void {
+    this.ox = rand() * 4000;
+    this.oz = rand() * 4000;
+    this.hscale = 0.9 + rand() * 0.3;
+    this.tx = rand() * 1000;
+    this.tz = rand() * 1000;
+  }
+
+  treeSeed(): Vec2 {
+    return [this.tx, this.tz];
+  }
+
+  height(x: number, z: number): number {
+    const s = 0.00055;
+    const wx = (x + this.ox) * s + 13.7,
+      wz = (z + this.oz) * s + 7.3;
+    const w1 = fbm(wx * 0.7 + 3.1, wz * 0.7 + 9.7) - 0.5;
+    const w2 = fbm(wx * 0.7 + 27.3, wz * 0.7 + 2.9) - 0.5;
+    const px = wx + w1 * 0.9,
+      pz = wz + w2 * 0.9;
+    const cont = fbm(px * 0.45 + 1.3, pz * 0.45 + 5.1);
+    const ridge = fbmRidge(px * 1.5 + 40.2, pz * 1.5 + 63.8);
+    const detail = fbm(px * 6 + 11.1, pz * 6 + 31.7);
+    const mtn = Math.max(0, cont - 0.42) * 2.2;
+    return (cont * 260 + ridge * (120 + mtn * 880) + detail * 24 * (0.4 + mtn) - 130) * this.hscale;
+  }
+}
+
+export const defaultTerrain = new TerrainField();
 
 export function reseedTerrain(): void {
-  ox = Math.random() * 4000;
-  oz = Math.random() * 4000;
-  hscale = 0.9 + Math.random() * 0.3;
-  tx = Math.random() * 1000;
-  tz = Math.random() * 1000;
+  defaultTerrain.reseed();
 }
 
-export const treeSeed = (): Vec2 => [tx, tz];
+export const treeSeed = (): Vec2 => defaultTerrain.treeSeed();
 
-export function terrainHeight(x: number, z: number): number {
-  const s = 0.00055;
-  const wx = (x + ox) * s + 13.7,
-    wz = (z + oz) * s + 7.3;
-  const w1 = fbm(wx * 0.7 + 3.1, wz * 0.7 + 9.7) - 0.5;
-  const w2 = fbm(wx * 0.7 + 27.3, wz * 0.7 + 2.9) - 0.5;
-  const px = wx + w1 * 0.9,
-    pz = wz + w2 * 0.9;
-  const cont = fbm(px * 0.45 + 1.3, pz * 0.45 + 5.1);
-  const ridge = fbmRidge(px * 1.5 + 40.2, pz * 1.5 + 63.8);
-  const detail = fbm(px * 6 + 11.1, pz * 6 + 31.7);
-  const mtn = Math.max(0, cont - 0.42) * 2.2;
-  return (cont * 260 + ridge * (120 + mtn * 880) + detail * 24 * (0.4 + mtn) - 130) * hscale;
-}
+export const terrainHeight = (x: number, z: number): number => defaultTerrain.height(x, z);
 
 export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 export const cross = (a: Vec3, b: Vec3): Vec3 => [

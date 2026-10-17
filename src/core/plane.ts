@@ -16,13 +16,15 @@ export class Plane {
   F: Vec3 = [0, 0, 1];
   R: Vec3 = [1, 0, 0];
   U: Vec3 = [0, 1, 0];
+  height: (x: number, z: number) => number;
 
-  constructor() {
+  constructor(height: (x: number, z: number) => number = terrainHeight) {
+    this.height = height;
     this.reset();
   }
 
   reset() {
-    const h = Math.max(terrainHeight(0, 0), 0);
+    const h = Math.max(this.height(0, 0), 0);
     this.x = 0;
     this.y = h + 500;
     this.z = 0;
@@ -100,6 +102,6 @@ export class Plane {
     return this.v < STALL;
   }
   groundHeight() {
-    return Math.max(terrainHeight(this.x, this.z), 0);
+    return Math.max(this.height(this.x, this.z), 0);
   }
 }

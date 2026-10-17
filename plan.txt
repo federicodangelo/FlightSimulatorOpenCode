@@ -15,7 +15,7 @@ EXTRA INSTRUCTIONS
 [x] 0.1 Directory reorg: src/core (pure logic), src/render (GL/mesh),
     src/platform (audio/input), src/ui (hud/menus). Rule: core/ never
     imports from the other three.
-[ ] 0.2 noise.ts: wrap module-level terrain seed in a TerrainField
+[x] 0.2 noise.ts: wrap module-level terrain seed in a TerrainField
     class (default instance keeps call sites unchanged).
 [ ] 0.3 Split world.ts into core/rings.ts (pure crossesRing() frame-
     crossing test), core/spawn.ts (ring placement/chains) and
