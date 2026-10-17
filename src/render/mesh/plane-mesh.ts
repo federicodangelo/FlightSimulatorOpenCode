@@ -124,18 +124,19 @@ export function buildPlane(
   d: Float32Array,
   o: number,
 ): number {
+  const toW = (p: Vec3): Vec3 => [
+    plane.x + plane.R[0] * p[0] + plane.U[0] * p[1] + plane.F[0] * p[2],
+    plane.y + plane.R[1] * p[0] + plane.U[1] * p[1] + plane.F[1] * p[2],
+    plane.z + plane.R[2] * p[0] + plane.U[2] * p[1] + plane.F[2] * p[2],
+  ];
+  const toN = (n: Vec3): Vec3 => [
+    plane.R[0] * n[0] + plane.U[0] * n[1] + plane.F[0] * n[2],
+    plane.R[1] * n[0] + plane.U[1] * n[1] + plane.F[1] * n[2],
+    plane.R[2] * n[0] + plane.U[2] * n[1] + plane.F[2] * n[2],
+  ];
   for (const f of mesh) {
-    const wv = f.v.map((p) => [
-      plane.x + plane.R[0] * p[0] + plane.U[0] * p[1] + plane.F[0] * p[2],
-      plane.y + plane.R[1] * p[0] + plane.U[1] * p[1] + plane.F[1] * p[2],
-      plane.z + plane.R[2] * p[0] + plane.U[2] * p[1] + plane.F[2] * p[2],
-    ]);
-    const n = f.n;
-    const nw: Vec3 = [
-      plane.R[0] * n[0] + plane.U[0] * n[1] + plane.F[0] * n[2],
-      plane.R[1] * n[0] + plane.U[1] * n[1] + plane.F[1] * n[2],
-      plane.R[2] * n[0] + plane.U[2] * n[1] + plane.F[2] * n[2],
-    ];
+    const wv = f.v.map(toW);
+    const nw = toN(f.n);
     let sh = 0.5 + 0.5 * Math.abs(dot(nw, ctx.env.L));
     if (f.glass) sh = Math.min(1.12, sh + 0.28);
     const c = f.c;
@@ -152,7 +153,119 @@ export function buildPlane(
         1,
       );
   }
+
+  const pushQuad = (q: Vec3[], n: Vec3, c: Vec3, buf: Float32Array, off: number): number => {
+    const wv = q.map(toW);
+    const sh = 0.5 + 0.5 * Math.abs(dot(toN(n), ctx.env.L));
+    for (const p of wv)
+      off = ctx.pushV(
+        buf,
+        off,
+        p[0],
+        p[1],
+        p[2],
+        (c[0] * sh) / 255,
+        (c[1] * sh) / 255,
+        (c[2] * sh) / 255,
+        1,
+      );
+    return off;
+  };
+
+  const surf = (
+    h0: Vec3,
+    h1: Vec3,
+    cd: Vec3,
+    len: number,
+    ang: number,
+    c: Vec3,
+    buf: Float32Array,
+    off: number,
+  ): number => {
+    if (Math.abs(ang) < 0.004) return off;
+    const dx: Vec3 = [h1[0] - h0[0], h1[1] - h0[1], h1[2] - h0[2]];
+    const dl = Math.hypot(dx[0], dx[1], dx[2]);
+    const ax: Vec3 = [dx[0] / dl, dx[1] / dl, dx[2] / dl];
+    const f0 = add(h0, rotV([cd[0] * len, cd[1] * len, cd[2] * len], ax, ang));
+    const f1 = add(h1, rotV([cd[0] * len, cd[1] * len, cd[2] * len], ax, ang));
+    const n = norm(cross(dx, [f0[0] - h0[0], f0[1] - h0[1], f0[2] - h0[2]]));
+    return pushQuad([h0, h1, f1, f0], n, c, buf, off);
+  };
+
+  const AFT: Vec3 = [0, 0, -1];
+  for (const s of [1, -1]) {
+    const p0: Vec3 = [s * 0.8, 0.35, -0.7],
+      p1: Vec3 = [s * 7.4, 0.75, -0.15];
+    const lerpTE = (t: number): Vec3 => [
+      p0[0] + (p1[0] - p0[0]) * t,
+      p0[1] + (p1[1] - p0[1]) * t,
+      p0[2] + (p1[2] - p0[2]) * t,
+    ];
+    o = surf(lerpTE(0.45), lerpTE(0.95), AFT, 0.5, plane.ail * 0.26, [238, 238, 242], d, o);
+    o = surf(lerpTE(0.05), lerpTE(0.42), AFT, 0.62, -s * plane.flap * 0.6, [92, 96, 102], d, o);
+    const s0: Vec3 = [s * 0.4, 0.5, -4.5],
+      s1: Vec3 = [s * 2.7, 0.62, -4.8];
+    o = surf(s0, s1, AFT, 0.5, s * plane.elev * 0.35, [240, 240, 244], d, o);
+  }
+  o = surf([0, 0.8, -4.9], [0, 3.1, -4.8], AFT, 0.9, plane.rud * 0.45, [216, 52, 52], d, o);
+
+  if (plane.gear > 0.03) {
+    const g = plane.gear;
+    const wy = -0.25 - 1.25 * g;
+    for (const [gx, gz] of [
+      [0, 2.0],
+      [1.7, 0.1],
+      [-1.7, 0.1],
+    ]) {
+      o = pushQuad(
+        [
+          [gx - 0.07, -0.3, gz],
+          [gx + 0.07, -0.3, gz],
+          [gx + 0.07, wy + 0.4, gz],
+          [gx - 0.07, wy + 0.4, gz],
+        ],
+        [0, 0, 1],
+        [60, 62, 68],
+        d,
+        o,
+      );
+      const wr = 0.45 * g;
+      for (let i = 0; i < 6; i++) {
+        const a0 = (i / 6) * Math.PI * 2,
+          a1 = ((i + 1) / 6) * Math.PI * 2;
+        o = pushQuad(
+          [
+            [gx, wy, gz],
+            [gx, wy + Math.cos(a0) * wr, gz + Math.sin(a0) * wr],
+            [gx, wy + Math.cos(a1) * wr, gz + Math.sin(a1) * wr],
+          ] as Vec3[],
+          [1, 0, 0],
+          [28, 28, 32],
+          d,
+          o,
+        );
+      }
+    }
+  }
   return o;
+}
+
+function add(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+}
+
+function rotV(v: Vec3, ax: Vec3, ang: number): Vec3 {
+  const c = Math.cos(ang),
+    s = Math.sin(ang);
+  const d = ax[0] * v[0] + ax[1] * v[1] + ax[2] * v[2];
+  const cx = ax[1] * v[2] - ax[2] * v[1],
+    cy = ax[2] * v[0] - ax[0] * v[2],
+    cz = ax[0] * v[1] - ax[1] * v[0];
+  return [
+    v[0] * c + cx * s + ax[0] * d * (1 - c),
+    v[1] * c + cy * s + ax[1] * d * (1 - c),
+    v[2] * c + cz * s + ax[2] * d * (1 - c),
+  ];
 }
 
 function propNose(plane: Plane): Vec3 {

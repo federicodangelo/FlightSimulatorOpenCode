@@ -88,10 +88,15 @@ EXTRA INSTRUCTIONS
 ====================================================================
 3. GRAPHICS
 ====================================================================
-[ ] 3.1 Plane mesh: animated ailerons, elevator, rudder, flaps, gear.
+[x] 3.1 Plane mesh: animated ailerons, elevator, rudder, flaps, gear.
+    DONE: Plane tracks smoothed elev/ail/rud/flap/gear state (gear auto by
+    speed, flaps when slow+gear down); plane-mesh draws hinged control
+    surfaces and tricycle gear with wheels.
 [ ] 3.2 Cockpit view: 3D panel/instruments instead of 2D frame overlay.
 [ ] 3.3 Runway lighting (threshold/edge/runway-edge-retractable).
-[ ] 3.4 Shadows: plane shadow blob on ground (cloud shadows exist).
+[x] 3.4 Shadows: plane shadow blob on ground (cloud shadows exist).
+    DONE: buildShadow already draws an altitude-faded blob under the plane
+    (blend pass, skipped in cockpit view and above 350 m AGL).
 [ ] 3.5 Contrails/condensation already exist — tie to humidity per weather.
 
 ====================================================================

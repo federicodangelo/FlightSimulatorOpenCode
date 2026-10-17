@@ -13,6 +13,11 @@ export class Plane {
   roll = 0;
   throttle = 0;
   propAngle = 0;
+  elev = 0;
+  ail = 0;
+  rud = 0;
+  flap = 0;
+  gear = 1;
   F: Vec3 = [0, 0, 1];
   R: Vec3 = [1, 0, 0];
   U: Vec3 = [0, 1, 0];
@@ -34,6 +39,11 @@ export class Plane {
     this.roll = 0;
     this.throttle = 0.7;
     this.propAngle = 0;
+    this.elev = 0;
+    this.ail = 0;
+    this.rud = 0;
+    this.flap = 0;
+    this.gear = 1;
     this.F = [0, Math.sin(0.04), Math.cos(0.04)];
     this.R = [1, 0, 0];
     this.U = cross(this.F, this.R);
@@ -46,6 +56,11 @@ export class Plane {
     this.v = v;
     this.throttle = throttle;
     this.propAngle = 0;
+    this.elev = 0;
+    this.ail = 0;
+    this.rud = 0;
+    this.flap = 0;
+    this.gear = 1;
     this.F = [Math.sin(yaw), 0, Math.cos(yaw)];
     this.R = [Math.cos(yaw), 0, -Math.sin(yaw)];
     this.axes();
@@ -87,6 +102,15 @@ export class Plane {
     const q = (input.roll || 0) * 2.1 * auth + (input.turbRoll || 0);
     const turn = (9.8 * -this.R[1]) / Math.max(this.v, 25);
     const rudd = (input.rudder || 0) * 0.55;
+
+    const sk = Math.min(1, 8 * dt);
+    this.elev += ((input.pitch || 0) - this.elev) * sk;
+    this.ail += ((input.roll || 0) - this.ail) * sk;
+    this.rud += ((input.rudder || 0) - this.rud) * sk;
+    const gearT = this.v < 75 ? 1 : 0;
+    this.gear += (gearT - this.gear) * Math.min(1, 0.7 * dt);
+    const flapT = this.gear > 0.5 && this.v < 60 ? 1 : 0;
+    this.flap += (flapT - this.flap) * Math.min(1, 0.5 * dt);
 
     const F = this.F,
       R = this.R,

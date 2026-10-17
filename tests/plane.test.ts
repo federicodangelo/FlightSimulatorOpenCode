@@ -121,3 +121,40 @@ describe('Plane.groundHeight', () => {
     expect(p.groundHeight()).toBe(0);
   });
 });
+
+describe('Plane control surfaces', () => {
+  test('surfaces follow inputs and stay bounded', () => {
+    const p = new Plane(flat);
+    p.v = 90;
+    for (let i = 0; i < 60; i++) p.update(0.05, { pitch: 1, roll: -1, rudder: 1 });
+    expect(p.elev).toBeGreaterThan(0.9);
+    expect(p.ail).toBeLessThan(-0.9);
+    expect(p.rud).toBeGreaterThan(0.9);
+    for (let i = 0; i < 200; i++) p.update(0.05, {});
+    expect(Math.abs(p.elev)).toBeLessThan(0.05);
+    expect(Math.abs(p.ail)).toBeLessThan(0.05);
+    expect(Math.abs(p.rud)).toBeLessThan(0.05);
+  });
+
+  test('gear extends when slow, retracts when fast', () => {
+    const p = new Plane(flat);
+    p.v = 110;
+    for (let i = 0; i < 200; i++) p.update(0.05, {});
+    expect(p.gear).toBeLessThan(0.1);
+    p.v = 50;
+    p.throttle = 0;
+    for (let i = 0; i < 200; i++) p.update(0.05, {});
+    expect(p.gear).toBeGreaterThan(0.9);
+  });
+
+  test('flaps deploy only with gear down and slow speed', () => {
+    const p = new Plane(flat);
+    p.v = 110;
+    for (let i = 0; i < 300; i++) p.update(0.05, {});
+    expect(p.flap).toBeLessThan(0.05);
+    p.v = 45;
+    p.throttle = 0;
+    for (let i = 0; i < 400; i++) p.update(0.05, {});
+    expect(p.flap).toBeGreaterThan(0.9);
+  });
+});
