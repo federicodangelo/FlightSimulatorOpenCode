@@ -1,0 +1,118 @@
+SKYDRIFT — ROADMAP / IDEA PLAN
+================================
+
+Current state: arcade velocity-vector flight model, ring scoring, procedural
+terrain, water, clouds/rain/fog, WebAudio engine, HUD + menus. This plan turns
+it into a proper flight sim and restructures rings as one of several modes.
+
+EXTRA INSTRUCTIONS
+- A single commit per step (one for 1.1, another for 1.2, etc.).
+- Update plan.txt before each commit with updated progress.
+
+====================================================================
+1. WORLD AND OPERATIONS
+====================================================================
+[ ] 1.1 Airports
+    - Flat cleared area + runway mesh (asphalt, threshold marks, numbers).
+    - Windsock, apron, hangar props; 1-3 airports per map, spaced far apart.
+    - Runway heading data for pattern/landing logic.
+[ ] 1.2 Takeoff and landing
+    - Departure from runway start; landing detection: touchdown speed,
+      sink rate, centerline offset, touchdown zone -> grade A-F.
+    - Traffic pattern legs (downwind/base/final) optional scoring.
+[ ] 1.3 Navaids and navigation
+    - VOR + CDI needle, localizer/glideslope (ILS) on main runway,
+      DME readout, waypoint list, "direct-to" on minimap.
+[ ] 1.4 Weather
+    - Persistent wind vector (direction + speed) affecting ground track
+      and turbulence; windsock animates; smoke/flag drift.
+    - Weather cells: rain zones already exist -> add thunderstorm cores
+      (severe turbulence, lightning flash) to avoid.
+    - Ceiling/visibility presets beyond current 3-step ToD.
+[ ] 1.5 Fuel
+    - Burn rate from throttle; range on minimap; bingo-fuel warning;
+      land to refuel. Optional (can be off in settings).
+
+====================================================================
+2. GAME MODES (game.ts state machine)
+====================================================================
+[ ] 2.1 Mode-select menu (main menu rework):
+      - FREE FLIGHT: sandbox, airports, no crash penalty (respawn).
+      - RING CHALLENGE: current ring scoring as a timed minigame (60/120s
+        clock, ring timer per ring, leaderboard best per mode).
+      - LANDING CHALLENGE: circuit + graded landings, points per landing.
+      - CROSS-COUNTRY: waypoint nav with VOR/CDI, time-boxed.
+[ ] 2.2 Per-mode HUD configuration (hide ring widgets in free flight,
+    show ILS/CDI in nav modes).
+[ ] 2.3 Per-mode best scores in localStorage (skydrift_best_<mode>).
+[ ] 2.4 Demo/attract mode cycles a different mode each visit.
+
+====================================================================
+3. GRAPHICS
+====================================================================
+[ ] 3.1 Plane mesh: animated ailerons, elevator, rudder, flaps, gear.
+[ ] 3.2 Cockpit view: 3D panel/instruments instead of 2D frame overlay.
+[ ] 3.3 Runway lighting (threshold/edge/runway-edge-retractable).
+[ ] 3.4 Shadows: plane shadow blob on ground (cloud shadows exist).
+[ ] 3.5 Contrails/condensation already exist — tie to humidity per weather.
+
+====================================================================
+4. FLIGHT MODEL (plane.ts)
+====================================================================
+[ ] 4.1 Angle-of-attack + lift/drag model
+    - Replace scalar v-along-F with a 3D velocity vector.
+    - Lift = f(AoA, v^2), induced drag, parasitic drag, thrust curve.
+    - Stall becomes AoA-based (wing drops, buffet) instead of v < 27.
+[ ] 4.2 Sideslip and lateral forces
+    - Fuselage/keel side area, fin weathervaning, aileron-adverse yaw.
+[ ] 4.3 Energy management realism
+    - Proper trade between speed and altitude (glide polar, zoom climb).
+    - Ground effect within ~1 wingspan of terrain.
+[ ] 4.4 Control surfaces
+    - Trim (pitch trim, key or slider) — stabilizes out-of-trim forces.
+    - Flaps (2-3 detents): +lift, +drag, lower stall speed; animate mesh.
+    - Landing gear (retractable): +drag down, gear-down speed limit.
+    - Wheel brakes on ground; steering while taxiing.
+    - Prop pitch / constant-speed prop (optional, advanced).
+[ ] 4.5 Mass, inertia and rotation rates
+    - Angular momentum, roll/pitch/yaw rate limits, load factor (G).
+[ ] 4.6 Ground handling
+    - Touchdown state machine: airborne / on-ground / crashed.
+    - Bounce, strut damping, tail-strike, over-speed blow-over.
+
+====================================================================
+5. CONTROLS AND INPUT
+====================================================================
+[ ] 5.1 Gamepad / HOTAS support (Gamepad API, polled in loop).
+[ ] 5.2 Mouse-look (pointer lock) for cockpit view + track-ir-like head pan.
+[ ] 5.3 Touch controls for mobile (virtual stick + throttle slider).
+[ ] 5.4 Rebindable key map stored in localStorage.
+[ ] 5.5 New keys: F flaps, G gear, B brakes, T trim reset, Shift+arrows trim.
+
+====================================================================
+6. HUD AND INSTRUMENTS (hud.ts)
+====================================================================
+[ ] 6.1 Turn coordinator / slip-skid ball.
+[ ] 6.2 G-meter with memory needle.
+[ ] 6.3 Flaps / gear position indicators.
+[ ] 6.4 ILS needles (localizer + glideslope) near airport.
+[ ] 6.5 Fuel gauge (if 1.5 implemented).
+[ ] 6.6 Radio stack panel (frequency, ATIS-style wind report) — stretch.
+[ ] 6.7 Altimeter Kollsman / pressure setting — stretch.
+
+====================================================================
+7. AUDIO AND FEEL
+====================================================================
+[ ] 7.1 Wind noise tied to airspeed (currently only engine tone).
+[ ] 7.2 Stall horn (real avionic horn) replacing beep; stick shaker camera.
+[ ] 7.3 Gear horn / flap warning; touchdown thump + tire chirp; reverse.
+[ ] 7.4 Cockpit ambience: switch clicks, flaps/gear servo sounds.
+[ ] 7.5 Rain-on-canopy audio inside rain zones.
+
+====================================================================
+8. ENGINE / CODE HEALTH
+====================================================================
+[ ] 8.1 Fixed-timestep physics accumulator (stable sim at low FPS).
+[ ] 8.2 Split Plane into Aerodynamics + RigidBodies for reuse (glider?).
+[ ] 8.3 Unit tests for new aero model (tests/ dir exists).
+[ ] 8.4 Save/load of flight state (position, fuel, damage) — stretch.
