@@ -10,49 +10,6 @@ EXTRA INSTRUCTIONS
 - Update plan.txt before each commit with updated progress.
 
 ====================================================================
-0. CODE ORGANIZATION (prerequisite for tests)
-====================================================================
-[x] 0.1 Directory reorg: src/core (pure logic), src/render (GL/mesh),
-    src/platform (audio/input), src/ui (hud/menus). Rule: core/ never
-    imports from the other three.
-[x] 0.2 noise.ts: wrap module-level terrain seed in a TerrainField
-    class (default instance keeps call sites unchanged).
-[x] 0.3 Split world.ts into core/rings.ts (pure crossesRing() frame-
-    crossing test), core/spawn.ts (ring placement/chains) and
-    core/weather.ts (clouds, flocks, rain zones, fog).
-[x] 0.4 Extract from game.ts: scoring.ts (combo/points/best),
-    input.ts (key handling), fx.ts (vapor/trail/crash effects).
-[x] 0.5 Extract camera math (view/proj matrices, project()) from
-    renderer.ts into core/camera.ts.
-[x] 0.6 Add bun test script + CI step; unit tests for all of core/
-    (12 suites: rings, plane, scoring, noise, camera, fx, input,
-    spawn, world, autopilot, terrain, weather).
-[x] 0.7 Eliminate all global mutable state (no module-level `let` or
-    singletons in src/; dependencies flow by injection from Game):
-    - noise.ts: delete the defaultTerrain singleton and the
-      reseedTerrain()/terrainHeight()/treeSeed() wrappers. One
-      TerrainField instance is created in Game and injected into
-      Plane, World (Weather + RingSpawner) and Renderer (terrain
-      mesh, trees, water grid). Reseed = terrain.reseed() on Game.
-    - mesh/common.ts: replace the mutable palette globals (L, AMB,
-      FOG, SKY1-4, SUNT, TINT) and setTod() with an Env class owned
-      by the Renderer; Sky/Water/mesh builders read it via MeshCtx
-      or an explicit env param. TOD presets move to render/env.ts.
-    - Plane/RingSpawner height fns and Weather height become required
-      constructor params (no terrainHeight default).
-[x] 0.8 Split renderer.ts (581 lines) into focused modules:
-    - render/particles.ts: ParticleSystem (emit/explode/splash/vapor,
-      update, clear); Renderer delegates and keeps shake.
-    - render/sprites.ts: puff/fire sprite canvas generators.
-    - render/shaders.ts: VS/FS source strings for main + sprite progs.
-    - render/gl.ts: makeTexture + MainProg/SprProg structs and their
-      attribute/uniform lookups.
-    - render/spritepass.ts: SpritePass owns the sprite buffer/data and
-      the cloud/fog/puff/fire batched draw, returns draw-call count.
-    - renderer.ts keeps only lifecycle, MeshCtx push helpers, camera
-      delegation and the render() orchestration.
-
-====================================================================
 1. WORLD AND OPERATIONS
 ====================================================================
 [ ] 1.1 Airports
@@ -164,5 +121,3 @@ EXTRA INSTRUCTIONS
 [ ] 8.2 Split Plane into Aerodynamics + RigidBodies for reuse (glider?).
 [ ] 8.3 Unit tests for new aero model (tests/ dir exists).
 [ ] 8.4 Save/load of flight state (position, fuel, damage) — stretch.
-[x] 8.5 Remove the HUD vignette overlay (full-screen gradient fillRect
-    every frame; cost without gameplay value).
