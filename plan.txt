@@ -97,7 +97,10 @@ EXTRA INSTRUCTIONS
     frame with live gauges (ASI, altimeter, attitude, heading card, gear/flap
     annunciators, throttle lever); the 2D cockpit frame overlay in hud.ts was
     removed.
-[ ] 3.3 Runway lighting (threshold/edge/runway-edge-retractable).
+[x] 3.3 Runway lighting (threshold/edge/runway-edge-retractable).
+    DONE: buildRunwayLights draws green threshold bars and white edge lights
+    as emissive blend-pass glows; they fade in with time-of-day darkness
+    (off at Day, full at Dusk) so daytime edges stay bare.
 [x] 3.4 Shadows: plane shadow blob on ground (cloud shadows exist).
     DONE: buildShadow already draws an altitude-faded blob under the plane
     (blend pass, skipped in cockpit view and above 350 m AGL).

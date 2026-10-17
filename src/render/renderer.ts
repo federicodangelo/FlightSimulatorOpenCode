@@ -5,7 +5,7 @@ import type { Vec2, Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
 import { Env } from './env.ts';
 import { type MainProg, makeMainProg, makeSprProg, makeTexture, type SprProg } from './gl.ts';
-import { buildAirports } from './mesh/airport.ts';
+import { buildAirports, buildRunwayLights } from './mesh/airport.ts';
 import { buildBirds } from './mesh/birds.ts';
 import { buildCockpit } from './mesh/cockpit.ts';
 import { frustumPlanes, type MeshCtx } from './mesh/common.ts';
@@ -289,6 +289,7 @@ export class Renderer implements MeshCtx {
     b = buildRings(this, world, cam, time, bd, b, true);
     b = buildPropDisc(this, plane, bd, b);
     b = buildRain(this, world, plane, bd, b);
+    b = buildRunwayLights(this, this.terrain, cam, bd, b);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);

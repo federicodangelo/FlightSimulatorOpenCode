@@ -91,6 +91,49 @@ export function buildAirports(
   return o;
 }
 
+export function buildRunwayLights(
+  ctx: MeshCtx,
+  terrain: TerrainField,
+  cam: Vec3,
+  d: Float32Array,
+  o: number,
+): number {
+  const dark = Math.min(1, Math.max(0, (0.42 - ctx.env.AMB) / 0.12));
+  if (dark < 0.03) return o;
+  const aEdge = 0.35 + 0.55 * dark;
+  for (const a of terrain.airports) {
+    if (Math.hypot(a.x - cam[0], a.z - cam[2]) > 4000) continue;
+    const f = rwyFrame(a);
+    const rp = (al: number, la: number): P3 => [
+      a.x + f.ax * al + f.px * la,
+      a.padH + 0.7,
+      a.z + f.az * al + f.pz * la,
+    ];
+    const hw = a.wid / 2;
+    const glow = (p: P3, c: C3, al: number, r: number): number => {
+      const q: P3[] = [
+        [p[0] - r, p[1], p[2] - r],
+        [p[0] + r, p[1], p[2] - r],
+        [p[0] + r, p[1], p[2] + r],
+        [p[0] - r, p[1], p[2] + r],
+      ];
+      for (const i of [0, 1, 2, 0, 2, 3])
+        o = ctx.pushV(d, o, q[i][0], q[i][1], q[i][2], c[0], c[1], c[2], al);
+      return o;
+    };
+    for (const e of [1, -1]) {
+      const th = e * (a.len / 2);
+      for (let la = -hw + 2; la <= hw - 2; la += 8) {
+        o = glow(rp(th - e * 2, la), [0.2, 1, 0.4], aEdge, 1.6);
+      }
+      for (let al = -a.len / 2 + 10; al <= a.len / 2 - 10; al += 60) {
+        o = glow(rp(al, e * (hw + 1.5)), [1, 1, 0.9], aEdge * 0.9, 1.4);
+      }
+    }
+  }
+  return o;
+}
+
 function buildAirport(ctx: MeshCtx, a: Airport, d: Float32Array, o: number): number {
   const f = rwyFrame(a);
   const y0 = a.padH;
