@@ -184,7 +184,6 @@ export function buildPlane(
     buf: Float32Array,
     off: number,
   ): number => {
-    if (Math.abs(ang) < 0.004) return off;
     h0 = add(h0, [cd[0] * 0.05, cd[1] * 0.05, cd[2] * 0.05]);
     h1 = add(h1, [cd[0] * 0.05, cd[1] * 0.05, cd[2] * 0.05]);
     const dx: Vec3 = [h1[0] - h0[0], h1[1] - h0[1], h1[2] - h0[2]];
