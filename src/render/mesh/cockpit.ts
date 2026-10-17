@@ -181,22 +181,24 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     );
   }
 
-  const gz = z - 0.01;
+  const gz = z - 0.05;
+  const fz = gz - 0.02;
+  const nz = gz - 0.04;
   for (const gx of [-0.3, 0, 0.3]) o = gauge(ctx, d, o, plane, gx, 0.42, gz, 0.115);
   o = gauge(ctx, d, o, plane, 0, 0.14, gz, 0.085);
 
   const av = Math.min(1, Math.max(0, plane.v / 130));
-  o = needle(ctx, d, o, plane, -0.3, 0.42, gz, av * 4.2 - 2.1, 0.095, NEEDLE);
+  o = needle(ctx, d, o, plane, -0.3, 0.42, nz, av * 4.2 - 2.1, 0.095, NEEDLE);
   for (let i = 0; i <= 4; i++) {
     const a = -2.1 + (i / 4) * 4.2;
-    const q = pt(-0.3, 0.42, gz, a, 0.088, 0.004);
-    const q2 = pt(-0.3, 0.42, gz, a, 0.07, 0.004);
+    const q = pt(-0.3, 0.42, fz, a, 0.088, 0.004);
+    const q2 = pt(-0.3, 0.42, fz, a, 0.07, 0.004);
     o = poly(ctx, d, o, plane, [q[0], q[1], q2[1], q2[0]], TICK);
   }
 
   const ay = ((plane.y % 4000) + 4000) % 4000;
-  o = needle(ctx, d, o, plane, 0.3, 0.42, gz, (ay / 4000) * Math.PI * 2, 0.095, TICK);
-  o = needle(ctx, d, o, plane, 0.3, 0.42, gz, ((ay % 400) / 400) * Math.PI * 2, 0.06, NEEDLE);
+  o = needle(ctx, d, o, plane, 0.3, 0.42, nz, (ay / 4000) * Math.PI * 2, 0.095, TICK);
+  o = needle(ctx, d, o, plane, 0.3, 0.42, nz, ((ay % 400) / 400) * Math.PI * 2, 0.06, NEEDLE);
 
   const roll = Math.max(-1.2, Math.min(1.2, plane.roll));
   const pitch = Math.max(-0.35, Math.min(0.35, plane.pitch)) * 0.06;
@@ -211,10 +213,10 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [-ca * he, hcy + sa * he, gz],
-      [ca * he, hcy - sa * he, gz],
-      [ca * he + sa * he, hcy - sa * he - ca * he, gz],
-      [-ca * he + sa * he, hcy + sa * he - ca * he, gz],
+      [-ca * he, hcy + sa * he, fz],
+      [ca * he, hcy - sa * he, fz],
+      [ca * he + sa * he, hcy - sa * he - ca * he, fz],
+      [-ca * he + sa * he, hcy + sa * he - ca * he, fz],
     ],
     SKY,
   );
@@ -224,10 +226,10 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [-ca * he, hcy + sa * he, gz],
-      [ca * he, hcy - sa * he, gz],
-      [ca * he - sa * he, hcy - sa * he + ca * he, gz],
-      [-ca * he - sa * he, hcy + sa * he + ca * he, gz],
+      [-ca * he, hcy + sa * he, fz],
+      [ca * he, hcy - sa * he, fz],
+      [ca * he - sa * he, hcy - sa * he + ca * he, fz],
+      [-ca * he - sa * he, hcy + sa * he + ca * he, fz],
     ],
     GND,
   );
@@ -237,12 +239,12 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [-0.07, 0.42, gz - 0.005],
-      [-0.02, 0.42, gz - 0.005],
-      [-0.02, 0.405, gz - 0.005],
-      [-0.05, 0.405, gz - 0.005],
-      [-0.08, 0.405, gz - 0.005],
-      [-0.08, 0.42, gz - 0.005],
+      [-0.07, 0.42, nz],
+      [-0.02, 0.42, nz],
+      [-0.02, 0.405, nz],
+      [-0.05, 0.405, nz],
+      [-0.08, 0.405, nz],
+      [-0.08, 0.42, nz],
     ],
     NEEDLE,
   );
@@ -252,11 +254,11 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [0.02, 0.42, gz - 0.005],
-      [0.07, 0.42, gz - 0.005],
-      [0.07, 0.405, gz - 0.005],
-      [0.05, 0.405, gz - 0.005],
-      [0.02, 0.405, gz - 0.005],
+      [0.02, 0.42, nz],
+      [0.07, 0.42, nz],
+      [0.07, 0.405, nz],
+      [0.05, 0.405, nz],
+      [0.02, 0.405, nz],
     ],
     NEEDLE,
   );
@@ -265,8 +267,8 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2 - yaw;
     const big = i % 3 === 0;
-    const q = pt(0, 0.14, gz, a, 0.07, big ? 0.005 : 0.003);
-    const q2 = pt(0, 0.14, gz, a, big ? 0.05 : 0.06, big ? 0.005 : 0.003);
+    const q = pt(0, 0.14, fz, a, 0.07, big ? 0.005 : 0.003);
+    const q2 = pt(0, 0.14, fz, a, big ? 0.05 : 0.06, big ? 0.005 : 0.003);
     o = poly(ctx, d, o, plane, [q[0], q[1], q2[1], q2[0]], i === 0 ? NEEDLE : TICK);
   }
   o = poly(
@@ -275,9 +277,9 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [-0.008, 0.225, gz - 0.005],
-      [0.008, 0.225, gz - 0.005],
-      [0, 0.205, gz - 0.005],
+      [-0.008, 0.225, nz],
+      [0.008, 0.225, nz],
+      [0, 0.205, nz],
     ],
     NEEDLE,
   );
@@ -319,10 +321,10 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
       o,
       plane,
       [
-        [0.06, 0.05, gz],
-        [0.06 + 0.28 * plane.flap, 0.05, gz],
-        [0.06 + 0.28 * plane.flap, 0.075, gz],
-        [0.06, 0.075, gz],
+        [0.06, 0.05, nz],
+        [0.06 + 0.28 * plane.flap, 0.05, nz],
+        [0.06 + 0.28 * plane.flap, 0.075, nz],
+        [0.06, 0.075, nz],
       ],
       [80, 210, 110],
     );
@@ -346,10 +348,10 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [0.385, 0.08 + plane.throttle * 0.34, gz - 0.01],
-      [0.455, 0.08 + plane.throttle * 0.34, gz - 0.01],
-      [0.455, 0.14 + plane.throttle * 0.34, gz - 0.01],
-      [0.385, 0.14 + plane.throttle * 0.34, gz - 0.01],
+      [0.385, 0.08 + plane.throttle * 0.34, nz],
+      [0.455, 0.08 + plane.throttle * 0.34, nz],
+      [0.455, 0.14 + plane.throttle * 0.34, nz],
+      [0.385, 0.14 + plane.throttle * 0.34, nz],
     ],
     [200, 204, 210],
   );
