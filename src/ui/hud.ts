@@ -10,18 +10,18 @@ export function drawStats(ctx: CanvasRenderingContext2D, game: Game) {
   const f = Math.round(game.fps);
   const r = game.renderer;
   ctx.save();
-  ctx.textAlign = 'center';
+  ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
   ctx.shadowColor = 'rgba(0,0,0,0.6)';
   ctx.shadowBlur = 4;
   ctx.font = 'bold 14px Consolas, monospace';
   ctx.fillStyle = f >= 50 ? '#7fff9f' : f >= 30 ? '#ffd24d' : '#ff5555';
-  ctx.fillText(`${f} FPS`, r.W / 2, 26);
+  ctx.fillText(`${f} FPS`, r.W - 16, 26);
   ctx.font = '12px Consolas, monospace';
   ctx.fillStyle = 'rgba(215,228,240,0.85)';
   ctx.fillText(
     `verts ${fmtK(r.statVerts)}  tris ${fmtK(Math.round(r.statTris))}  calls ${r.statCalls}`,
-    r.W / 2,
+    r.W - 16,
     44,
   );
   ctx.restore();
