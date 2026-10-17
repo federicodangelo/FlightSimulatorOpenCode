@@ -286,7 +286,7 @@ export class Renderer implements MeshCtx {
     if (!cockpit) b = buildShadow(this, plane, bd, b);
     b = buildRings(this, world, cam, time, bd, b, true);
     b = buildPropDisc(this, plane, bd, b);
-    b = buildRain(this, world, plane, time, bd, b);
+    b = buildRain(this, world, plane, bd, b);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);

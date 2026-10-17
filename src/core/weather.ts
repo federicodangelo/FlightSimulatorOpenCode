@@ -1,5 +1,5 @@
 import type { Plane } from './plane.ts';
-import type { Cloud, CloudPuff, Flock, FogBank, RainZone, Storm, Vec2 } from './types.ts';
+import type { Cloud, CloudPuff, Flock, FogBank, RainDrop, RainZone, Storm, Vec2 } from './types.ts';
 
 export class Weather {
   height: (x: number, z: number) => number;
@@ -67,13 +67,14 @@ export class Weather {
           r: 140 + Math.random() * 180,
         });
       }
-      this.zones.push({ x: zx, z: zz, r: zr, fogFrom, fogCount: nf });
+      this.zones.push({ x: zx, z: zz, r: zr, fogFrom, fogCount: nf, drops: [] });
     }
     for (let i = 0; i < 3; i++) {
       this.storms.push({
         x: (Math.random() * 2 - 1) * 2600,
         z: (Math.random() * 2 - 1) * 2600,
         r: 250 + Math.random() * 200,
+        drops: [],
       });
     }
   }
@@ -156,6 +157,19 @@ export class Weather {
         s.z = plane.z + Math.sin(a) * d;
       }
     }
+    for (const zn of this.zones) {
+      const dx = plane.x - zn.x,
+        dz = plane.z - zn.z;
+      if (dx * dx + dz * dz > zn.r * zn.r) continue;
+      this.maintainDrops(zn.drops, plane, dt, wx, wz, 260, 60, 92, 150);
+    }
+    for (const st of this.storms) {
+      const rr = st.r * 1.4;
+      const dx = plane.x - st.x,
+        dz = plane.z - st.z;
+      if (dx * dx + dz * dz > rr * rr) continue;
+      this.maintainDrops(st.drops, plane, dt, wx, wz, 300, 88, 128, 220);
+    }
     for (const f of this.flocks) {
       f.a += Math.sin(this.t * 0.4 + f.x * 0.001) * 0.25 * dt;
       f.x += Math.cos(f.a) * f.spd * dt;
@@ -169,6 +183,43 @@ export class Weather {
         f.z = plane.z + Math.sin(a2) * d2;
         f.y = Math.max(this.height(f.x, f.z), 0) + 150 + Math.random() * 500;
         f.a = Math.atan2(plane.z - f.z, plane.x - f.x) + (Math.random() - 0.5) * 1.2;
+      }
+    }
+  }
+
+  private maintainDrops(
+    drops: RainDrop[],
+    plane: Plane,
+    dt: number,
+    wx: number,
+    wz: number,
+    box: number,
+    spdMin: number,
+    spdMax: number,
+    count: number,
+  ): void {
+    while (drops.length < count) drops.push({ x: 0, y: 0, z: 0, spd: 0 });
+    const lim = (box + 60) * (box + 60);
+    for (const d of drops) {
+      if (d.spd > 0) {
+        d.x += wx * dt;
+        d.z += wz * dt;
+        d.y -= d.spd * dt;
+      }
+      const dx = d.x - plane.x,
+        dz = d.z - plane.z;
+      if (
+        d.spd === 0 ||
+        d.y < this.height(d.x, d.z) ||
+        dx * dx + dz * dz > lim ||
+        d.y > plane.y + 160
+      ) {
+        const a = Math.random() * Math.PI * 2,
+          rr = Math.sqrt(Math.random()) * box;
+        d.x = plane.x + Math.cos(a) * rr;
+        d.z = plane.z + Math.sin(a) * rr;
+        d.y = plane.y + 70 - Math.random() * 130;
+        d.spd = spdMin + Math.random() * (spdMax - spdMin);
       }
     }
   }

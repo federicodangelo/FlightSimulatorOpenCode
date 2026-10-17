@@ -55,12 +55,20 @@ export interface Particle {
   kind: number;
 }
 
+export interface RainDrop {
+  x: number;
+  y: number;
+  z: number;
+  spd: number;
+}
+
 export interface RainZone {
   x: number;
   z: number;
   r: number;
   fogFrom: number;
   fogCount: number;
+  drops: RainDrop[];
 }
 
 export interface FogBank {
@@ -74,6 +82,7 @@ export interface Storm {
   x: number;
   z: number;
   r: number;
+  drops: RainDrop[];
 }
 
 export interface Flock {

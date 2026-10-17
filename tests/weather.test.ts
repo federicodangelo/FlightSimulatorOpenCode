@@ -126,6 +126,57 @@ describe('Weather rain zones', () => {
       expect(fogs[i].z).toBeCloseTo(before[i][1] + mz, 6);
     }
   });
+
+  test('drops fall in world space, not camera space', () => {
+    const { weather, plane } = make();
+    const z = weather.zones[0];
+    plane.x = z.x;
+    plane.z = z.z;
+    plane.y = 400;
+    weather.update(1, plane);
+    expect(z.drops.length).toBe(150);
+    const snapshot = z.drops.map((d) => [d.x, d.y, d.z, d.spd]);
+    plane.x += 30;
+    plane.z += 30;
+    plane.y += 5;
+    weather.update(0.016, plane);
+    const [wx, wz] = weather.windVec();
+    let kept = 0;
+    for (let i = 0; i < z.drops.length; i++) {
+      const d = z.drops[i],
+        s = snapshot[i];
+      if (d.spd === s[3] && Math.abs(d.x - (s[0] + wx * 0.016)) < 1e-6) {
+        kept++;
+        expect(d.y).toBeCloseTo(s[1] - s[3] * 0.016, 6);
+        expect(d.z).toBeCloseTo(s[2] + wz * 0.016, 6);
+      }
+    }
+    expect(kept).toBeGreaterThan(100);
+  });
+
+  test('drops stay around the plane with doubled fall speeds', () => {
+    const { weather, plane } = make();
+    const z = weather.zones[0];
+    plane.x = z.x;
+    plane.z = z.z;
+    plane.y = 400;
+    weather.update(1, plane);
+    for (const d of z.drops) {
+      expect(d.spd).toBeGreaterThanOrEqual(60);
+      expect(d.spd).toBeLessThan(92);
+      expect(Math.hypot(d.x - plane.x, d.z - plane.z)).toBeLessThanOrEqual(320);
+      expect(d.y).toBeLessThanOrEqual(plane.y + 160);
+    }
+    const st = weather.storms[0];
+    plane.x = st.x;
+    plane.z = st.z;
+    weather.update(1, plane);
+    expect(st.drops.length).toBe(220);
+    for (const d of st.drops) {
+      expect(d.spd).toBeGreaterThanOrEqual(88);
+      expect(d.spd).toBeLessThan(128);
+    }
+  });
 });
 
 describe('Weather.update', () => {
