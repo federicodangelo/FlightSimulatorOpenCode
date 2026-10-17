@@ -377,6 +377,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.fill();
   ctx.restore();
   ctx.restore();
+  ctx.restore();
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
   ctx.font = '11px Consolas, monospace';
   ctx.textAlign = 'center';
