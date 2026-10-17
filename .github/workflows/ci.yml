@@ -24,5 +24,8 @@ jobs:
       - name: Lint & format check
         run: bunx biome ci .
 
+      - name: Test
+        run: bun test
+
       - name: Build
         run: bun run build

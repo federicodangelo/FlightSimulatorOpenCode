@@ -66,9 +66,9 @@ export class World {
       if (r.flash > 0) r.flash -= dt;
       if (r.amp > 0) r.y = r.baseY + Math.sin(this.weather.t * r.spd + r.ph) * r.amp;
       if (r.flash <= 0 && crossesRing(qx, qy, qz, plane.x, plane.y, plane.z, r)) {
+        pts += RING_PTS[r.kind];
         r.flash = 1.5;
         this.spawner.spawn(r, plane);
-        pts += RING_PTS[r.kind];
       }
     }
     return pts;
