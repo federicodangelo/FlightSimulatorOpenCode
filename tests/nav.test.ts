@@ -1,0 +1,99 @@
+import { describe, expect, test } from 'bun:test';
+import type { Airport } from '../src/core/airport.ts';
+import { navReadout, nearestAirport } from '../src/core/nav.ts';
+
+function flatAirport(over: Partial<Airport> = {}): Airport {
+  return {
+    x: 0,
+    z: 0,
+    hdg: 0,
+    len: 1000,
+    wid: 40,
+    padR: 650,
+    padH: 0,
+    code: 'AAA',
+    numA: '36',
+    numB: '18',
+    ...over,
+  };
+}
+
+describe('nearestAirport', () => {
+  test('returns the closest airport in x/z', () => {
+    const a = flatAirport({ code: 'A' });
+    const b = flatAirport({ x: 5000, code: 'B' });
+    expect(nearestAirport([a, b], 4800, 0)?.code).toBe('B');
+    expect(nearestAirport([a, b], 2000, 0)?.code).toBe('A');
+  });
+
+  test('empty list yields null', () => {
+    expect(nearestAirport([], 0, 0)).toBeNull();
+  });
+});
+
+describe('navReadout VOR', () => {
+  const a = flatAirport();
+
+  test('north of the station on OBS 0 is centered FROM', () => {
+    const r = navReadout(a, 0, 100, 1000, 0);
+    expect(r.radial).toBeCloseTo(0, 9);
+    expect(r.cdi).toBeCloseTo(0, 9);
+    expect(r.toFrom).toBe(false);
+    expect(r.dist).toBeCloseTo(Math.hypot(100, 1000), 6);
+  });
+
+  test('bearing points back at the station', () => {
+    const r = navReadout(a, 0, 100, 1000, 0);
+    expect(Math.abs(r.bearing)).toBeCloseTo(Math.PI, 9);
+  });
+
+  test('east of the OBS course deflects the needle left when FROM', () => {
+    const r = navReadout(a, 1000, 100, 0, 0);
+    expect(r.radial).toBeCloseTo(Math.PI / 2, 9);
+    expect(r.cdi).toBeCloseTo(-1, 9);
+    expect(r.toFrom).toBe(false);
+  });
+
+  test('flying toward the station on the radial gives a TO flag', () => {
+    const r = navReadout(a, 0, 100, 1000, Math.PI);
+    expect(r.toFrom).toBe(true);
+    expect(r.cdi).toBeCloseTo(0, 9);
+  });
+
+  test('TO flag deflects the needle opposite to FROM', () => {
+    const from = navReadout(a, 1000, 100, 0, Math.PI / 2 - 0.5);
+    const to = navReadout(a, 1000, 100, 0, -Math.PI / 2 + 0.5);
+    expect(from.toFrom).toBe(false);
+    expect(to.toFrom).toBe(true);
+    expect(from.cdi).toBeCloseTo(-Math.sin(0.5), 9);
+    expect(to.cdi).toBeCloseTo(Math.sin(0.5), 9);
+  });
+});
+
+describe('navReadout ILS', () => {
+  const a = flatAirport();
+
+  test('on the glideslope ahead of the threshold reads zero deviation', () => {
+    const gsAlt = 1000 * Math.tan((3 * Math.PI) / 180);
+    const r = navReadout(a, 0, gsAlt, -1500, 0);
+    expect(r.onIls).toBe(true);
+    expect(r.loc).toBeCloseTo(0, 9);
+    expect(r.gs).toBeCloseTo(0, 6);
+  });
+
+  test('lateral offset saturates the localizer', () => {
+    expect(navReadout(a, 150, 52, -1500, 0).loc).toBeCloseTo(1, 9);
+    expect(navReadout(a, -150, 52, -1500, 0).loc).toBeCloseTo(-1, 9);
+  });
+
+  test('above the glideslope reads positive', () => {
+    const r = navReadout(a, 0, 132, -1500, 0);
+    expect(r.gs).toBeGreaterThan(0.5);
+  });
+
+  test('past the threshold or far outside the funnel is not on ILS', () => {
+    expect(navReadout(a, 0, 52, 0, 0).onIls).toBe(false);
+    expect(navReadout(a, 0, 52, -13000, 0).onIls).toBe(false);
+    expect(navReadout(a, 700, 52, -1500, 0).onIls).toBe(false);
+  });
+});

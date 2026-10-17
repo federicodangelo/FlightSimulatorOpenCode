@@ -5,7 +5,8 @@ export class KeyInput {
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
       this.keys[k] = true;
-      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k))
+        e.preventDefault();
       press(k, e);
     });
     window.addEventListener('keyup', (e) => {

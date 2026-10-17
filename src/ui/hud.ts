@@ -72,6 +72,50 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.fillStyle = '#7fd4ff';
   ctx.fillRect(70, 118, 108 * plane.throttle, 8);
 
+  if (game.nav) {
+    const nv = game.nav;
+    ctx.fillStyle = 'rgba(10, 16, 24, 0.6)';
+    rr(ctx, 14, 162, 180, 118, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    rr(ctx, 14, 162, 180, 118, 10);
+    ctx.stroke();
+    ctx.font = '14px Consolas, monospace';
+    ctx.fillStyle = '#7fd4ff';
+    ctx.fillText('NAV', 28, 184);
+    ctx.fillStyle = '#eef6ff';
+    ctx.fillText(nv.code, 60, 184);
+    ctx.font = '12px Consolas, monospace';
+    ctx.fillStyle = '#7fd4ff';
+    ctx.fillText('DME', 28, 204);
+    ctx.fillText('OBS', 28, 222);
+    ctx.fillStyle = '#eef6ff';
+    ctx.fillText(
+      metric ? `${(nv.dist / 1000).toFixed(1)} km` : `${(nv.dist / 1852).toFixed(1)} NM`,
+      70,
+      204,
+    );
+    const obsDeg = ((((nv.obs * 180) / Math.PI) % 360) + 360) % 360;
+    ctx.fillText(`${obsDeg.toFixed(0).padStart(3)}° ${nv.toFrom ? 'TO' : 'FRM'}`, 70, 222);
+    ctx.fillStyle = '#39434f';
+    ctx.fillRect(28, 232, 152, 6);
+    ctx.fillStyle = '#7fff9f';
+    ctx.fillRect(28 + 76 + nv.cdi * 72 - 2, 229, 4, 12);
+    if (nv.onIls) {
+      ctx.fillStyle = '#ffd24d';
+      ctx.font = '11px Consolas, monospace';
+      ctx.fillText('ILS', 28, 262);
+      ctx.fillStyle = '#39434f';
+      ctx.fillRect(64, 252, 60, 5);
+      ctx.fillStyle = '#ffd24d';
+      ctx.fillRect(64 + 30 + nv.loc * 28 - 2, 250, 4, 9);
+      ctx.fillStyle = '#39434f';
+      ctx.fillRect(140, 240, 5, 26);
+      ctx.fillStyle = '#ffd24d';
+      ctx.fillRect(138, 240 + 13 - nv.gs * 12 - 2, 9, 4);
+    }
+  }
+
   ctx.textAlign = 'right';
   ctx.font = 'bold 20px Consolas, monospace';
   ctx.fillStyle = '#ffd24d';
@@ -195,17 +239,34 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.arc(mcx, mcy, mr - 1, 0, Math.PI * 2);
   ctx.clip();
   const s = (mr * 2) / 5200;
-  for (const a of game.terrain.airports) {
+  const dtA = game.directTo != null ? game.terrain.airports[game.directTo] : null;
+  if (dtA) {
+    ctx.strokeStyle = 'rgba(127,212,255,0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(mcx, mcy);
+    ctx.lineTo(mcx + (dtA.x - plane.x) * s, mcy - (dtA.z - plane.z) * s);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineWidth = 1;
+  }
+  game.terrain.airports.forEach((a, i) => {
     const ax = mcx + (a.x - plane.x) * s;
     const ay = mcy - (a.z - plane.z) * s;
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.strokeStyle = i === game.directTo ? '#7fd4ff' : 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(ax - Math.sin(a.hdg) * 6, ay + Math.cos(a.hdg) * 6);
     ctx.lineTo(ax + Math.sin(a.hdg) * 6, ay - Math.cos(a.hdg) * 6);
     ctx.stroke();
+    if (i === game.directTo) {
+      ctx.beginPath();
+      ctx.arc(ax, ay, 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.lineWidth = 1;
-  }
+  });
   for (const r of game.world.rings) {
     const rx = mcx + (r.x - plane.x) * s;
     const ry = mcy - (r.z - plane.z) * s;
@@ -315,7 +376,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const alpha = game.helpTimer > 0 ? 0.9 : 0.35;
   const lines = [
     'W/S throttle   Arrows pitch/roll   A/D rudder   C camera',
-    'Fly through the rings   ESC pause   R reset',
+    'Rings   TAB direct-to airport   ESC pause   R reset',
   ];
   let maxW = 0;
   for (const l of lines) maxW = Math.max(maxW, ctx.measureText(l).width);

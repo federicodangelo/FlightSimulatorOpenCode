@@ -8,6 +8,7 @@ import {
   type LandingResult,
   PatternTracker,
 } from './core/landing.ts';
+import { type NavReadout, navReadout, nearestAirport } from './core/nav.ts';
 import { TerrainField } from './core/noise.ts';
 import { Plane } from './core/plane.ts';
 import { Scoring } from './core/scoring.ts';
@@ -41,6 +42,8 @@ export class Game {
   landTimer = 0;
   landings = 0;
   pattern = new PatternTracker();
+  directTo: number | null = null;
+  nav: NavReadout | null = null;
   helpTimer = 8;
   stallTimer = 0;
   time = 0;
@@ -71,6 +74,7 @@ export class Game {
         else this.togglePause();
       }
       if (k === 'r' && (this.state === 'playing' || this.crashed)) this.restart();
+      if (k === 'tab' && this.state === 'playing') this.cycleDirectTo();
       if (k === 'c' && this.state === 'playing') {
         this.renderer.viewMode = this.renderer.viewMode === 'chase' ? 'cockpit' : 'chase';
         this.renderer.camPos = null;
@@ -187,6 +191,15 @@ export class Game {
     this.settingsOpen = false;
   }
 
+  cycleDirectTo() {
+    const n = this.terrain.airports.length;
+    if (n === 0) {
+      this.directTo = null;
+      return;
+    }
+    this.directTo = this.directTo == null ? 0 : this.directTo + 1 >= n ? null : this.directTo + 1;
+  }
+
   spawnPlane(): void {
     const aps = this.terrain.airports;
     if (aps.length === 0) {
@@ -217,6 +230,8 @@ export class Game {
     this.landTimer = 0;
     this.landings = 0;
     this.pattern.reset();
+    this.directTo = null;
+    this.nav = null;
     this.prevY = null;
     this.vsi = 0;
     this.helpTimer = 8;
@@ -389,6 +404,16 @@ export class Game {
           if (pp) this.scoring.addBonus(pp);
         } else this.pattern.reset();
       }
+      const aps = this.terrain.airports;
+      const tgt =
+        this.directTo != null
+          ? (aps[this.directTo] ?? null)
+          : nearestAirport(aps, this.plane.x, this.plane.z);
+      if (tgt) {
+        const obs =
+          this.directTo != null ? Math.atan2(tgt.x - this.plane.x, tgt.z - this.plane.z) : tgt.hdg;
+        this.nav = navReadout(tgt, this.plane.x, this.plane.y, this.plane.z, obs);
+      } else this.nav = null;
       if (this.landTimer > 0) this.landTimer -= dt;
       if (this.helpTimer > 0) this.helpTimer -= dt;
     } else if (this.state === 'menu' || this.state === 'demo') {
