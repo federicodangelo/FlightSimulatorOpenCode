@@ -138,3 +138,71 @@ describe('Weather.update', () => {
     }
   });
 });
+
+describe('Weather wind', () => {
+  test('wind speed in range and windVec matches speed', () => {
+    const { weather } = make();
+    expect(weather.windSpd).toBeGreaterThanOrEqual(2);
+    expect(weather.windSpd).toBeLessThan(12);
+    const [wx, wz] = weather.windVec();
+    expect(Math.hypot(wx, wz)).toBeCloseTo(weather.windSpd, 6);
+  });
+
+  test('clouds drift with the wind and shadow circles follow', () => {
+    const { plane, weather } = make();
+    const [wx, wz] = weather.windVec();
+    const c = weather.clouds[0];
+    const x0 = c.x;
+    const z0 = c.z;
+    weather.update(1, plane);
+    expect(c.x - x0).toBeCloseTo(wx, 6);
+    expect(c.z - z0).toBeCloseTo(wz, 6);
+    expect(weather.shadowCircles[0]).toBeCloseTo(c.x + c.puffs[0].dx, 3);
+    expect(weather.shadowCircles[1]).toBeCloseTo(c.z + c.puffs[0].dz, 3);
+  });
+});
+
+describe('Weather storms', () => {
+  test('generates 3 storms with sane radii', () => {
+    const { weather } = make();
+    expect(weather.storms.length).toBe(3);
+    for (const s of weather.storms) {
+      expect(s.r).toBeGreaterThanOrEqual(250);
+      expect(s.r).toBeLessThan(450);
+      expect(s.flash).toBe(0);
+      expect(s.next).toBeGreaterThanOrEqual(1.5);
+      expect(s.next).toBeLessThan(7.5);
+    }
+  });
+
+  test('stormAt finds storms only inside their radius', () => {
+    const { weather } = make();
+    const s = weather.storms[0];
+    expect(weather.stormAt(s.x, s.z)).toBe(s);
+    expect(weather.stormAt(s.x + s.r + 50, s.z)).toBeNull();
+  });
+
+  test('storms flash repeatedly over time', () => {
+    const { plane, weather } = make();
+    let flashes = 0;
+    for (let i = 0; i < 400; i++) {
+      weather.update(0.1, plane);
+      for (const s of weather.storms) if (s.flash > 0) flashes++;
+    }
+    expect(flashes).toBeGreaterThan(0);
+  });
+
+  test('far storms respawn near the plane', () => {
+    const { plane, weather } = make();
+    for (const s of weather.storms) {
+      s.x = plane.x + 90000;
+      s.z = plane.z + 90000;
+    }
+    weather.update(0.016, plane);
+    for (const s of weather.storms) {
+      const d = Math.hypot(s.x - plane.x, s.z - plane.z);
+      expect(d).toBeGreaterThanOrEqual(2000);
+      expect(d).toBeLessThanOrEqual(4000);
+    }
+  });
+});

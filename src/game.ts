@@ -1,4 +1,4 @@
-import type { Airport } from './core/airport.ts';
+import { type Airport, rwyFrame } from './core/airport.ts';
 import { demoInput } from './core/autopilot.ts';
 import { FlightFx } from './core/fx.ts';
 import { applyTurbulence, mapKeys } from './core/input.ts';
@@ -44,6 +44,8 @@ export class Game {
   pattern = new PatternTracker();
   directTo: number | null = null;
   nav: NavReadout | null = null;
+  flash = 0;
+  smokeTimer = 0;
   helpTimer = 8;
   stallTimer = 0;
   time = 0;
@@ -55,6 +57,7 @@ export class Game {
   settingsOpen = false;
   showStats = false;
   tod = 0;
+  vis = 0;
   fps = 60;
   lastT = 0;
   ui: UI;
@@ -75,6 +78,7 @@ export class Game {
       }
       if (k === 'r' && (this.state === 'playing' || this.crashed)) this.restart();
       if (k === 'tab' && this.state === 'playing') this.cycleDirectTo();
+      if (k === 'v' && this.state === 'playing') this.cycleVis();
       if (k === 'c' && this.state === 'playing') {
         this.renderer.viewMode = this.renderer.viewMode === 'chase' ? 'cockpit' : 'chase';
         this.renderer.camPos = null;
@@ -118,6 +122,7 @@ export class Game {
         showStats?: boolean;
         showFps?: boolean;
         tod?: number;
+        vis?: number;
       } | null;
       if (s) {
         if (typeof s.turbulence === 'boolean') this.turbulence = s.turbulence;
@@ -127,11 +132,13 @@ export class Game {
         if (typeof s.showStats === 'boolean') this.showStats = s.showStats;
         else if (typeof s.showFps === 'boolean') this.showStats = s.showFps;
         if (typeof s.tod === 'number' && s.tod >= 0 && s.tod <= 2) this.tod = s.tod;
+        if (typeof s.vis === 'number' && s.vis >= 0 && s.vis <= 2) this.vis = s.vis;
       }
     } catch {
       // keep defaults
     }
     this.renderer.env.setTod(this.tod);
+    this.renderer.env.setVis(this.vis);
   }
 
   saveSettings() {
@@ -145,6 +152,7 @@ export class Game {
           muted: this.audio.muted,
           showStats: this.showStats,
           tod: this.tod,
+          vis: this.vis,
         }),
       );
     } catch {
@@ -180,6 +188,12 @@ export class Game {
   cycleTod() {
     this.tod = (this.tod + 1) % 3;
     this.renderer.env.setTod(this.tod);
+    this.saveSettings();
+  }
+
+  cycleVis() {
+    this.vis = (this.vis + 1) % 3;
+    this.renderer.env.setVis(this.vis);
     this.saveSettings();
   }
 
@@ -232,6 +246,8 @@ export class Game {
     this.pattern.reset();
     this.directTo = null;
     this.nav = null;
+    this.flash = 0;
+    this.smokeTimer = 0;
     this.prevY = null;
     this.vsi = 0;
     this.helpTimer = 8;
@@ -294,7 +310,12 @@ export class Game {
 
   readInput(): InputState {
     const inp = mapKeys(this.input.keys, this.invertY);
-    if (this.turbulence) applyTurbulence(inp, this.time);
+    const st = this.world.weather.stormAt(this.plane.x, this.plane.z);
+    if (st) {
+      applyTurbulence(inp, this.time * 2.3 + 700);
+      inp.turbPitch = (inp.turbPitch ?? 0) * 2.4;
+      inp.turbRoll = (inp.turbRoll ?? 0) * 2.4;
+    } else if (this.turbulence) applyTurbulence(inp, this.time);
     return inp;
   }
 
@@ -323,12 +344,42 @@ export class Game {
 
     if (this.state === 'playing' && !this.crashed) {
       this.plane.update(dt, this.readInput());
+      const wv = this.world.weather.windVec();
+      this.plane.x += wv[0] * dt;
+      this.plane.z += wv[1] * dt;
       const pts = this.world.update(dt, this.plane);
       if (pts) {
         this.audio.ring();
         this.scoring.addRing(pts);
       }
       this.scoring.update(dt);
+      this.flash = Math.max(0, this.flash - dt * 2.5);
+      for (const st of this.world.weather.storms) {
+        if (st.flash <= 0) continue;
+        const d = Math.hypot(st.x - this.plane.x, st.z - this.plane.z);
+        if (d < 6000) this.flash = Math.max(this.flash, st.flash * (1 - d / 6000));
+      }
+      this.smokeTimer -= dt;
+      if (this.smokeTimer <= 0) {
+        this.smokeTimer = 0.3;
+        for (const a of this.terrain.airports) {
+          if (Math.hypot(a.x - this.plane.x, a.z - this.plane.z) > 2200) continue;
+          const f = rwyFrame(a);
+          const al = -70,
+            la = a.wid / 2 + 62;
+          this.renderer.emit(
+            a.x + f.ax * al + f.px * la,
+            a.padH + 18,
+            a.z + f.az * al + f.pz * la,
+            wv[0],
+            2.2,
+            wv[1],
+            2.4,
+            5,
+            0,
+          );
+        }
+      }
       if (this.prevY != null && dt > 0) {
         const inst = ((this.plane.y - this.prevY) / dt) * 196.85;
         this.vsi += (inst - this.vsi) * Math.min(1, 3 * dt);

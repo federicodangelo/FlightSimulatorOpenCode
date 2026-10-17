@@ -75,10 +75,10 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   if (game.nav) {
     const nv = game.nav;
     ctx.fillStyle = 'rgba(10, 16, 24, 0.6)';
-    rr(ctx, 14, 162, 180, 118, 10);
+    rr(ctx, 14, 162, 180, 136, 10);
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-    rr(ctx, 14, 162, 180, 118, 10);
+    rr(ctx, 14, 162, 180, 136, 10);
     ctx.stroke();
     ctx.font = '14px Consolas, monospace';
     ctx.fillStyle = '#7fd4ff';
@@ -114,6 +114,18 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
       ctx.fillStyle = '#ffd24d';
       ctx.fillRect(138, 240 + 13 - nv.gs * 12 - 2, 9, 4);
     }
+    const wth = game.world.weather;
+    const fromDeg = (((((wth.windDir + Math.PI) * 180) / Math.PI) % 360) + 360) % 360;
+    ctx.fillStyle = '#7fd4ff';
+    ctx.font = '12px Consolas, monospace';
+    ctx.fillText('WIND', 28, 278);
+    ctx.fillStyle = '#eef6ff';
+    ctx.fillText(
+      `${fromDeg.toFixed(0).padStart(3)}° ` +
+        (metric ? `${wth.windSpd.toFixed(0)} m/s` : `${(wth.windSpd * 1.944).toFixed(0)} kt`),
+      70,
+      278,
+    );
   }
 
   ctx.textAlign = 'right';
@@ -376,7 +388,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const alpha = game.helpTimer > 0 ? 0.9 : 0.35;
   const lines = [
     'W/S throttle   Arrows pitch/roll   A/D rudder   C camera',
-    'Rings   TAB direct-to airport   ESC pause   R reset',
+    'Rings   TAB direct-to   V visibility   ESC pause   R reset',
   ];
   let maxW = 0;
   for (const l of lines) maxW = Math.max(maxW, ctx.measureText(l).width);
@@ -390,4 +402,9 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.fillStyle = `rgba(220, 235, 250, ${alpha.toFixed(2)})`;
   ctx.fillText(lines[0], 28, H - 54);
   ctx.fillText(lines[1], 28, H - 34);
+
+  if (game.flash > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${Math.min(0.4, game.flash * 2.2).toFixed(3)})`;
+    ctx.fillRect(0, 0, W, H);
+  }
 }

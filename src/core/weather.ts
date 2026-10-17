@@ -1,18 +1,23 @@
 import type { Plane } from './plane.ts';
-import type { Cloud, CloudPuff, Flock, FogBank, RainZone } from './types.ts';
+import type { Cloud, CloudPuff, Flock, FogBank, RainZone, Storm, Vec2 } from './types.ts';
 
 export class Weather {
   height: (x: number, z: number) => number;
   clouds: Cloud[] = [];
-  shadowCircles: Float32Array;
+  shadowCircles: Float32Array = new Float32Array(0);
   shadowCells: Map<number, number[]> = new Map();
   flocks: Flock[] = [];
   zones: RainZone[] = [];
   fogs: FogBank[] = [];
+  storms: Storm[] = [];
+  windDir = 0;
+  windSpd = 0;
   t = 0;
 
   constructor(height: (x: number, z: number) => number) {
     this.height = height;
+    this.windDir = Math.random() * Math.PI * 2;
+    this.windSpd = 2 + Math.random() * 10;
     for (let i = 0; i < 70; i++) {
       const x = (Math.random() * 2 - 1) * 3200;
       const z = (Math.random() * 2 - 1) * 3200;
@@ -29,19 +34,7 @@ export class Weather {
       }
       this.clouds.push({ x, y, z, puffs });
     }
-    const circ: number[] = [];
-    for (const c of this.clouds)
-      for (const p of c.puffs) circ.push(c.x + p.dx, c.z + p.dz, p.r * 0.9);
-    this.shadowCircles = new Float32Array(circ);
-    for (let i = 0; i < circ.length; i += 3) {
-      const key = Math.floor(circ[i] / 512) * 8192 + Math.floor(circ[i + 1] / 512);
-      let list = this.shadowCells.get(key);
-      if (!list) {
-        list = [];
-        this.shadowCells.set(key, list);
-      }
-      list.push(i / 3);
-    }
+    this.buildShadows();
     for (let i = 0; i < 4; i++) {
       const n = 7 + Math.floor(Math.random() * 6);
       const ph: number[] = [];
@@ -75,10 +68,81 @@ export class Weather {
         });
       }
     }
+    for (let i = 0; i < 3; i++) {
+      this.storms.push({
+        x: (Math.random() * 2 - 1) * 2600,
+        z: (Math.random() * 2 - 1) * 2600,
+        r: 250 + Math.random() * 200,
+        flash: 0,
+        next: 1.5 + Math.random() * 6,
+      });
+    }
+  }
+
+  windVec(): Vec2 {
+    return [Math.sin(this.windDir) * this.windSpd, Math.cos(this.windDir) * this.windSpd];
+  }
+
+  stormAt(x: number, z: number): Storm | null {
+    let best: Storm | null = null;
+    let bd = Infinity;
+    for (const s of this.storms) {
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < s.r && d < bd) {
+        bd = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  private buildShadows(): void {
+    const circ: number[] = [];
+    for (const c of this.clouds)
+      for (const p of c.puffs) circ.push(c.x + p.dx, c.z + p.dz, p.r * 0.9);
+    this.shadowCircles = new Float32Array(circ);
+    this.shadowCells = new Map();
+    for (let i = 0; i < circ.length; i += 3) {
+      const key = Math.floor(circ[i] / 512) * 8192 + Math.floor(circ[i + 1] / 512);
+      let list = this.shadowCells.get(key);
+      if (!list) {
+        list = [];
+        this.shadowCells.set(key, list);
+      }
+      list.push(i / 3);
+    }
   }
 
   update(dt: number, plane: Plane): void {
     this.t += dt;
+    const [wx, wz] = this.windVec();
+    for (const c of this.clouds) {
+      c.x += wx * dt;
+      c.z += wz * dt;
+      if (c.x > 3400) c.x -= 6800;
+      else if (c.x < -3400) c.x += 6800;
+      if (c.z > 3400) c.z -= 6800;
+      else if (c.z < -3400) c.z += 6800;
+    }
+    this.buildShadows();
+    for (const s of this.storms) {
+      s.x += wx * 0.25 * dt;
+      s.z += wz * 0.25 * dt;
+      s.flash = Math.max(0, s.flash - dt);
+      s.next -= dt;
+      if (s.next <= 0) {
+        s.flash = 0.15;
+        s.next = 2 + Math.random() * 7;
+      }
+      const sx = s.x - plane.x,
+        sz = s.z - plane.z;
+      if (sx * sx + sz * sz > 6000 * 6000) {
+        const a = Math.random() * Math.PI * 2,
+          d = 2000 + Math.random() * 2000;
+        s.x = plane.x + Math.cos(a) * d;
+        s.z = plane.z + Math.sin(a) * d;
+      }
+    }
     for (const f of this.flocks) {
       f.a += Math.sin(this.t * 0.4 + f.x * 0.001) * 0.25 * dt;
       f.x += Math.cos(f.a) * f.spd * dt;

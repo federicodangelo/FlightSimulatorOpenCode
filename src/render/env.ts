@@ -2,6 +2,8 @@ import { norm } from '../core/noise.ts';
 import type { Vec3 } from '../core/types.ts';
 
 export const TOD_NAMES = ['Day', 'Golden', 'Dusk'];
+export const VIS_NAMES = ['Clear', 'Hazy', 'Overcast'];
+const VIS_MUL = [1, 1.5, 2.2];
 
 export interface Palette {
   L: Vec3;
@@ -64,6 +66,7 @@ export class Env {
   SKY4: Vec3;
   SUNT: Vec3;
   TINT: Vec3;
+  visMul = 1;
 
   constructor(tod = 0) {
     const d = TODS[tod] ?? TODS[0];
@@ -89,5 +92,9 @@ export class Env {
     this.SKY4 = d.SKY[3];
     this.SUNT = d.SUNT;
     this.TINT = d.TINT;
+  }
+
+  setVis(v: number): void {
+    this.visMul = VIS_MUL[v] ?? 1;
   }
 }

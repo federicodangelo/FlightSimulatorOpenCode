@@ -1,4 +1,4 @@
-import type { Particle } from '../core/types.ts';
+import type { Particle, Vec2 } from '../core/types.ts';
 
 export class ParticleSystem {
   parts: Particle[] = [];
@@ -82,7 +82,9 @@ export class ParticleSystem {
     );
   }
 
-  update(dt: number): void {
+  update(dt: number, wind?: Vec2): void {
+    const wx = wind ? wind[0] : 0;
+    const wz = wind ? wind[1] : 0;
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i];
       p.life -= dt;
@@ -90,9 +92,9 @@ export class ParticleSystem {
         this.parts.splice(i, 1);
         continue;
       }
-      p.x += p.vx * dt;
+      p.x += (p.vx + wx) * dt;
       p.y += p.vy * dt;
-      p.z += p.vz * dt;
+      p.z += (p.vz + wz) * dt;
       const d = Math.max(0, 1 - 1.1 * dt);
       p.vx *= d;
       p.vy *= d;

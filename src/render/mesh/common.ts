@@ -1,4 +1,4 @@
-import type { Vec3 } from '../../core/types.ts';
+import type { Vec2, Vec3 } from '../../core/types.ts';
 import type { World } from '../../core/world.ts';
 import type { Env } from '../env.ts';
 
@@ -165,6 +165,7 @@ export interface MeshCtx {
   ): number;
   fogT(d: number): number;
   env: Env;
+  wind: Vec2;
   R: Vec3;
   U: Vec3;
   F: Vec3;

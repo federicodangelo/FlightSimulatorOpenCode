@@ -221,12 +221,39 @@ function buildWindsock(
     [2, 4, 1.05, MARK],
     [4, 6, 0.55, ORANGE],
   ];
-  const f = rwyFrame(a);
   const [bx, bz] = rpOf(a, al, la);
+  const f = rwyFrame(a);
+  const w = ctx.wind;
+  const spd = Math.hypot(w[0], w[1]);
+  const k = Math.min(1, spd / 6);
+  let dx = w[0],
+    dz = w[1];
+  if (spd < 0.001) {
+    dx = f.ax;
+    dz = f.az;
+  } else {
+    dx /= spd;
+    dz /= spd;
+  }
+  let ddx = dx * (0.25 + 0.75 * k),
+    ddy = -(1 - k) * 1.1,
+    ddz = dz * (0.25 + 0.75 * k);
+  const dl = Math.hypot(ddx, ddy, ddz) || 1;
+  ddx /= dl;
+  ddy /= dl;
+  ddz /= dl;
+  let ux = ddz,
+    uz = -ddx;
+  const ul = Math.hypot(ux, uz) || 1;
+  ux /= ul;
+  uz /= ul;
+  const vx = ddy * uz,
+    vy = ddz * ux - ddx * uz,
+    vz = -ddy * ux;
   const ring = (s: number, t: number, r: number): P3 => [
-    bx + f.ax * s + f.px * Math.cos(t) * r,
-    top - 0.15 + Math.sin(t) * r,
-    bz + f.az * s + f.pz * Math.cos(t) * r,
+    bx + ddx * s + (ux * Math.cos(t) + vx * Math.sin(t)) * r,
+    top - 0.15 + ddy * s + vy * Math.sin(t) * r,
+    bz + ddz * s + (uz * Math.cos(t) + vz * Math.sin(t)) * r,
   ];
   const N = 6;
   for (const [s0, s1, r1, c] of bands) {

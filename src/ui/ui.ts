@@ -1,5 +1,5 @@
 import type { Game } from '../game.ts';
-import { TOD_NAMES } from '../render/env.ts';
+import { TOD_NAMES, VIS_NAMES } from '../render/env.ts';
 
 const FONT = '"Segoe UI", system-ui, -apple-system, sans-serif';
 const BW = 280;
@@ -269,7 +269,7 @@ function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
 
 function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = BW + PAD * 2;
-  const h = VPAD + 40 + (7 * BH + 6 * GAP) + VPAD;
+  const h = VPAD + 40 + (8 * BH + 7 * GAP) + VPAD;
   const cx = W / 2;
   const cy = H / 2;
   panel(ctx, cx, cy, w, h, false);
@@ -299,6 +299,11 @@ function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number,
   if (button(ctx, ui, cx, y, `Time of Day: ${TOD_NAMES[g.tod]}`)) {
     g.audio.click();
     g.cycleTod();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, `Visibility: ${VIS_NAMES[g.vis]}`)) {
+    g.audio.click();
+    g.cycleVis();
   }
   y += BH + GAP;
   if (button(ctx, ui, cx, y, `Render Stats: ${g.showStats ? 'On' : 'Off'}`)) {

@@ -68,6 +68,14 @@ export interface FogBank {
   r: number;
 }
 
+export interface Storm {
+  x: number;
+  z: number;
+  r: number;
+  flash: number;
+  next: number;
+}
+
 export interface Flock {
   x: number;
   z: number;

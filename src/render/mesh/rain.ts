@@ -26,12 +26,40 @@ export function buildRain(
       const rx = ctx.R[0] * 0.4,
         rz = ctx.R[2] * 0.4;
       const len = 6 + hh * 4;
+      const sx = ctx.wind[0] * 0.5,
+        sz = ctx.wind[1] * 0.5;
       o = ctx.pushV(d, o, x - rx, y, z - rz, 0.75, 0.82, 0.9, 0.35);
       o = ctx.pushV(d, o, x + rx, y, z + rz, 0.75, 0.82, 0.9, 0.35);
-      o = ctx.pushV(d, o, x + rx, y + len, z + rz, 0.75, 0.82, 0.9, 0.35);
+      o = ctx.pushV(d, o, x + rx + sx, y + len, z + rz + sz, 0.75, 0.82, 0.9, 0.35);
       o = ctx.pushV(d, o, x - rx, y, z - rz, 0.75, 0.82, 0.9, 0.35);
-      o = ctx.pushV(d, o, x + rx, y + len, z + rz, 0.75, 0.82, 0.9, 0.35);
-      o = ctx.pushV(d, o, x - rx, y + len, z - rz, 0.75, 0.82, 0.9, 0.35);
+      o = ctx.pushV(d, o, x + rx + sx, y + len, z + rz + sz, 0.75, 0.82, 0.9, 0.35);
+      o = ctx.pushV(d, o, x - rx + sx, y + len, z - rz + sz, 0.75, 0.82, 0.9, 0.35);
+    }
+  }
+  for (const st of world.weather.storms) {
+    const dx = plane.x - st.x,
+      dz = plane.z - st.z;
+    const rr = st.r * 1.4;
+    if (dx * dx + dz * dz > rr * rr) continue;
+    for (let i = 0; i < 220; i++) {
+      const hx = hash(i, 2.3) * 2 - 1,
+        hz = hash(i, 7.1) * 2 - 1,
+        hh = hash(i, 5.9);
+      const x = plane.x + hx * 300,
+        z = plane.z + hz * 300;
+      const fall = (time * (44 + hh * 20) + hh * 500) % 150;
+      const y = plane.y + 80 - fall;
+      const rx = ctx.R[0] * 0.4,
+        rz = ctx.R[2] * 0.4;
+      const len = 9 + hh * 6;
+      const sx = ctx.wind[0] * 0.7,
+        sz = ctx.wind[1] * 0.7;
+      o = ctx.pushV(d, o, x - rx, y, z - rz, 0.6, 0.66, 0.75, 0.5);
+      o = ctx.pushV(d, o, x + rx, y, z + rz, 0.6, 0.66, 0.75, 0.5);
+      o = ctx.pushV(d, o, x + rx + sx, y + len, z + rz + sz, 0.6, 0.66, 0.75, 0.5);
+      o = ctx.pushV(d, o, x - rx, y, z - rz, 0.6, 0.66, 0.75, 0.5);
+      o = ctx.pushV(d, o, x + rx + sx, y + len, z + rz + sz, 0.6, 0.66, 0.75, 0.5);
+      o = ctx.pushV(d, o, x - rx + sx, y + len, z - rz + sz, 0.6, 0.66, 0.75, 0.5);
     }
   }
   return o;

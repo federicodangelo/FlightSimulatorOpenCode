@@ -1,7 +1,7 @@
 import { Camera, type ViewMode } from '../core/camera.ts';
 import type { TerrainField } from '../core/noise.ts';
 import type { Plane } from '../core/plane.ts';
-import type { Vec3 } from '../core/types.ts';
+import type { Vec2, Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
 import { Env } from './env.ts';
 import { type MainProg, makeMainProg, makeSprProg, makeTexture, type SprProg } from './gl.ts';
@@ -38,6 +38,7 @@ export class Renderer implements MeshCtx {
   W = 0;
   H = 0;
   env = new Env();
+  wind: Vec2 = [0, 0];
   terrain: TerrainField;
   main!: MainProg;
   sprProg!: SprProg;
@@ -163,7 +164,7 @@ export class Renderer implements MeshCtx {
   }
 
   fogT(d: number): number {
-    return this.cam.fogT(d);
+    return this.cam.fogT(d * this.env.visMul);
   }
 
   buildView(): Float32Array {
@@ -219,6 +220,7 @@ export class Renderer implements MeshCtx {
   render(plane: Plane, world: World, time: number, dt: number) {
     if (!this.gl) return;
     const cockpit = this.viewMode === 'cockpit';
+    this.wind = world.weather.windVec();
     this.cam.follow(plane, dt);
     const cam = this.cam.pos!;
     this.cam.updateShake(dt);
@@ -290,7 +292,7 @@ export class Renderer implements MeshCtx {
     gl.depthMask(false);
     this.drawMain(view, proj, this.bufBlend, bd, b / 7, 0, b / 7);
 
-    this.ps.update(dt);
+    this.ps.update(dt, this.wind);
     let s = 0;
     const sd = this.spr.data;
     s = buildClouds(this, world, cam, sd, s);
