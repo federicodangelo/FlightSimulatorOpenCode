@@ -27,6 +27,7 @@ Opens a hot-reloading dev server (default `http://localhost:3000`).
 | `bun run dev`       | Dev server with hot reload (`bun --hot index.html`) |
 | `bun run build`     | Production build to `dist/` (minified, hashed)      |
 | `bun run typecheck` | `tsc --noEmit`                                      |
+| `bun test`          | Unit tests for `src/core/`                          |
 | `bun run lint`      | Biome check (no writes)                             |
 | `bun run format`    | Biome check with autofix                            |
 
@@ -49,18 +50,18 @@ Fly through the golden rings to score; chaining them quickly builds a combo.
 index.html          Entry point (single <script type="module">)
 src/
   main.ts           Bootstraps the Game
-  game.ts           Game loop, state machine, input
-  plane.ts          Flight model / physics
-  terrain.ts        Procedural heightmap + coloring (value-noise fbm)
-  noise.ts          Hash-based value noise + fbm
-  renderer.ts       WebGL 1 renderer: GL state, camera, particles
-  sky.ts            Sky gradient + sun glow as a fullscreen quad shader
-  mesh/             Geometry builders (terrain, rings, plane mesh, sprites)
-  hud.ts            2D canvas HUD (gauges, compass, minimap)
-  ui.ts             Canvas 2D menus (main, pause, settings, crash, help)
-  world.ts          Rings + cloud placement
-  audio.ts          WebAudio engine sound
-  types.ts          Shared types (Vec3, RGBA, InputState, ...)
+  game.ts           Game loop, state machine, dependency wiring
+  core/             Pure logic, no DOM/WebGL: plane physics, world/rings/
+                    spawn, weather, camera math, scoring, input, fx,
+                    autopilot, noise + TerrainField, terrain colors, types
+  render/           WebGL 1 renderer, Env palette, sky, water, particles,
+                    sprite pass, shaders, GL helpers
+    mesh/           Geometry builders (terrain, trees, rings, plane,
+                    birds, rain, sprites)
+  platform/         WebAudio engine sound, keyboard input
+  ui/               hud.ts (2D canvas HUD), ui.ts (menus)
+tests/              bun test suites covering src/core
+plan.txt            Roadmap
 ```
 
 ## CI
