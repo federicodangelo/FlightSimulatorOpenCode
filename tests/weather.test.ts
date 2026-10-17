@@ -177,6 +177,38 @@ describe('Weather rain zones', () => {
       expect(d.spd).toBeLessThan(128);
     }
   });
+
+  test('drops spawn inside the zone when the plane is nearby but outside', () => {
+    const { weather, plane } = make();
+    const z = weather.zones[0];
+    plane.x = z.x + z.r + 300;
+    plane.z = z.z;
+    plane.y = 400;
+    weather.update(1, plane);
+    expect(z.drops.length).toBe(150);
+    for (const d of z.drops) {
+      expect(Math.hypot(d.x - z.x, d.z - z.z)).toBeLessThan(z.r);
+    }
+  });
+
+  test('drops keep falling and stay inside the zone when the plane leaves', () => {
+    const { weather, plane } = make();
+    const z = weather.zones[0];
+    plane.x = z.x;
+    plane.z = z.z;
+    plane.y = 400;
+    weather.update(1, plane);
+    const before = z.drops.map((d) => d.y);
+    plane.x = z.x + z.r + 200;
+    weather.update(1, plane);
+    let fell = 0;
+    for (let i = 0; i < z.drops.length; i++) {
+      const d = z.drops[i];
+      expect(Math.hypot(d.x - z.x, d.z - z.z)).toBeLessThanOrEqual(z.r + 30);
+      if (d.y < before[i]) fell++;
+    }
+    expect(fell).toBeGreaterThan(0);
+  });
 });
 
 describe('Weather.update', () => {

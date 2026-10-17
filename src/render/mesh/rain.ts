@@ -55,15 +55,48 @@ export function buildRain(
   for (const zn of world.zones) {
     const dx = plane.x - zn.x,
       dz = plane.z - zn.z;
-    if (dx * dx + dz * dz > zn.r * zn.r) continue;
-    o = pushDrops(ctx, d, o, zn.drops, plane, wx, wz, 300, -70, 80, 0.12, 0.75, 0.82, 0.9, 0.35);
+    const near = zn.r + 500;
+    if (dx * dx + dz * dz > near * near) continue;
+    o = pushDrops(
+      ctx,
+      d,
+      o,
+      zn.drops,
+      plane,
+      wx,
+      wz,
+      near + 60,
+      -600,
+      160,
+      0.12,
+      0.75,
+      0.82,
+      0.9,
+      0.35,
+    );
   }
   for (const st of world.weather.storms) {
     const dx = plane.x - st.x,
       dz = plane.z - st.z;
-    const rr = st.r * 1.4;
-    if (dx * dx + dz * dz > rr * rr) continue;
-    o = pushDrops(ctx, d, o, st.drops, plane, wx, wz, 340, -80, 90, 0.14, 0.6, 0.66, 0.75, 0.5);
+    const near = st.r * 1.4 + 500;
+    if (dx * dx + dz * dz > near * near) continue;
+    o = pushDrops(
+      ctx,
+      d,
+      o,
+      st.drops,
+      plane,
+      wx,
+      wz,
+      near + 60,
+      -600,
+      160,
+      0.14,
+      0.6,
+      0.66,
+      0.75,
+      0.5,
+    );
   }
   return o;
 }
