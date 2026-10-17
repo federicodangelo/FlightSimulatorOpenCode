@@ -75,7 +75,7 @@ export class Game {
     this.audio = new Audio();
     this.plane = new Plane((x, z) => this.terrain.height(x, z));
     this.world = new World(this.plane, this.terrain);
-    this.scoring = new Scoring(this.loadBest());
+    this.scoring = new Scoring(0);
     this.loadSettings();
 
     this.input.attach((k) => {
@@ -112,11 +112,31 @@ export class Game {
     return this.scoring.newBest;
   }
 
-  loadBest(): number {
+  loadBest(m: Mode): number {
     try {
-      return parseInt(localStorage.getItem('skydrift_best') || '0', 10) || 0;
+      const v = parseInt(localStorage.getItem(`skydrift_best_${m}`) || '0', 10) || 0;
+      if (m === 'rings' && !v) {
+        const old = parseInt(localStorage.getItem('skydrift_best') || '0', 10) || 0;
+        if (old) {
+          try {
+            localStorage.setItem('skydrift_best_rings', String(old));
+          } catch {
+            /* ignore */
+          }
+          return old;
+        }
+      }
+      return v;
     } catch {
       return 0;
+    }
+  }
+
+  saveBest(m: Mode): void {
+    try {
+      localStorage.setItem(`skydrift_best_${m}`, String(this.scoring.best));
+    } catch {
+      /* ignore */
     }
   }
 
@@ -268,6 +288,7 @@ export class Game {
     this.world = new World(this.plane, this.terrain);
     this.time = 0;
     this.scoring.reset();
+    this.scoring.best = this.loadBest(this.mode);
     this.crashed = false;
     this.over = false;
     this.xcLeg = 0;
@@ -370,26 +391,14 @@ export class Game {
       return;
     }
     this.crashed = true;
-    if (this.scoring.checkBest()) {
-      try {
-        localStorage.setItem('skydrift_best', String(this.scoring.best));
-      } catch {
-        /* ignore */
-      }
-    }
+    if (this.scoring.checkBest()) this.saveBest(this.mode);
   }
 
   finish() {
     this.over = true;
     this.audio.silenceEngine();
     this.audio.setMusic(false);
-    if (this.scoring.checkBest()) {
-      try {
-        localStorage.setItem('skydrift_best', String(this.scoring.best));
-      } catch {
-        /* ignore */
-      }
-    }
+    if (this.scoring.checkBest()) this.saveBest(this.mode);
   }
 
   loop(t: number) {

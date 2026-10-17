@@ -76,7 +76,10 @@ EXTRA INSTRUCTIONS
     POINTS readout for landing/xc; NAV panel always in landing (nearest)
     and xc (checkpoint, TO obs), only with TAB direct-to elsewhere;
     minimap dashed line + highlight to xc checkpoint; help line adapts.
-[ ] 2.3 Per-mode best scores in localStorage (skydrift_best_<mode>).
+[x] 2.3 Per-mode best scores in localStorage (skydrift_best_<mode>).
+    DONE: skydrift_best_free/_rings/_landing/_xc keys; old skydrift_best
+    migrated to rings key on read; menu shows best for selected mode
+    (rings/points units); crash and time-up both save per-mode best.
 [ ] 2.4 Demo/attract mode cycles a different mode each visit.
 
 ====================================================================

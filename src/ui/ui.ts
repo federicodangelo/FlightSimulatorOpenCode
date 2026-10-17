@@ -224,7 +224,10 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
   y += 70;
   tag(ctx, 'a tiny flight simulator', cx, y + 14);
   y += 36;
-  tag(ctx, `best: ${g.best} rings`, cx, y + 14);
+  if (g.mode !== 'free') {
+    const unit = g.mode === 'rings' ? 'rings' : 'points';
+    tag(ctx, `best: ${g.loadBest(g.mode)} ${unit}`, cx, y + 14);
+  } else tag(ctx, 'sandbox \u2014 no score', cx, y + 14);
   y += 36;
   for (const [m, name] of MODES) {
     if (button(ctx, ui, cx, y, `${g.mode === m ? '\u25b8 ' : ''}${name}`, g.mode === m)) {
