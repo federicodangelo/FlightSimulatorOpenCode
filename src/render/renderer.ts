@@ -290,7 +290,7 @@ export class Renderer implements MeshCtx {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    this.drawMain(view, proj, this.bufBlend, bd, b / 7, 0, b / 7);
+    this.drawMain(view, proj, this.bufBlend, bd, b / 7, 0, 0);
 
     this.ps.update(dt, this.wind);
     let s = 0;
