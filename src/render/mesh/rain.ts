@@ -11,11 +11,15 @@ export function buildRain(
   d: Float32Array,
   o: number,
 ): number {
+  let budget = Math.floor((d.length - o) / 42);
   for (const zn of world.zones) {
     const dx = plane.x - zn.x,
       dz = plane.z - zn.z;
     if (dx * dx + dz * dz > zn.r * zn.r) continue;
-    for (let i = 0; i < 150; i++) {
+    const n = Math.min(150, budget);
+    if (n <= 0) break;
+    budget -= n;
+    for (let i = 0; i < n; i++) {
       const hx = hash(i, 1.7) * 2 - 1,
         hz = hash(i, 9.3) * 2 - 1,
         hh = hash(i, 4.1);
@@ -41,7 +45,10 @@ export function buildRain(
       dz = plane.z - st.z;
     const rr = st.r * 1.4;
     if (dx * dx + dz * dz > rr * rr) continue;
-    for (let i = 0; i < 220; i++) {
+    const n = Math.min(220, budget);
+    if (n <= 0) break;
+    budget -= n;
+    for (let i = 0; i < n; i++) {
       const hx = hash(i, 2.3) * 2 - 1,
         hz = hash(i, 7.1) * 2 - 1,
         hh = hash(i, 5.9);
