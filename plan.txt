@@ -24,7 +24,9 @@ EXTRA INSTRUCTIONS
     input.ts (key handling), fx.ts (vapor/trail/crash effects).
 [x] 0.5 Extract camera math (view/proj matrices, project()) from
     renderer.ts into core/camera.ts.
-[x] 0.6 Add bun test script + CI step; unit tests for core/.
+[x] 0.6 Add bun test script + CI step; unit tests for all of core/
+    (12 suites: rings, plane, scoring, noise, camera, fx, input,
+    spawn, world, autopilot, terrain, weather).
 [x] 0.7 Eliminate all global mutable state (no module-level `let` or
     singletons in src/; dependencies flow by injection from Game):
     - noise.ts: delete the defaultTerrain singleton and the
