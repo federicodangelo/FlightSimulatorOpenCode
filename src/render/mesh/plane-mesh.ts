@@ -157,18 +157,20 @@ export function buildPlane(
   const pushQuad = (q: Vec3[], n: Vec3, c: Vec3, buf: Float32Array, off: number): number => {
     const wv = q.map(toW);
     const sh = 0.5 + 0.5 * Math.abs(dot(toN(n), ctx.env.L));
-    for (const p of wv)
-      off = ctx.pushV(
-        buf,
-        off,
-        p[0],
-        p[1],
-        p[2],
-        (c[0] * sh) / 255,
-        (c[1] * sh) / 255,
-        (c[2] * sh) / 255,
-        1,
-      );
+    for (let i = 1; i < wv.length - 1; i++) {
+      for (const p of [wv[0], wv[i], wv[i + 1]])
+        off = ctx.pushV(
+          buf,
+          off,
+          p[0],
+          p[1],
+          p[2],
+          (c[0] * sh) / 255,
+          (c[1] * sh) / 255,
+          (c[2] * sh) / 255,
+          1,
+        );
+    }
     return off;
   };
 
@@ -183,26 +185,42 @@ export function buildPlane(
     off: number,
   ): number => {
     if (Math.abs(ang) < 0.004) return off;
+    h0 = add(h0, [cd[0] * 0.05, cd[1] * 0.05, cd[2] * 0.05]);
+    h1 = add(h1, [cd[0] * 0.05, cd[1] * 0.05, cd[2] * 0.05]);
     const dx: Vec3 = [h1[0] - h0[0], h1[1] - h0[1], h1[2] - h0[2]];
     const dl = Math.hypot(dx[0], dx[1], dx[2]);
     const ax: Vec3 = [dx[0] / dl, dx[1] / dl, dx[2] / dl];
     const f0 = add(h0, rotV([cd[0] * len, cd[1] * len, cd[2] * len], ax, ang));
     const f1 = add(h1, rotV([cd[0] * len, cd[1] * len, cd[2] * len], ax, ang));
     const n = norm(cross(dx, [f0[0] - h0[0], f0[1] - h0[1], f0[2] - h0[2]]));
-    return pushQuad([h0, h1, f1, f0], n, c, buf, off);
+    off = pushQuad([h0, h1, f1, f0], n, c, buf, off);
+    const t = 0.05;
+    const back = [h0, h1, f1, f0].map(
+      (p) => [p[0] - n[0] * t, p[1] - n[1] * t, p[2] - n[2] * t] as Vec3,
+    );
+    return pushQuad([back[0], back[1], back[2], back[3]], [-n[0], -n[1], -n[2]], c, buf, off);
   };
 
   const AFT: Vec3 = [0, 0, -1];
   for (const s of [1, -1]) {
     const p0: Vec3 = [s * 0.8, 0.35, -0.7],
       p1: Vec3 = [s * 7.4, 0.75, -0.15];
-    const lerpTE = (t: number): Vec3 => [
+    const lerpTE = (t: number, dy = 0): Vec3 => [
       p0[0] + (p1[0] - p0[0]) * t,
-      p0[1] + (p1[1] - p0[1]) * t,
+      p0[1] + (p1[1] - p0[1]) * t + dy,
       p0[2] + (p1[2] - p0[2]) * t,
     ];
     o = surf(lerpTE(0.45), lerpTE(0.95), AFT, 0.5, plane.ail * 0.26, [238, 238, 242], d, o);
-    o = surf(lerpTE(0.05), lerpTE(0.42), AFT, 0.62, -s * plane.flap * 0.6, [92, 96, 102], d, o);
+    o = surf(
+      lerpTE(0.05, -0.14),
+      lerpTE(0.42, -0.14),
+      AFT,
+      0.62,
+      -s * plane.flap * 0.6,
+      [92, 96, 102],
+      d,
+      o,
+    );
     const s0: Vec3 = [s * 0.4, 0.5, -4.5],
       s1: Vec3 = [s * 2.7, 0.62, -4.8];
     o = surf(s0, s1, AFT, 0.5, s * plane.elev * 0.35, [240, 240, 244], d, o);
@@ -217,33 +235,61 @@ export function buildPlane(
       [1.7, 0.1],
       [-1.7, 0.1],
     ]) {
-      o = pushQuad(
-        [
-          [gx - 0.07, -0.3, gz],
-          [gx + 0.07, -0.3, gz],
-          [gx + 0.07, wy + 0.4, gz],
-          [gx - 0.07, wy + 0.4, gz],
-        ],
+      for (const nrm of [
         [0, 0, 1],
-        [60, 62, 68],
-        d,
-        o,
-      );
-      const wr = 0.45 * g;
-      for (let i = 0; i < 6; i++) {
-        const a0 = (i / 6) * Math.PI * 2,
-          a1 = ((i + 1) / 6) * Math.PI * 2;
+        [1, 0, 0],
+      ] as Vec3[]) {
         o = pushQuad(
           [
-            [gx, wy, gz],
-            [gx, wy + Math.cos(a0) * wr, gz + Math.sin(a0) * wr],
-            [gx, wy + Math.cos(a1) * wr, gz + Math.sin(a1) * wr],
-          ] as Vec3[],
-          [1, 0, 0],
+            [gx - 0.07, -0.3, gz],
+            [gx + 0.07, -0.3, gz],
+            [gx + 0.07, wy + 0.4, gz],
+            [gx - 0.07, wy + 0.4, gz],
+          ],
+          nrm,
+          [60, 62, 68],
+          d,
+          o,
+        );
+      }
+      const wr = 0.45 * g,
+        ww = 0.13;
+      for (let i = 0; i < 6; i++) {
+        const a0 = (i / 6) * Math.PI * 2,
+          a1 = ((i + 1) / 6) * Math.PI * 2,
+          am = (a0 + a1) / 2;
+        const y0 = Math.cos(a0) * wr,
+          z0 = Math.sin(a0) * wr,
+          y1 = Math.cos(a1) * wr,
+          z1 = Math.sin(a1) * wr;
+        o = pushQuad(
+          [
+            [gx - ww, wy + y0, gz + z0],
+            [gx - ww, wy + y1, gz + z1],
+            [gx + ww, wy + y1, gz + z1],
+            [gx + ww, wy + y0, gz + z0],
+          ],
+          [0, Math.cos(am), Math.sin(am)],
           [28, 28, 32],
           d,
           o,
         );
+        for (const [cx, nx] of [
+          [gx - ww, -1],
+          [gx + ww, 1],
+        ]) {
+          o = pushQuad(
+            [
+              [cx, wy, gz],
+              [cx, wy + y0, gz + z0],
+              [cx, wy + y1, gz + z1],
+            ] as Vec3[],
+            [nx, 0, 0],
+            [40, 40, 46],
+            d,
+            o,
+          );
+        }
       }
     }
   }

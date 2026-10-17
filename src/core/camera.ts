@@ -35,9 +35,9 @@ export class Camera {
     let target: Vec3;
     if (cockpit) {
       target = [
-        plane.x + this.F[0] * 1.5 + this.U[0] * 0.9,
-        plane.y + this.F[1] * 1.5 + this.U[1] * 0.9,
-        plane.z + this.F[2] * 1.5 + this.U[2] * 0.9,
+        plane.x + this.F[0] * 1.0 + this.U[0] * 0.9,
+        plane.y + this.F[1] * 1.0 + this.U[1] * 0.9,
+        plane.z + this.F[2] * 1.0 + this.U[2] * 0.9,
       ];
     } else {
       target = [
