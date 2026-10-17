@@ -281,11 +281,14 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.arc(mcx, mcy, mr - 1, 0, Math.PI * 2);
   ctx.clip();
   const s = (mr * 2) / 5200;
+  ctx.save();
+  ctx.translate(mcx, mcy);
+  ctx.rotate(game.compassRotate ? -plane.yaw : 0);
   for (const zn of game.world.zones) {
     ctx.fillStyle = 'rgba(110,160,220,0.10)';
     ctx.strokeStyle = 'rgba(110,160,220,0.35)';
     ctx.beginPath();
-    ctx.arc(mcx + (zn.x - plane.x) * s, mcy - (zn.z - plane.z) * s, zn.r * s, 0, Math.PI * 2);
+    ctx.arc((zn.x - plane.x) * s, -(zn.z - plane.z) * s, zn.r * s, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
@@ -293,7 +296,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     ctx.fillStyle = 'rgba(150,95,210,0.16)';
     ctx.strokeStyle = 'rgba(185,130,255,0.5)';
     ctx.beginPath();
-    ctx.arc(mcx + (st.x - plane.x) * s, mcy - (st.z - plane.z) * s, st.r * s, 0, Math.PI * 2);
+    ctx.arc((st.x - plane.x) * s, -(st.z - plane.z) * s, st.r * s, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
@@ -302,7 +305,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     if (rng < mr - 2) {
       ctx.strokeStyle = 'rgba(127,212,255,0.35)';
       ctx.beginPath();
-      ctx.arc(mcx, mcy, rng, 0, Math.PI * 2);
+      ctx.arc(0, 0, rng, 0, Math.PI * 2);
       ctx.stroke();
     }
   }
@@ -321,15 +324,15 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
-    ctx.moveTo(mcx, mcy);
-    ctx.lineTo(mcx + (dtA.x - plane.x) * s, mcy - (dtA.z - plane.z) * s);
+    ctx.moveTo(0, 0);
+    ctx.lineTo((dtA.x - plane.x) * s, -(dtA.z - plane.z) * s);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.lineWidth = 1;
   }
   game.terrain.airports.forEach((a, i) => {
-    const ax = mcx + (a.x - plane.x) * s;
-    const ay = mcy - (a.z - plane.z) * s;
+    const ax = (a.x - plane.x) * s;
+    const ay = -(a.z - plane.z) * s;
     const sel = i === game.directTo || i === cpIdx;
     ctx.strokeStyle = sel ? '#7fd4ff' : 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 2;
@@ -346,8 +349,8 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   });
   if (game.mode === 'rings') {
     for (const r of game.world.rings) {
-      const rx = mcx + (r.x - plane.x) * s;
-      const ry = mcy - (r.z - plane.z) * s;
+      const rx = (r.x - plane.x) * s;
+      const ry = -(r.z - plane.z) * s;
       ctx.fillStyle =
         r.flash > 0
           ? '#6f6'
@@ -363,7 +366,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
       ctx.fill();
     }
   }
-  ctx.translate(mcx, mcy);
+  ctx.save();
   ctx.rotate(plane.yaw);
   ctx.fillStyle = '#fff';
   ctx.beginPath();
@@ -373,10 +376,16 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.closePath();
   ctx.fill();
   ctx.restore();
+  ctx.restore();
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
   ctx.font = '11px Consolas, monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('N', mcx, mcy - mr + 14);
+  if (game.compassRotate) {
+    const nr = mr - 14;
+    ctx.fillText('N', mcx - nr * Math.sin(plane.yaw), mcy - nr * Math.cos(plane.yaw));
+  } else {
+    ctx.fillText('N', mcx, mcy - mr + 14);
+  }
 
   if (game.mode === 'rings') {
     let nr: Ring | null = null,

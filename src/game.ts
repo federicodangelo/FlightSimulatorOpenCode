@@ -58,6 +58,7 @@ export class Game {
   fuelOn = true;
   fuel = new Fuel();
   ringClock = 120;
+  compassRotate = true;
   helpTimer = 8;
   stallTimer = 0;
   time = 0;
@@ -157,6 +158,7 @@ export class Game {
         vis?: number;
         fuelOn?: boolean;
         ringClock?: number;
+        compassRotate?: boolean;
         mode?: string;
       } | null;
       if (s) {
@@ -170,6 +172,7 @@ export class Game {
         if (typeof s.vis === 'number' && s.vis >= 0 && s.vis <= 2) this.vis = s.vis;
         if (typeof s.fuelOn === 'boolean') this.fuelOn = s.fuelOn;
         if (s.ringClock === 60 || s.ringClock === 120) this.ringClock = s.ringClock;
+        if (typeof s.compassRotate === 'boolean') this.compassRotate = s.compassRotate;
         if (s.mode === 'free' || s.mode === 'rings' || s.mode === 'landing' || s.mode === 'xc')
           this.mode = s.mode;
       }
@@ -194,6 +197,7 @@ export class Game {
           vis: this.vis,
           fuelOn: this.fuelOn,
           ringClock: this.ringClock,
+          compassRotate: this.compassRotate,
           mode: this.mode,
         }),
       );
@@ -246,6 +250,11 @@ export class Game {
 
   cycleRingClock() {
     this.ringClock = this.ringClock === 120 ? 60 : 120;
+    this.saveSettings();
+  }
+
+  toggleCompass() {
+    this.compassRotate = !this.compassRotate;
     this.saveSettings();
   }
 
