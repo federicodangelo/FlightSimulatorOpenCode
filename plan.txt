@@ -151,8 +151,13 @@ EXTRA INSTRUCTIONS
     below 65); wheel brakes (SPACE/Shift) slow the plane when on ground;
     rudder steers nose while taxiing (steer term gated on ground+speed).
     Skipped: constant-speed prop (optional).
-[ ] 4.5 Mass, inertia and rotation rates
+[x] 4.5 Mass, inertia and rotation rates
     - Angular momentum, roll/pitch/yaw rate limits, load factor (G).
+    DONE: body rates (pB,qB,rB) are states lagged toward the commanded
+    rates (KIN=5 first-order inertia), so control inputs ramp in;
+    commands clamp at PMAX/QMAX/RMAX * sqrt(auth) so authority scales
+    with airspeed; gLoad (= lift/G) is shown on the HUD panel with
+    amber/red warning colors.
 [ ] 4.6 Ground handling
     - Touchdown state machine: airborne / on-ground / crashed.
     - Bounce, strut damping, tail-strike, over-speed blow-over.

@@ -71,6 +71,11 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.fillRect(70, 118, 108, 8);
   ctx.fillStyle = '#7fd4ff';
   ctx.fillRect(70, 118, 108 * plane.throttle, 8);
+  const g = plane.gLoad || 0;
+  ctx.textAlign = 'right';
+  ctx.fillStyle = g > 3 || g < 0 ? '#ff5555' : g > 2 ? '#ffb040' : '#eef6ff';
+  ctx.fillText(`${g.toFixed(1)}G`, 186, 112);
+  ctx.textAlign = 'left';
   if (game.fuelOn) {
     const fp = game.fuel.percent();
     ctx.fillStyle = '#7fd4ff';

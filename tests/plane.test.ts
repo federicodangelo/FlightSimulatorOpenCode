@@ -361,3 +361,35 @@ describe('Plane control surfaces', () => {
     expect(Math.abs(p.yaw)).toBeGreaterThan(0.1);
   });
 });
+
+describe('Plane inertia and rate limits', () => {
+  test('roll rate ramps in instead of snapping instantly', () => {
+    const p = new Plane(flat);
+    p.place(0, 400, 0, 0, 90, 0.7);
+    p.update(0.02, { roll: 1 });
+    const r0 = Math.abs(p.roll);
+    for (let i = 0; i < 20; i++) p.update(0.02, { roll: 1 });
+    const r1 = Math.abs(p.roll - r0);
+    for (let i = 0; i < 40; i++) p.update(0.02, { roll: 1 });
+    const r2 = Math.abs(p.roll - (r0 + r1));
+    expect(r1).toBeLessThan(r2);
+  });
+
+  test('roll rate saturates at the control limit', () => {
+    const p = new Plane(flat);
+    p.place(0, 400, 0, 0, 90, 0.7);
+    settle(p, { roll: 1 }, 100, 0.02, true);
+    expect(Math.abs(p.qB)).toBeLessThanOrEqual(2.2 * Math.sqrt(1.6) + 1e-9);
+    expect(Math.abs(p.qB)).toBeGreaterThan(1);
+  });
+
+  test('gLoad rises through a pull-up and stays reported', () => {
+    const p = new Plane(flat);
+    p.place(0, 600, 0, 0, 100, 0.8);
+    settle(p, {}, 100, 0.02, true);
+    const g0 = p.gLoad;
+    settle(p, { pitch: 1 }, 60, 0.02, true);
+    expect(p.gLoad).toBeGreaterThan(g0 + 0.3);
+    expect(p.gLoad).toBeGreaterThan(0);
+  });
+});

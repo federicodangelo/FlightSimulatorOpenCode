@@ -20,6 +20,10 @@ const GE_RANGE = 6;
 const VLO = 100;
 const FLAPVMO = 90;
 const TRIMRATE = 0.12;
+const KIN = 5;
+const PMAX = 1.4;
+const QMAX = 2.2;
+const RMAX = 0.7;
 
 export function liftCoef(alpha: number, flap: number): number {
   const cl0 = 0.3 + 0.55 * flap;
@@ -61,6 +65,9 @@ export class Plane {
   U: Vec3 = [0, 1, 0];
   height: (x: number, z: number) => number;
   private alphaPrev = 0;
+  pB = 0;
+  qB = 0;
+  rB = 0;
 
   constructor(height: (x: number, z: number) => number) {
     this.height = height;
@@ -197,8 +204,6 @@ export class Plane {
     const aRate = dt > 0 ? (alpha - this.alphaPrev) / dt : 0;
     this.alphaPrev = alpha;
     const stab = KSTAB * (this.trim - alpha) * auth - KDAMP * aRate * auth * 0.1;
-    const p = (input.pitch || 0) * 1.15 * auth + stab + (input.turbPitch || 0) + noseDrop;
-    const q = (input.roll || 0) * 2.1 * auth + (input.turbRoll || 0) + wingDrop;
     const turn = (9.8 * -R[1]) / Math.max(v, 25);
     const gh = Math.max(this.height(this.x, this.z), 0);
     const onGround = this.y <= gh + 0.9;
@@ -208,10 +213,26 @@ export class Plane {
     const wv = KWV * beta * auth;
     const adv = -KADV * this.ail * auth;
 
-    const wx = -p * R[0] - q * F[0] + (rudd + wv + adv + steer) * U[0];
-    const wy = -p * R[1] - q * F[1] + (rudd + wv + adv + steer) * U[1] + turn;
-    const wz = -p * R[2] - q * F[2] + (rudd + wv + adv + steer) * U[2];
+    const sa = Math.sqrt(auth);
+    const pCmd = clamp(
+      (input.pitch || 0) * 1.15 * auth + stab + (input.turbPitch || 0) + noseDrop,
+      -PMAX * sa,
+      PMAX * sa,
+    );
+    const qCmd = clamp(
+      (input.roll || 0) * 2.1 * auth + (input.turbRoll || 0) + wingDrop,
+      -QMAX * sa,
+      QMAX * sa,
+    );
+    const rCmd = clamp(rudd + wv + adv + steer, -RMAX * sa, RMAX * sa);
+    const ik = Math.min(1, KIN * dt);
+    this.pB += (pCmd - this.pB) * ik;
+    this.qB += (qCmd - this.qB) * ik;
+    this.rB += (rCmd - this.rB) * ik;
 
+    const wx = -this.pB * R[0] - this.qB * F[0] + this.rB * U[0];
+    const wy = -this.pB * R[1] - this.qB * F[1] + this.rB * U[1] + turn;
+    const wz = -this.pB * R[2] - this.qB * F[2] + this.rB * U[2];
     this.F = this._rot(F, wx, wy, wz, dt);
     this.R = this._rot(R, wx, wy, wz, dt);
     this.axes();
