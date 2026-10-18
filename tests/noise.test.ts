@@ -1,16 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  clamp,
-  cross,
-  dot,
-  fbm,
-  fbmRidge,
-  hash,
-  norm,
-  smooth,
-  TerrainField,
-  vnoise,
-} from '../src/core/noise.ts';
+import { clamp, cross, dot, fbm, fbmRidge, hash, norm, smooth, vnoise } from '../src/core/noise.ts';
+import { TerrainFieldFbm } from '../src/core/terrain.ts';
 
 function lcg(seed: number): () => number {
   let s = seed >>> 0;
@@ -81,10 +71,10 @@ describe('fbm / fbmRidge', () => {
   });
 });
 
-describe('TerrainField', () => {
+describe('TerrainFieldFbm', () => {
   test('same seed produces identical terrain', () => {
-    const a = new TerrainField(lcg(42));
-    const b = new TerrainField(lcg(42));
+    const a = new TerrainFieldFbm(lcg(42));
+    const b = new TerrainFieldFbm(lcg(42));
     for (const [x, z] of [
       [0, 0],
       [1234, -5678],
@@ -96,20 +86,20 @@ describe('TerrainField', () => {
   });
 
   test('different seeds produce different terrain', () => {
-    const a = new TerrainField(lcg(1));
-    const b = new TerrainField(lcg(2));
+    const a = new TerrainFieldFbm(lcg(1));
+    const b = new TerrainFieldFbm(lcg(2));
     expect(a.height(500, 500)).not.toBe(b.height(500, 500));
   });
 
   test('reseed changes the field', () => {
-    const f = new TerrainField(lcg(7));
+    const f = new TerrainFieldFbm(lcg(7));
     const h0 = f.height(100, 100);
     f.reseed(lcg(8));
     expect(f.height(100, 100)).not.toBe(h0);
   });
 
   test('height is finite everywhere sampled', () => {
-    const f = new TerrainField(lcg(99));
+    const f = new TerrainFieldFbm(lcg(99));
     for (let i = 0; i < 30; i++) {
       const h = f.height(i * 317 - 5000, i * -491 + 5000);
       expect(Number.isFinite(h)).toBe(true);

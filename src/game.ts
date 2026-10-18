@@ -1,6 +1,6 @@
 import { mapKeys } from './core/input.ts';
-import { TerrainField } from './core/noise.ts';
 import { type SimEvent, Simulation } from './core/sim.ts';
+import { TerrainFieldFbm } from './core/terrain.ts';
 import type { GameState, InputState, Mode } from './core/types.ts';
 import { Audio } from './platform/audio.ts';
 import { KeyInput } from './platform/input.ts';
@@ -17,7 +17,7 @@ function mustGetEl<T extends HTMLElement>(id: string): T {
 const DEMO_MODES: Mode[] = ['rings', 'free', 'landing', 'xc'];
 
 export class Game {
-  terrain = new TerrainField();
+  terrain = new TerrainFieldFbm();
   sim: Simulation;
   renderer: Renderer;
   audio: Audio;

@@ -1,6 +1,6 @@
 import { Camera, type ViewMode } from '../core/camera.ts';
-import type { TerrainField } from '../core/noise.ts';
 import type { Plane } from '../core/plane.ts';
+import type { TerrainField } from '../core/terrain.ts';
 import type { Vec2, Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
 import { Env } from './env.ts';

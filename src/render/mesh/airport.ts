@@ -1,5 +1,5 @@
 import { type Airport, rwyFrame } from '../../core/airport.ts';
-import type { TerrainField } from '../../core/noise.ts';
+import type { TerrainField } from '../../core/terrain.ts';
 import type { Vec3 } from '../../core/types.ts';
 import type { MeshCtx } from './common.ts';
 

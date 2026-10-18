@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { RIDE_H } from '../src/core/ground.ts';
-import { TerrainField } from '../src/core/noise.ts';
+import { LIFTOFF, RIDE_H } from '../src/core/ground.ts';
 import { Simulation } from '../src/core/sim.ts';
+import { TerrainField, TerrainFieldFbm } from '../src/core/terrain.ts';
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
@@ -14,7 +14,7 @@ function seeded(seed: number): () => number {
 }
 
 function makeSim(seed = 11): Simulation {
-  return new Simulation(new TerrainField(seeded(seed)));
+  return new Simulation(new TerrainFieldFbm(seeded(seed)));
 }
 
 function parkFar(sim: Simulation): void {
@@ -43,6 +43,53 @@ function airborne(sim: Simulation): void {
 
 function angleDiff(a: number, b: number): number {
   return Math.abs(((a - b + Math.PI) % (Math.PI * 2)) - Math.PI);
+}
+
+function flatAirport() {
+  return {
+    x: 0,
+    z: 0,
+    hdg: 0,
+    len: 1000,
+    wid: 40,
+    padR: 650,
+    padH: 0,
+    code: 'FLAT',
+    numA: '09',
+    numB: '27',
+  };
+}
+
+class FlatTerrain extends TerrainField {
+  constructor() {
+    super();
+    this.airports = [flatAirport()];
+  }
+
+  heightRaw(): number {
+    return 0;
+  }
+
+  height(): number {
+    return 0;
+  }
+
+  reseed(): void {
+    this.airports = [flatAirport()];
+  }
+
+  treeSeed(): [number, number] {
+    return [0, 0];
+  }
+}
+
+function flatSim(): Simulation {
+  const sim = new Simulation(new FlatTerrain());
+  sim.mode = 'free';
+  sim.spawnPlane();
+  parkFar(sim);
+  calm(sim);
+  return sim;
 }
 
 describe('Simulation headless loop', () => {
@@ -84,6 +131,25 @@ describe('Simulation headless loop', () => {
     expect(Math.abs(p.pitch)).toBeLessThan(0.05);
     expect(angleDiff(p.yaw, yaw0)).toBeLessThan(0.05);
     expect(p.y).toBeCloseTo(p.groundHeight() + RIDE_H, 1);
+  });
+
+  test('full throttle takeoff on flat terrain lifts off', () => {
+    const sim = flatSim();
+    const p = sim.plane;
+    let lifted = false;
+    for (let i = 0; i < 900; i++) {
+      sim.step(1 / 60, { throttleHold: 1, pitch: p.v > 45 ? 0.6 : 0 });
+      if (sim.ground.phase === 'airborne') {
+        lifted = true;
+        break;
+      }
+    }
+    const evs = sim.drainEvents();
+    expect(lifted).toBe(true);
+    expect(evs.some((e) => e.type === 'liftoff')).toBe(true);
+    expect(p.v).toBeGreaterThanOrEqual(LIFTOFF);
+    for (let i = 0; i < 60; i++) sim.step(1 / 60, { throttleHold: 1, pitch: 0.4 });
+    expect(p.y).toBeGreaterThan(p.groundHeight() + RIDE_H);
   });
 
   test('a hard off-runway impact crashes and respawns in free mode', () => {

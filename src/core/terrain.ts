@@ -1,5 +1,6 @@
-import { clamp, fbm } from './noise.ts';
-import type { Vec3 } from './types.ts';
+import { type Airport, flattenHeight, placeAirports } from './airport.ts';
+import { clamp, fbm, fbmRidge } from './noise.ts';
+import type { Vec2, Vec3 } from './types.ts';
 
 const BANDS: [number, [number, number, number]][] = [
   [0, [196, 186, 130]],
@@ -35,4 +36,63 @@ export function waterDeep(): Vec3 {
 
 export function waterShallow(): Vec3 {
   return [58, 132, 178];
+}
+
+export abstract class TerrainField {
+  airports: Airport[] = [];
+
+  abstract heightRaw(x: number, z: number): number;
+  abstract height(x: number, z: number): number;
+  abstract reseed(rand?: () => number): void;
+  abstract treeSeed(): Vec2;
+}
+
+export class TerrainFieldFbm extends TerrainField {
+  ox: number;
+  oz: number;
+  hscale: number;
+  tx: number;
+  tz: number;
+
+  constructor(rand: () => number = Math.random) {
+    super();
+    this.ox = rand() * 4000;
+    this.oz = rand() * 4000;
+    this.hscale = 0.9 + rand() * 0.3;
+    this.tx = rand() * 1000;
+    this.tz = rand() * 1000;
+    this.airports = placeAirports((x, z) => this.heightRaw(x, z), rand);
+  }
+
+  reseed(rand: () => number = Math.random): void {
+    this.ox = rand() * 4000;
+    this.oz = rand() * 4000;
+    this.hscale = 0.9 + rand() * 0.3;
+    this.tx = rand() * 1000;
+    this.tz = rand() * 1000;
+    this.airports = placeAirports((x, z) => this.heightRaw(x, z), rand);
+  }
+
+  treeSeed(): Vec2 {
+    return [this.tx, this.tz];
+  }
+
+  heightRaw(x: number, z: number): number {
+    const s = 0.00055;
+    const wx = (x + this.ox) * s + 13.7,
+      wz = (z + this.oz) * s + 7.3;
+    const w1 = fbm(wx * 0.7 + 3.1, wz * 0.7 + 9.7) - 0.5;
+    const w2 = fbm(wx * 0.7 + 27.3, wz * 0.7 + 2.9) - 0.5;
+    const px = wx + w1 * 0.9,
+      pz = wz + w2 * 0.9;
+    const cont = fbm(px * 0.45 + 1.3, pz * 0.45 + 5.1);
+    const ridge = fbmRidge(px * 1.5 + 40.2, pz * 1.5 + 63.8);
+    const detail = fbm(px * 6 + 11.1, pz * 6 + 31.7);
+    const mtn = Math.max(0, cont - 0.42) * 2.2;
+    return (cont * 260 + ridge * (120 + mtn * 880) + detail * 24 * (0.4 + mtn) - 130) * this.hscale;
+  }
+
+  height(x: number, z: number): number {
+    return flattenHeight(this.airports, x, z, this.heightRaw(x, z));
+  }
 }

@@ -171,7 +171,8 @@ EXTRA INSTRUCTIONS
     landed state and crash/grading from the events.
     FIX: spawned/taxiing planes no longer weathervane or trim off the runway;
     ground aero yaw/roll/pitch moments are suppressed and GroundHandling levels
-    the attitude while on the ground.
+    the attitude while on the ground. Ground roll friction was reduced so a
+    full-throttle takeoff can reach rotation speed on a flat runway.
 
 ====================================================================
 5. CONTROLS AND INPUT
@@ -224,3 +225,6 @@ EXTRA INSTRUCTIONS
     the queue after each step and maps events to audio/particles/HUD state.
     tests/sim.test.ts runs the loop headless (spawn, touchdown grading,
     bounce, crash+respawn, rings, xc checkpoints, stall, finish).
+[x] 8.6 TerrainField abstraction (core/terrain.ts)
+    DONE: TerrainField is an abstract base class; TerrainFieldFbm holds the
+    FBM height implementation; tests use FlatTerrain for flat-takeoff checks.

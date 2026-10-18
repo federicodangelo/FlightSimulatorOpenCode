@@ -6,9 +6,9 @@ import { GroundHandling, RIDE_H } from './ground.ts';
 import { applyTurbulence } from './input.ts';
 import { detectTouchdown, gradeLanding, type LandingResult, PatternTracker } from './landing.ts';
 import { type NavReadout, navReadout, nearestAirport } from './nav.ts';
-import type { TerrainField } from './noise.ts';
 import { Plane } from './plane.ts';
 import { Scoring } from './scoring.ts';
+import type { TerrainField } from './terrain.ts';
 import type { InputState, Mode } from './types.ts';
 import { World } from './world.ts';
 
@@ -310,7 +310,7 @@ export class Simulation {
     const ev = this.ground.update(this.plane, dt, this.terrain.airports);
     this.landed = this.ground.phase === 'onGround';
     if (this.landed) {
-      const dec = Math.min(1, ((12 + this.plane.v * 0.35) * dt) / Math.max(this.plane.v, 1));
+      const dec = Math.min(1, ((0.6 + this.plane.v * 0.015) * dt) / Math.max(this.plane.v, 1));
       this.plane.vx *= 1 - dec;
       this.plane.vz *= 1 - dec;
     }

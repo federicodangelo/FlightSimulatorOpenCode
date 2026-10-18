@@ -1,8 +1,8 @@
 import { nearAirport } from './airport.ts';
-import type { TerrainField } from './noise.ts';
 import type { Plane } from './plane.ts';
 import { crossesRing, RING_PTS } from './rings.ts';
 import { RingSpawner } from './spawn.ts';
+import type { TerrainField } from './terrain.ts';
 import type { Cloud, Flock, FogBank, RainZone, Ring } from './types.ts';
 import { Weather } from './weather.ts';
 

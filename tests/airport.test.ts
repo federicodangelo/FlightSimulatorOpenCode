@@ -9,9 +9,9 @@ import {
   runwayNumbers,
   rwyLocal,
 } from '../src/core/airport.ts';
-import { TerrainField } from '../src/core/noise.ts';
 import { Plane } from '../src/core/plane.ts';
 import { RingSpawner } from '../src/core/spawn.ts';
+import { TerrainFieldFbm } from '../src/core/terrain.ts';
 import type { Ring } from '../src/core/types.ts';
 
 function lcg(seed: number): () => number {
@@ -151,9 +151,9 @@ describe('runway geometry', () => {
   });
 });
 
-describe('TerrainField airport integration', () => {
+describe('TerrainFieldFbm airport integration', () => {
   test('height is flattened over every pad', () => {
-    const f = new TerrainField(lcg(42));
+    const f = new TerrainFieldFbm(lcg(42));
     for (const a of f.airports) {
       expect(f.height(a.x, a.z)).toBe(a.padH);
       expect(f.heightRaw(a.x, a.z)).toBe(a.padH);
@@ -161,15 +161,15 @@ describe('TerrainField airport integration', () => {
   });
 
   test('same seed places the same airports', () => {
-    const a = new TerrainField(lcg(5));
-    const b = new TerrainField(lcg(5));
+    const a = new TerrainFieldFbm(lcg(5));
+    const b = new TerrainFieldFbm(lcg(5));
     expect(a.airports).toEqual(b.airports);
   });
 
   test('reseed replaces the airport set', () => {
-    const f = new TerrainField(lcg(7));
+    const f = new TerrainFieldFbm(lcg(7));
     f.reseed(lcg(1234));
-    const g = new TerrainField(lcg(1234));
+    const g = new TerrainFieldFbm(lcg(1234));
     expect(f.airports).toEqual(g.airports);
   });
 });

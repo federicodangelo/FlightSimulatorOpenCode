@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { TerrainField } from '../src/core/noise.ts';
 import { Plane } from '../src/core/plane.ts';
+import { TerrainFieldFbm } from '../src/core/terrain.ts';
 import type { Ring } from '../src/core/types.ts';
 import { World } from '../src/core/world.ts';
 
 const flat = () => 0;
-const terrain = () => new TerrainField(() => 0.5);
+const terrain = () => new TerrainFieldFbm(() => 0.5);
 
 function makeRing(over: Partial<Ring> = {}): Ring {
   return {

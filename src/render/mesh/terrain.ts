@@ -1,6 +1,7 @@
 import { nearAirport } from '../../core/airport.ts';
-import { dot, hash, norm, type TerrainField } from '../../core/noise.ts';
+import { dot, hash, norm } from '../../core/noise.ts';
 import type { Plane } from '../../core/plane.ts';
+import type { TerrainField } from '../../core/terrain.ts';
 import { terrainColor } from '../../core/terrain.ts';
 import type { Vec3 } from '../../core/types.ts';
 import type { World } from '../../core/world.ts';
