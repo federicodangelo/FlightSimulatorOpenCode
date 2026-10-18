@@ -103,41 +103,42 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const trimColor = Math.abs(plane.trim) > 0.02 ? '#ffd24d' : '#7fd4ff';
   const pitchDeg = (plane.pitch * 180) / Math.PI;
   const rollDeg = (plane.roll * 180) / Math.PI;
-  const brake = game.keymap.brake.some((k) => !!game.input.keys[k]);
+  const brake = game.keymap.brake.some((k) => !!game.input.keys[k]) || !!game.gpState?.brake;
+  const gp = game.gpActive;
   const direct =
     game.directTo != null ? (game.terrain.airports[game.directTo]?.code ?? 'NONE') : 'NONE';
   const rows: { label: string; key: string; value: string; color?: string | undefined }[] = [
     {
       label: 'PITCH',
-      key: '\u2191/\u2193',
+      key: gp ? 'LY' : '\u2191/\u2193',
       value: `${pitchDeg >= 0 ? '+' : ''}${pitchDeg.toFixed(1)}\u00b0`,
     },
     {
       label: 'ROLL',
-      key: '\u2190/\u2192',
+      key: gp ? 'LS' : '\u2190/\u2192',
       value: `${rollDeg >= 0 ? '+' : ''}${rollDeg.toFixed(1)}\u00b0`,
     },
-    { label: 'RUDD', key: 'A/D', value: plane.rud.toFixed(2) },
-    { label: 'GEAR', key: 'G', value: gearText, color: gearColor },
-    { label: 'FLAP', key: 'F', value: String(plane.flapDetent), color: flapColor },
+    { label: 'RUDD', key: gp ? 'RX' : 'A/D', value: plane.rud.toFixed(2) },
+    { label: 'GEAR', key: gp ? 'A' : 'G', value: gearText, color: gearColor },
+    { label: 'FLAP', key: gp ? 'B' : 'F', value: String(plane.flapDetent), color: flapColor },
     {
       label: 'TRIM',
-      key: ',/. T',
+      key: gp ? 'LB/RB' : ',/. T',
       value: `${trimDeg >= 0 ? '+' : ''}${trimDeg.toFixed(1)}\u00b0`,
       color: trimColor,
     },
     {
       label: 'BRK',
-      key: 'B/SPC',
+      key: gp ? 'Y' : 'B/SPC',
       value: brake ? 'ON' : 'OFF',
       color: brake ? '#7fff9f' : undefined,
     },
     {
       label: 'CAM',
-      key: 'C',
+      key: gp ? '\u2014' : 'C',
       value: game.renderer.viewMode === 'cockpit' ? 'COCKPIT' : 'CHASE',
     },
-    { label: 'NAV', key: 'TAB', value: direct },
+    { label: 'NAV', key: gp ? '\u2014' : 'TAB', value: direct },
   ];
   const panelY = 162;
   const panelH = 34 + rows.length * 16;
