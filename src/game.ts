@@ -463,6 +463,7 @@ export class Game {
       this.over ||
       this.settingsOpen;
     if (menu) {
+      this.ui.navActive = true;
       if (b === 12) this.ui.navFocus = Math.max(0, this.ui.navFocus - 1);
       else if (b === 13)
         this.ui.navFocus = Math.min(this.ui.navRects.length - 1, Math.max(0, this.ui.navFocus) + 1);

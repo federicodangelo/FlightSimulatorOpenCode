@@ -144,6 +144,7 @@ export class UI {
   hoverAny = false;
   modeOpen = false;
   modal = false;
+  navActive = false;
   navFocus = -1;
   navRects: { x: number; y: number; w: number; h: number }[] = [];
   private clicked = false;
@@ -152,6 +153,7 @@ export class UI {
     window.addEventListener('mousemove', (e) => {
       this.mx = e.clientX;
       this.my = e.clientY;
+      this.navActive = false;
     });
     window.addEventListener('click', () => {
       this.clicked = true;
@@ -163,6 +165,7 @@ export class UI {
         if (t) {
           this.mx = t.clientX;
           this.my = t.clientY;
+          this.navActive = false;
         }
       },
       { passive: true },
@@ -278,9 +281,8 @@ function button(
   const x = cx - BW / 2;
   const idx = ui.navRects.length;
   ui.navRects.push({ x, y, w: BW, h: BH });
-  const hov =
-    !ui.modal &&
-    (ui.navFocus === idx || (ui.mx >= x && ui.mx <= x + BW && ui.my >= y && ui.my <= y + BH));
+  const mouseHov = ui.mx >= x && ui.mx <= x + BW && ui.my >= y && ui.my <= y + BH;
+  const hov = !ui.modal && (ui.navActive ? ui.navFocus === idx : mouseHov);
   if (hov) ui.hoverAny = true;
   rr(ctx, x, y, BW, BH, 9);
   if (primary) {
@@ -295,8 +297,15 @@ function button(
     ctx.fillStyle = g;
     ctx.fill();
     ctx.strokeStyle = '#4aa3e0';
+  } else if (hov) {
+    const g = ctx.createLinearGradient(0, y, 0, y + BH);
+    g.addColorStop(0, '#3b92de');
+    g.addColorStop(1, '#24689f');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = '#4aa3e0';
   } else {
-    ctx.fillStyle = hov ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.18)';
   }
@@ -401,7 +410,14 @@ function drawDropdownToggle(
 ) {
   const x = cx - BW / 2;
   rr(ctx, x, y, BW, BH, 9);
-  ctx.fillStyle = hov || open ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
+  if (hov || open) {
+    const g = ctx.createLinearGradient(0, y, 0, y + BH);
+    g.addColorStop(0, '#3b92de');
+    g.addColorStop(1, '#24689f');
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+  }
   ctx.fill();
   ctx.strokeStyle = open ? '#4aa3e0' : 'rgba(255,255,255,0.18)';
   ctx.lineWidth = 1;
@@ -428,12 +444,12 @@ function drawDropdownToggle(
 
 function drawDropdownOptions(
   ctx: CanvasRenderingContext2D,
-  ui: UI,
   cx: number,
   toggleY: number,
   options: [Mode, string, string][],
   selected: Mode,
   H: number,
+  hovs: boolean[],
 ) {
   const x = cx - BW / 2;
   const rects = optionRects(toggleY, options.length, H);
@@ -452,15 +468,15 @@ function drawDropdownOptions(
   ctx.stroke();
 
   let oy = rects.start;
+  let i = 0;
   for (const [m, name] of options) {
-    const hov = ui.mx >= x && ui.mx <= x + BW && ui.my >= oy && ui.my <= oy + BH;
-    if (hov) ui.hoverAny = true;
+    const hov = hovs[i++];
     rr(ctx, x, oy, BW, BH, 8);
     ctx.fillStyle =
       m === selected
         ? 'rgba(47,128,200,0.55)'
         : hov
-          ? 'rgba(255,255,255,0.16)'
+          ? 'rgba(47,128,200,0.45)'
           : 'rgba(12,18,28,0.98)';
     ctx.fill();
     if (m === selected) {
@@ -495,12 +511,11 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
 
   const toggleY = y;
   const toggleX = cx - BW / 2;
-  const toggleHov =
-    !ui.modal &&
-    ui.mx >= toggleX &&
-    ui.mx <= toggleX + BW &&
-    ui.my >= toggleY &&
-    ui.my <= toggleY + BH;
+  const toggleIdx = ui.navRects.length;
+  ui.navRects.push({ x: toggleX, y: toggleY, w: BW, h: BH });
+  const toggleMouse =
+    ui.mx >= toggleX && ui.mx <= toggleX + BW && ui.my >= toggleY && ui.my <= toggleY + BH;
+  const toggleHov = !ui.modal && (ui.navActive ? ui.navFocus === toggleIdx : toggleMouse);
   if (toggleHov) ui.hoverAny = true;
   const selectedMode = MODES.find((mm) => mm[0] === g.mode);
   drawDropdownToggle(
@@ -513,6 +528,7 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
   );
 
   let picked: Mode | undefined;
+  const optHovs: boolean[] = [];
   if (wasOpen) {
     ui.modal = true;
     if (toggleHov && ui.takeClick()) {
@@ -522,7 +538,11 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
       let oy = rects.start;
       let hit = false;
       for (const [m] of MODES) {
-        const ohov = ui.mx >= toggleX && ui.mx <= toggleX + BW && ui.my >= oy && ui.my <= oy + BH;
+        const oIdx = ui.navRects.length;
+        ui.navRects.push({ x: toggleX, y: oy, w: BW, h: BH });
+        const oMouse = ui.mx >= toggleX && ui.mx <= toggleX + BW && ui.my >= oy && ui.my <= oy + BH;
+        const ohov = ui.navActive ? ui.navFocus === oIdx : oMouse;
+        optHovs.push(ohov);
         if (ohov) {
           ui.hoverAny = true;
           hit = true;
@@ -569,7 +589,7 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
     g.openSettings();
   }
   ui.modal = false;
-  if (ui.modeOpen) drawDropdownOptions(ctx, ui, cx, toggleY, MODES, g.mode, H);
+  if (ui.modeOpen) drawDropdownOptions(ctx, cx, toggleY, MODES, g.mode, H, optHovs);
 }
 
 function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
@@ -694,10 +714,13 @@ function bindsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
   const rx = cx - w / 2 + PAD;
   const rw = w - PAD * 2;
   for (const a of KEY_ACTIONS) {
-    const hov = !ui.modal && ui.mx >= rx && ui.mx <= rx + rw && ui.my >= y && ui.my <= y + rowH - 4;
+    const rIdx = ui.navRects.length;
+    ui.navRects.push({ x: rx, y, w: rw, h: rowH - 4 });
+    const rMouse = ui.mx >= rx && ui.mx <= rx + rw && ui.my >= y && ui.my <= y + rowH - 4;
+    const hov = !ui.modal && (ui.navActive ? ui.navFocus === rIdx : rMouse);
     if (hov) ui.hoverAny = true;
     if (hov || g.bindAction === a) {
-      ctx.fillStyle = g.bindAction === a ? 'rgba(255,210,77,0.12)' : 'rgba(255,255,255,0.07)';
+      ctx.fillStyle = g.bindAction === a ? 'rgba(255,210,77,0.12)' : 'rgba(47,128,200,0.4)';
       rr(ctx, rx, y, rw, rowH - 4, 6);
       ctx.fill();
     }
