@@ -17,6 +17,9 @@ const KKEEL = 0.03;
 const KWV = 0.5;
 const KADV = 0.12;
 const GE_RANGE = 6;
+const VLO = 100;
+const FLAPVMO = 90;
+const TRIMRATE = 0.12;
 
 export function liftCoef(alpha: number, flap: number): number {
   const cl0 = 0.3 + 0.55 * flap;
@@ -49,6 +52,8 @@ export class Plane {
   rud = 0;
   flap = 0;
   gear = 1;
+  gearCmd = 1;
+  flapDetent = 0;
   trim = TRIM0;
   wind: Vec3 = [0, 0, 0];
   F: Vec3 = [0, 0, 1];
@@ -77,6 +82,8 @@ export class Plane {
     this.rud = 0;
     this.flap = 0;
     this.gear = 1;
+    this.gearCmd = 1;
+    this.flapDetent = 0;
     this.trim = TRIM0;
     this.gLoad = 1;
     this.beta = 0;
@@ -102,6 +109,8 @@ export class Plane {
     this.rud = 0;
     this.flap = 0;
     this.gear = 1;
+    this.gearCmd = 1;
+    this.flapDetent = 0;
     this.trim = TRIM0;
     this.gLoad = 1;
     this.beta = 0;
@@ -167,9 +176,16 @@ export class Plane {
     this.elev += ((input.pitch || 0) - this.elev) * sk;
     this.ail += ((input.roll || 0) - this.ail) * sk;
     this.rud += ((input.rudder || 0) - this.rud) * sk;
-    const gearT = this.v < 75 ? 1 : 0;
+    if (input.trimUp) this.trim += TRIMRATE * dt;
+    if (input.trimDown) this.trim -= TRIMRATE * dt;
+    this.trim = clamp(this.trim, -0.12, 0.3);
+    if (input.gearSet != null && !(input.gearSet === 0 && v > VLO)) this.gearCmd = input.gearSet;
+    if (v < 65) this.gearCmd = 1;
+    if (input.flapSet != null) this.flapDetent = clamp(Math.round(input.flapSet), 0, 2);
+    if (v > FLAPVMO) this.flapDetent = 0;
+    const gearT = this.gearCmd;
+    const flapT = this.flapDetent / 2;
     this.gear += (gearT - this.gear) * Math.min(1, 0.7 * dt);
-    const flapT = this.gear > 0.5 && this.v < 60 ? 1 : 0;
     this.flap += (flapT - this.flap) * Math.min(1, 0.5 * dt);
 
     const aoaOver = Math.max(0, Math.abs(alpha) - AOACRIT);
@@ -184,13 +200,17 @@ export class Plane {
     const p = (input.pitch || 0) * 1.15 * auth + stab + (input.turbPitch || 0) + noseDrop;
     const q = (input.roll || 0) * 2.1 * auth + (input.turbRoll || 0) + wingDrop;
     const turn = (9.8 * -R[1]) / Math.max(v, 25);
+    const gh = Math.max(this.height(this.x, this.z), 0);
+    const onGround = this.y <= gh + 0.9;
+    const gs = Math.hypot(this.vx, this.vz);
+    const steer = onGround ? this.rud * 0.6 * Math.min(1, gs / 25) : 0;
     const rudd = (input.rudder || 0) * 0.55;
     const wv = KWV * beta * auth;
     const adv = -KADV * this.ail * auth;
 
-    const wx = -p * R[0] - q * F[0] + (rudd + wv + adv) * U[0];
-    const wy = -p * R[1] - q * F[1] + (rudd + wv + adv) * U[1] + turn;
-    const wz = -p * R[2] - q * F[2] + (rudd + wv + adv) * U[2];
+    const wx = -p * R[0] - q * F[0] + (rudd + wv + adv + steer) * U[0];
+    const wy = -p * R[1] - q * F[1] + (rudd + wv + adv + steer) * U[1] + turn;
+    const wz = -p * R[2] - q * F[2] + (rudd + wv + adv + steer) * U[2];
 
     this.F = this._rot(F, wx, wy, wz, dt);
     this.R = this._rot(R, wx, wy, wz, dt);
@@ -210,6 +230,11 @@ export class Plane {
     this.vy += (F[1] * thrust - avy * inv * drag + U[1] * lift + R[1] * keel - G) * dt;
     this.vz += (F[2] * thrust - avz * inv * drag + U[2] * lift + R[2] * keel) * dt;
     this.vy -= 0.02 * this.vy * dt;
+    if (input.brake && onGround) {
+      const bf = Math.min(1, 2.5 * dt);
+      this.vx -= this.vx * bf;
+      this.vz -= this.vz * bf;
+    }
 
     this.propAngle += (8 + this.throttle * 55) * dt;
 

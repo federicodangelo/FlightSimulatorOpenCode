@@ -11,6 +11,11 @@ export interface InputState {
   rudder?: number;
   turbPitch?: number;
   turbRoll?: number;
+  trimUp?: boolean;
+  trimDown?: boolean;
+  gearSet?: number;
+  flapSet?: number;
+  brake?: boolean;
 }
 
 export interface Ring {

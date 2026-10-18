@@ -452,7 +452,8 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.font = '12.5px Consolas, monospace';
   const alpha = game.helpTimer > 0 ? 0.9 : 0.35;
   const lines = [
-    'W/S throttle   Arrows pitch/roll   A/D rudder   C camera',
+    'W/S throttle   Arrows pitch/roll   A/D rudder   G gear   F flaps',
+    ',/. trim   SPACE brakes   C camera',
     game.mode === 'rings'
       ? 'Rings   TAB direct-to   ESC pause   R reset'
       : 'TAB direct-to   ESC pause   R reset',

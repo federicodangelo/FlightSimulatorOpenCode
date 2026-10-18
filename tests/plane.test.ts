@@ -258,13 +258,13 @@ describe('Plane control surfaces', () => {
     expect(Math.abs(p.rud)).toBeLessThan(0.05);
   });
 
-  test('gear extends when slow, retracts when fast', () => {
+  test('gear retracts when commanded, auto-extends when slow', () => {
     const p = new Plane(flat);
     p.trim = -0.02;
     p.vx = 0;
     p.vy = 0;
-    p.vz = 110;
-    for (let i = 0; i < 200; i++) p.update(0.05, {});
+    p.vz = 95;
+    for (let i = 0; i < 200; i++) p.update(0.05, { gearSet: 0 });
     expect(p.gear).toBeLessThan(0.1);
     p.vx = 0;
     p.vy = 0;
@@ -274,24 +274,90 @@ describe('Plane control surfaces', () => {
     expect(p.gear).toBeGreaterThan(0.9);
   });
 
-  test('flaps deploy only with gear down and slow speed', () => {
+  test('gear cannot be retracted above VLO', () => {
+    const p = new Plane(flat);
+    p.trim = -0.05;
+    p.vx = 0;
+    p.vy = 0;
+    p.vz = 115;
+    for (let i = 0; i < 40; i++) p.update(0.05, { gearSet: 0 });
+    expect(p.gearCmd).toBe(1);
+    expect(p.gear).toBeGreaterThan(0.9);
+  });
+
+  test('flap detents follow commands and overspeed clears them', () => {
     const p = new Plane(flat);
     p.trim = -0.02;
     p.vx = 0;
     p.vy = 0;
     p.vz = 110;
-    for (let i = 0; i < 300; i++) p.update(0.05, {});
+    for (let i = 0; i < 200; i++) p.update(0.05, { flapSet: 2 });
     expect(p.flap).toBeLessThan(0.05);
     p.vx = 0;
     p.vy = 0;
-    p.vz = 45;
+    p.vz = 55;
     p.throttle = 0;
     for (let i = 0; i < 400; i++) {
+      p.update(0.05, { flapSet: 1 });
+      p.vx = 0;
+      p.vy = 0;
+      p.vz = 55;
+    }
+    expect(p.flap).toBeCloseTo(0.5, 1);
+    p.vx = 0;
+    p.vy = 0;
+    p.vz = 95;
+    p.throttle = 1;
+    for (let i = 0; i < 200; i++) {
       p.update(0.05, {});
       p.vx = 0;
       p.vy = 0;
-      p.vz = 45;
+      p.vz = 95;
     }
-    expect(p.flap).toBeGreaterThan(0.9);
+    expect(p.flap).toBeLessThan(0.05);
+  });
+
+  test('flaps lower the 1g stall speed reference', () => {
+    const run = (flap: number) => {
+      const p = new Plane(flat);
+      p.trim = AOACRIT;
+      for (let i = 0; i < 4000; i++) {
+        p.gear = 0;
+        p.flap = flap;
+        p.update(0.02, { throttleHold: 0 });
+      }
+      return p.v;
+    };
+    expect(run(1)).toBeLessThan(run(0) - 5);
+  });
+
+  test('pitch trim moves the neutral stick point', () => {
+    const p = new Plane(flat);
+    const t0 = p.trim;
+    settle(p, { trimUp: true }, 100, 0.02, true);
+    expect(p.trim).toBeGreaterThan(t0);
+    settle(p, { trimDown: true }, 400, 0.02, true);
+    expect(p.trim).toBeLessThan(t0);
+    expect(p.trim).toBeGreaterThanOrEqual(-0.12);
+    settle(p, { trimUp: true }, 400, 0.02, true);
+    expect(p.trim).toBeLessThanOrEqual(0.3);
+  });
+
+  test('wheel brakes slow the plane on the ground', () => {
+    const p = new Plane(flat);
+    p.place(0, 0.4, 0, 0, 30, 0);
+    settle(p, { brake: true }, 100, 0.02, true);
+    expect(Math.hypot(p.vx, p.vz)).toBeLessThan(5);
+    const q = new Plane(flat);
+    q.place(0, 0.4, 0, 0, 30, 0);
+    settle(q, {}, 100, 0.02, true);
+    expect(Math.hypot(q.vx, q.vz)).toBeGreaterThan(15);
+  });
+
+  test('rudder steers the nose while taxiing', () => {
+    const p = new Plane(flat);
+    p.place(0, 0.4, 0, 0, 20, 0.2);
+    settle(p, { rudder: 1 }, 100, 0.02, true);
+    expect(Math.abs(p.yaw)).toBeGreaterThan(0.1);
   });
 });

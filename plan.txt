@@ -138,12 +138,19 @@ EXTRA INSTRUCTIONS
     zoom climbs and dives exchange KE/PE without hacks; ground effect
     ramps lift +22% and cuts induced drag 35% linearly with agl inside
     GE_RANGE=6 m (~1 wingspan), fading to zero above the band.
-[ ] 4.4 Control surfaces
+[x] 4.4 Control surfaces
     - Trim (pitch trim, key or slider) — stabilizes out-of-trim forces.
     - Flaps (2-3 detents): +lift, +drag, lower stall speed; animate mesh.
     - Landing gear (retractable): +drag down, gear-down speed limit.
     - Wheel brakes on ground; steering while taxiing.
     - Prop pitch / constant-speed prop (optional, advanced).
+    DONE: trim via , / . keys (trimUp/trimDown, clamped, feeds stab term);
+    flaps via F key cycling 3 detents (flapSet 0..2 -> flap 0/0.5/1,
+    overspeed >90 clears, mesh+cockpit already animate plane.flap);
+    gear via G key (gearSet, retract blocked above VLO=100, auto-extend
+    below 65); wheel brakes (SPACE/Shift) slow the plane when on ground;
+    rudder steers nose while taxiing (steer term gated on ground+speed).
+    Skipped: constant-speed prop (optional).
 [ ] 4.5 Mass, inertia and rotation rates
     - Angular momentum, roll/pitch/yaw rate limits, load factor (G).
 [ ] 4.6 Ground handling
