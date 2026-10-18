@@ -158,9 +158,17 @@ EXTRA INSTRUCTIONS
     commands clamp at PMAX/QMAX/RMAX * sqrt(auth) so authority scales
     with airspeed; gLoad (= lift/G) is shown on the HUD panel with
     amber/red warning colors.
-[ ] 4.6 Ground handling
+[x] 4.6 Ground handling
     - Touchdown state machine: airborne / on-ground / crashed.
     - Bounce, strut damping, tail-strike, over-speed blow-over.
+    DONE: core/ground.ts GroundHandling owns the phase machine;
+    touchdown on strip with sink <= 6.5 and bank <= 0.6 -> onGround,
+    firm sink (>2.2) bounces (vy = 0.35*sink, strut compression),
+    off-strip / hard sink / heavy bank / nose-up tail-strike crash;
+    on ground: strut keeps the plane at ride height over terrain steps,
+    wing-dip crash, liftoff above rotation speed with back stick,
+    blow-over liftoff when overspeed with elevator up; game.ts drives
+    landed state and crash/grading from the events.
 
 ====================================================================
 5. CONTROLS AND INPUT

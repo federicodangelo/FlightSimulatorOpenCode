@@ -2,6 +2,7 @@ import { type Airport, rwyFrame } from './core/airport.ts';
 import { demoInput } from './core/autopilot.ts';
 import { Fuel } from './core/fuel.ts';
 import { FlightFx } from './core/fx.ts';
+import { GroundHandling, RIDE_H } from './core/ground.ts';
 import { applyTurbulence, mapKeys } from './core/input.ts';
 import {
   detectTouchdown,
@@ -37,6 +38,7 @@ export class Game {
   world: World;
   scoring: Scoring;
   fx = new FlightFx();
+  ground = new GroundHandling();
   input = new KeyInput();
   state: GameState = 'menu';
   mode: Mode = 'rings';
@@ -286,6 +288,7 @@ export class Game {
 
   spawnPlane(): void {
     const aps = this.terrain.airports;
+    this.ground.reset();
     this.landed = false;
     if (aps.length === 0) {
       this.plane.reset();
@@ -295,13 +298,14 @@ export class Game {
     const al = -a.len / 2 + 30;
     this.plane.place(
       a.x + Math.sin(a.hdg) * al,
-      a.padH + 3.2,
+      a.padH + RIDE_H,
       a.z + Math.cos(a.hdg) * al,
       a.hdg,
       0,
       0,
     );
     this.landed = true;
+    this.ground.phase = 'onGround';
   }
 
   startFlight() {
@@ -411,6 +415,7 @@ export class Game {
   }
 
   crash() {
+    this.ground.phase = 'crashed';
     this.audio.crash();
     this.audio.silenceEngine();
     if (this.terrain.height(this.plane.x, this.plane.z) < 0)
@@ -546,32 +551,29 @@ export class Game {
         this.stallTimer = 0;
       }
       this.audio.setEngine(this.plane.v, this.plane.throttle);
-      const g = this.plane.groundHeight();
+      const ev = this.ground.update(this.plane, dt, this.terrain.airports);
+      this.landed = this.ground.phase === 'onGround';
       if (this.landed) {
         const dec = Math.min(1, ((12 + this.plane.v * 0.35) * dt) / Math.max(this.plane.v, 1));
         this.plane.vx *= 1 - dec;
         this.plane.vz *= 1 - dec;
-        if (this.plane.y > g + 12) this.landed = false;
-        else {
-          if (this.plane.y < g + 3.2) this.plane.y = g + 3.2;
-          if (this.plane.F[1] < 0) {
-            this.plane.F[1] = 0;
-            this.plane.axes();
-          }
-        }
-      } else if (this.plane.y < g + 3) {
-        const td = detectTouchdown(this.plane, this.terrain.airports);
-        const res = td ? gradeLanding(td) : null;
-        if (res && !res.crash) {
-          this.landed = true;
-          this.lastLanding = res;
-          this.landTimer = 6;
-          this.landings++;
-          this.scoring.addBonus(res.pts);
-          this.pattern.reset();
-          this.audio.ring();
-        } else {
+      }
+      if (ev) {
+        if (ev.type === 'crash') {
           this.crash();
+        } else if (ev.type === 'touchdown') {
+          const td = detectTouchdown(this.plane, this.terrain.airports);
+          const res = td ? gradeLanding(td) : null;
+          if (res) {
+            this.lastLanding = res;
+            this.landTimer = 6;
+            this.landings++;
+            this.scoring.addBonus(res.pts);
+            this.pattern.reset();
+            this.audio.ring();
+          }
+        } else if (ev.type === 'bounce') {
+          this.renderer.shake = Math.max(this.renderer.shake, 0.4);
         }
       }
       if (!this.crashed) {
