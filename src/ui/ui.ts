@@ -276,7 +276,6 @@ function button(
   cx: number,
   y: number,
   label: string,
-  primary = false,
 ): boolean {
   const x = cx - BW / 2;
   const idx = ui.navRects.length;
@@ -285,19 +284,7 @@ function button(
   const hov = !ui.modal && (ui.navActive ? ui.navFocus === idx : mouseHov);
   if (hov) ui.hoverAny = true;
   rr(ctx, x, y, BW, BH, 9);
-  if (primary) {
-    const g = ctx.createLinearGradient(0, y, 0, y + BH);
-    if (hov) {
-      g.addColorStop(0, '#3b92de');
-      g.addColorStop(1, '#24689f');
-    } else {
-      g.addColorStop(0, '#2f80c8');
-      g.addColorStop(1, '#1c5a90');
-    }
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.strokeStyle = '#4aa3e0';
-  } else if (hov) {
+  if (hov) {
     const g = ctx.createLinearGradient(0, y, 0, y + BH);
     g.addColorStop(0, '#3b92de');
     g.addColorStop(1, '#24689f');
@@ -572,7 +559,7 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
   const desc = MODES.find((mm) => mm[0] === g.mode);
   tag(ctx, desc ? desc[2] : '', cx, y + 14);
   y += 36;
-  if (button(ctx, ui, cx, y, 'Start Flight', true)) {
+  if (button(ctx, ui, cx, y, 'Start Flight')) {
     g.audio.init();
     g.audio.click();
     g.startFlight();
@@ -601,7 +588,7 @@ function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
   let y = cy - panelH / 2 + VPAD;
   title(ctx, 'Paused', cx, y + 26, true, false);
   y += 50;
-  if (button(ctx, ui, cx, y, 'Resume', true)) {
+  if (button(ctx, ui, cx, y, 'Resume')) {
     g.audio.click();
     g.resume();
   }
@@ -686,7 +673,7 @@ function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number,
     g.openBinds();
   }
   y += BH + GAP;
-  if (button(ctx, ui, cx, y, 'Back', true)) {
+  if (button(ctx, ui, cx, y, 'Back')) {
     g.audio.click();
     g.closeSettings();
   }
@@ -749,7 +736,7 @@ function bindsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
     g.resetKeymap();
   }
   y += BH + GAP;
-  if (button(ctx, ui, cx, y, 'Back', true)) {
+  if (button(ctx, ui, cx, y, 'Back')) {
     g.audio.click();
     g.closeBinds();
   }
@@ -780,7 +767,7 @@ function crashMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
     y + 14,
   );
   y += 36;
-  if (button(ctx, ui, cx, y, 'Restart', true)) {
+  if (button(ctx, ui, cx, y, 'Restart')) {
     g.audio.click();
     g.restart();
   }
