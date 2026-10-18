@@ -131,6 +131,12 @@ describe('gamepadType', () => {
     expect(gamepadType('Gamepad (vendor-0x054c product-0x09cc)')).toBe('ps');
   });
 
+  test('bare vendor ids without 0x prefix are detected', () => {
+    expect(gamepadType('Wireless Controller (vendor-054c&product-09cc)')).toBe('ps');
+    expect(gamepadType('Xbox One Controller (vendor-045e&product-02fd)')).toBe('xbox');
+    expect(gamepadType('Pro Controller (057e-2009)')).toBe('generic');
+  });
+
   test('unknown pads fall back to generic', () => {
     expect(gamepadType('Some Random Joystick')).toBe('generic');
     expect(gamepadType('')).toBe('generic');

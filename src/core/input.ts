@@ -46,12 +46,14 @@ export type GamepadType = 'xbox' | 'ps' | 'generic';
 
 export function gamepadType(id: string): GamepadType {
   const s = id.toLowerCase();
-  const hex = s.match(/0x([0-9a-f]{1,4})\D+0x([0-9a-f]{1,4})/);
+  const hex = s.match(/0x?([0-9a-f]{4})\D+0x?([0-9a-f]{4})/);
   if (hex) {
     const v = parseInt(hex[1], 16);
     if (v === 0x045e) return 'xbox';
     if (v === 0x054c || v === 0x09b2) return 'ps';
   }
+  if (s.includes('054c') || s.includes('09b2')) return 'ps';
+  if (s.includes('045e')) return 'xbox';
   if (/xbox|360|xinput/.test(s)) return 'xbox';
   if (/playstation|dualsense|dualshock|dual shock|sixaxis|shock4|wireless controller/.test(s))
     return 'ps';
