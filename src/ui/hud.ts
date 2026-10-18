@@ -137,7 +137,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     },
     {
       label: 'CAM',
-      key: gp ? '\u2014' : 'C',
+      key: gp ? GL.back : 'C',
       value: game.renderer.viewMode === 'cockpit' ? 'COCKPIT' : 'CHASE',
     },
     { label: 'NAV', key: gp ? '\u2014' : 'TAB', value: direct },
@@ -683,7 +683,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     game.touch.state.active
       ? 'Touch: left half stick   right half throttle   tap menus to click'
       : game.gpActive
-        ? `Gamepad: sticks fly   ${GL.lt}/${GL.rt} throttle   ${GL.a} gear  ${GL.b} flaps  ${GL.x} trim  ${GL.start} pause`
+        ? `Gamepad: sticks fly   ${GL.lt}/${GL.rt} throttle   ${GL.a} gear  ${GL.b} flaps  ${GL.x} trim  ${GL.back} cam  ${GL.start} pause`
         : game.mode === 'rings'
           ? 'Rings   TAB direct-to   ESC pause   R reset'
           : 'TAB direct-to   ESC pause   R reset',

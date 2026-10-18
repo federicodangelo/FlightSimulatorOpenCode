@@ -69,11 +69,23 @@ export interface GamepadLabels {
   b: string;
   x: string;
   y: string;
+  back: string;
   start: string;
 }
 
 export const GP_LABELS: Record<GamepadType, GamepadLabels> = {
-  xbox: { lt: 'LT', rt: 'RT', lb: 'LB', rb: 'RB', a: 'A', b: 'B', x: 'X', y: 'Y', start: 'Start' },
+  xbox: {
+    lt: 'LT',
+    rt: 'RT',
+    lb: 'LB',
+    rb: 'RB',
+    a: 'A',
+    b: 'B',
+    x: 'X',
+    y: 'Y',
+    back: 'Back',
+    start: 'Start',
+  },
   ps: {
     lt: 'L2',
     rt: 'R2',
@@ -83,6 +95,7 @@ export const GP_LABELS: Record<GamepadType, GamepadLabels> = {
     b: '\u25cb',
     x: '\u25a1',
     y: '\u25b3',
+    back: 'Create',
     start: 'Options',
   },
   generic: {
@@ -94,9 +107,16 @@ export const GP_LABELS: Record<GamepadType, GamepadLabels> = {
     b: 'B',
     x: 'X',
     y: 'Y',
+    back: 'Back',
     start: 'Start',
   },
 };
+
+export function normalizeButtons(raw: number[], mapping: string, type: GamepadType): number[] {
+  if (mapping === 'standard') return raw;
+  if (type === 'xbox' || type === 'ps') return raw.slice(1);
+  return raw;
+}
 
 export function mapTouch(
   stickX: number,

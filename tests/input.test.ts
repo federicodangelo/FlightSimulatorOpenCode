@@ -7,6 +7,7 @@ import {
   mapGamepad,
   mapKeys,
   mapTouch,
+  normalizeButtons,
 } from '../src/core/input.ts';
 
 describe('mapKeys', () => {
@@ -149,6 +150,27 @@ describe('gamepadType', () => {
     }
     expect(GP_LABELS.ps.lt).toBe('L2');
     expect(GP_LABELS.xbox.lt).toBe('LT');
+  });
+});
+
+describe('normalizeButtons', () => {
+  test('standard mapping passes through untouched', () => {
+    const raw = [0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0];
+    expect(normalizeButtons(raw, 'standard', 'xbox')).toEqual(raw);
+  });
+
+  test('non-standard xbox/ps pads shift 1-based buttons down one slot', () => {
+    const raw = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
+    const out = normalizeButtons(raw, '', 'xbox');
+    expect(out[3]).toBe(1);
+    expect(out[9]).toBe(1);
+    expect(out.length).toBe(raw.length - 1);
+    expect(normalizeButtons(raw, '', 'ps')).toEqual(out);
+  });
+
+  test('generic non-standard pads are left alone', () => {
+    const raw = [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0];
+    expect(normalizeButtons(raw, '', 'generic')).toEqual(raw);
   });
 });
 

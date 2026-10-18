@@ -81,14 +81,7 @@ export class Game {
       if (k === 'g' && this.state === 'playing') this.sim.setGear(this.plane.gearCmd ? 0 : 1);
       if (k === 'f' && this.state === 'playing') this.sim.cycleFlaps();
       if (k === 't' && this.state === 'playing') this.sim.resetTrim();
-      if (k === 'c' && this.state === 'playing') {
-        this.renderer.viewMode = this.renderer.viewMode === 'chase' ? 'cockpit' : 'chase';
-        this.renderer.camPos = null;
-        this.renderer.cam.resetPan();
-        if (this.renderer.viewMode === 'chase' && document.pointerLockElement) {
-          document.exitPointerLock();
-        }
-      }
+      if (k === 'c' && this.state === 'playing') this.toggleView();
     });
 
     this.renderer.cv.addEventListener('click', () => {
@@ -444,10 +437,21 @@ export class Game {
     this.ui.modeOpen = false;
   }
 
+  toggleView(): void {
+    if (this.state !== 'playing') return;
+    this.renderer.viewMode = this.renderer.viewMode === 'chase' ? 'cockpit' : 'chase';
+    this.renderer.camPos = null;
+    this.renderer.cam.resetPan();
+    if (this.renderer.viewMode === 'chase' && document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+  }
+
   gamepadButton(b: number): void {
     if (b === 0 && this.state === 'playing') this.sim.setGear(this.plane.gearCmd ? 0 : 1);
     else if (b === 1 && this.state === 'playing') this.sim.cycleFlaps();
     else if (b === 2 && this.state === 'playing') this.sim.resetTrim();
+    else if (b === 8 && this.state === 'playing') this.toggleView();
     else if (b === 9) this.togglePause();
   }
 
