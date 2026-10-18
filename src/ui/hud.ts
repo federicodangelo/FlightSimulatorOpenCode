@@ -539,9 +539,11 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const lines = [
     'W/S throttle   Arrows pitch/roll   A/D rudder   G gear   F flaps',
     ',/. or Shift+\u2191\u2193 trim   T trim reset   B/SPACE brakes   C camera',
-    game.mode === 'rings'
-      ? 'Rings   TAB direct-to   ESC pause   R reset'
-      : 'TAB direct-to   ESC pause   R reset',
+    game.gpActive
+      ? 'Gamepad: sticks fly   LT/RT throttle   A gear  B flaps  X trim  Start pause'
+      : game.mode === 'rings'
+        ? 'Rings   TAB direct-to   ESC pause   R reset'
+        : 'TAB direct-to   ESC pause   R reset',
   ];
   let maxW = 0;
   for (const l of lines) maxW = Math.max(maxW, ctx.measureText(l).width);

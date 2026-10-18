@@ -3,7 +3,7 @@ import { type SimEvent, Simulation } from './core/sim.ts';
 import { TerrainFieldFbm } from './core/terrain.ts';
 import type { GameState, InputState, Mode } from './core/types.ts';
 import { Audio } from './platform/audio.ts';
-import { KeyInput } from './platform/input.ts';
+import { GamepadInput, KeyInput } from './platform/input.ts';
 import { Renderer } from './render/renderer.ts';
 import { drawHUD, drawStats } from './ui/hud.ts';
 import { drawMenus, UI } from './ui/ui.ts';
@@ -22,6 +22,9 @@ export class Game {
   renderer: Renderer;
   audio: Audio;
   input = new KeyInput();
+  gamepad = new GamepadInput();
+  gpState: InputState | null = null;
+  gpActive = false;
   state: GameState = 'menu';
   demoMode: Mode = 'rings';
   demoIdx = 0;
@@ -363,11 +366,29 @@ export class Game {
     this.ui.modeOpen = false;
   }
 
+  gamepadButton(b: number): void {
+    if (b === 0 && this.state === 'playing') this.sim.setGear(this.plane.gearCmd ? 0 : 1);
+    else if (b === 1 && this.state === 'playing') this.sim.cycleFlaps();
+    else if (b === 2 && this.state === 'playing') this.sim.resetTrim();
+    else if (b === 9) this.togglePause();
+  }
+
   readInput(): InputState {
     const inp = mapKeys(this.input.keys, this.invertY);
     inp.trimUp = inp.trimUp || !!this.input.keys[','];
     inp.trimDown = inp.trimDown || !!this.input.keys['.'];
     inp.brake = inp.brake || !!this.input.keys[' '];
+    const gp = this.gpState;
+    if (gp) {
+      if (gp.pitch) inp.pitch = gp.pitch;
+      if (gp.roll) inp.roll = gp.roll;
+      if (gp.rudder) inp.rudder = gp.rudder;
+      inp.throttleUp = !!(inp.throttleUp || gp.throttleUp);
+      inp.throttleDown = !!(inp.throttleDown || gp.throttleDown);
+      inp.trimUp = !!(inp.trimUp || gp.trimUp);
+      inp.trimDown = !!(inp.trimDown || gp.trimDown);
+      inp.brake = !!(inp.brake || gp.brake);
+    }
     return inp;
   }
 
@@ -415,6 +436,11 @@ export class Game {
     if (dt > 0.05) dt = 0.05;
     this.time += dt;
     if (dt > 0) this.fps += (1 / dt - this.fps) * Math.min(1, 6 * dt);
+
+    const gp = this.gamepad.poll(this.invertY);
+    this.gpState = gp.state;
+    this.gpActive = gp.state != null;
+    for (const b of gp.pressed) this.gamepadButton(b);
 
     if (this.state === 'playing' && !this.crashed && !this.over) {
       this.sim.step(dt, this.readInput());

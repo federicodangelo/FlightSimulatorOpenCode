@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { applyTurbulence, mapKeys } from '../src/core/input.ts';
+import { applyTurbulence, deadzone, mapGamepad, mapKeys } from '../src/core/input.ts';
 
 describe('mapKeys', () => {
   test('arrow up pitches up by default', () => {
@@ -53,6 +53,56 @@ describe('mapKeys', () => {
   test('b sets wheel brakes', () => {
     expect(mapKeys({ b: true }, false).brake).toBe(true);
     expect(mapKeys({}, false).brake).toBe(false);
+  });
+});
+
+describe('mapGamepad', () => {
+  test('left stick pitches and rolls, stick up noses up by default', () => {
+    const inp = mapGamepad([0, -1, 0, 0], [], false);
+    expect(inp.pitch).toBeCloseTo(1);
+    expect(inp.roll).toBe(0);
+    const inv = mapGamepad([0, -1, 0, 0], [], true);
+    expect(inv.pitch).toBeCloseTo(-1);
+    const right = mapGamepad([1, 0, 0, 0], [], false);
+    expect(right.roll).toBeCloseTo(1);
+  });
+
+  test('right stick x axis is rudder', () => {
+    const inp = mapGamepad([0, 0, 1, 0], [], false);
+    expect(inp.rudder).toBeCloseTo(1);
+    expect(inp.pitch).toBeCloseTo(0);
+  });
+
+  test('triggers drive throttle flags', () => {
+    const up = mapGamepad([0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 1], false);
+    expect(up.throttleUp).toBe(true);
+    expect(up.throttleDown).toBe(false);
+    const down = mapGamepad([0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 1, 0], false);
+    expect(down.throttleDown).toBe(true);
+  });
+
+  test('shoulder buttons trim, Y brakes', () => {
+    const inp = mapGamepad([0, 0, 0, 0], [0, 0, 0, 1, 1, 1, 0, 0], false);
+    expect(inp.brake).toBe(true);
+    expect(inp.trimDown).toBe(true);
+    expect(inp.trimUp).toBe(true);
+  });
+
+  test('deadzone ignores small stick deflection', () => {
+    const inp = mapGamepad([0.1, -0.1, 0.05, 0], [], false);
+    expect(inp.pitch).toBeCloseTo(0);
+    expect(inp.roll).toBeCloseTo(0);
+    expect(inp.rudder).toBeCloseTo(0);
+  });
+});
+
+describe('deadzone', () => {
+  test('rescales past the threshold and clamps to unit range', () => {
+    expect(deadzone(0.05)).toBe(0);
+    expect(deadzone(0.12)).toBe(0);
+    expect(deadzone(1)).toBe(1);
+    expect(deadzone(-1)).toBe(-1);
+    expect(deadzone(0.56)).toBeCloseTo(0.5);
   });
 });
 

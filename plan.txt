@@ -181,7 +181,13 @@ EXTRA INSTRUCTIONS
 ====================================================================
 5. CONTROLS AND INPUT
 ====================================================================
-[ ] 5.1 Gamepad / HOTAS support (Gamepad API, polled in loop).
+[x] 5.1 Gamepad / HOTAS support (Gamepad API, polled in loop).
+    DONE: GamepadInput polls the first connected pad each frame in the game
+    loop; mapGamepad (core) maps left stick pitch/roll, right stick x rudder,
+    LT/RT triggers throttle, LB/RB trim, Y brakes, with a 0.12 deadzone.
+    Edge-detected buttons: A gear, B flaps cycle, X trim reset, Start pause.
+    Gamepad input merges with keyboard in readInput; HUD help line swaps to a
+    gamepad legend when a pad is active.
 [ ] 5.2 Mouse-look (pointer lock) for cockpit view + track-ir-like head pan.
 [ ] 5.3 Touch controls for mobile (virtual stick + throttle slider).
 [ ] 5.4 Rebindable key map stored in localStorage.

@@ -17,6 +17,25 @@ export function mapKeys(keys: Record<string, boolean>, invertY: boolean): InputS
   };
 }
 
+export function deadzone(v: number, dz = 0.12): number {
+  if (v > dz) return (v - dz) / (1 - dz);
+  if (v < -dz) return (v + dz) / (1 - dz);
+  return 0;
+}
+
+export function mapGamepad(axes: number[], buttons: number[], invertY: boolean): InputState {
+  return {
+    throttleUp: (buttons[7] ?? 0) > 0.15,
+    throttleDown: (buttons[6] ?? 0) > 0.15,
+    pitch: (invertY ? 1 : -1) * deadzone(axes[1] ?? 0),
+    roll: deadzone(axes[0] ?? 0),
+    rudder: deadzone(axes[2] ?? 0),
+    trimUp: (buttons[5] ?? 0) > 0.5,
+    trimDown: (buttons[4] ?? 0) > 0.5,
+    brake: (buttons[3] ?? 0) > 0.5,
+  };
+}
+
 export function applyTurbulence(inp: InputState, time: number): void {
   inp.turbPitch = (fbm(time * 0.55 + 40, 12.3) - 0.5) * 0.8;
   inp.turbRoll = (fbm(time * 0.45 + 90, 55.1) - 0.5) * 1.5;

@@ -1,3 +1,6 @@
+import { mapGamepad } from '../core/input.ts';
+import type { InputState } from '../core/types.ts';
+
 export class KeyInput {
   keys: Record<string, boolean> = {};
 
@@ -15,5 +18,30 @@ export class KeyInput {
     window.addEventListener('blur', () => {
       this.keys = {};
     });
+  }
+}
+
+export interface GamepadFrame {
+  state: InputState | null;
+  pressed: number[];
+}
+
+export class GamepadInput {
+  private prev: number[] = [];
+
+  poll(invertY: boolean): GamepadFrame {
+    const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : [];
+    const gp = pads.find((p) => p != null);
+    if (!gp) {
+      this.prev = [];
+      return { state: null, pressed: [] };
+    }
+    const vals = gp.buttons.map((b) => (typeof b.value === 'number' ? b.value : b.pressed ? 1 : 0));
+    const pressed: number[] = [];
+    for (let i = 0; i < vals.length; i++) {
+      if (vals[i] > 0.5 && (this.prev[i] ?? 0) <= 0.5) pressed.push(i);
+    }
+    this.prev = vals;
+    return { state: mapGamepad(Array.from(gp.axes), vals, invertY), pressed };
   }
 }
