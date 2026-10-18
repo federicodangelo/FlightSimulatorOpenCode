@@ -1,4 +1,3 @@
-import { clamp } from '../core/noise.ts';
 import type { Ring } from '../core/types.ts';
 import type { Game } from '../game.ts';
 import { rr } from './ui.ts';
@@ -227,37 +226,6 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.moveTo(W / 2, H / 2 - 7);
   ctx.lineTo(W / 2, H / 2 + 7);
   ctx.stroke();
-  ctx.lineWidth = 1;
-
-  const tcx = W / 2;
-  const tcy = H / 2 + rad + 30;
-  ctx.save();
-  ctx.globalAlpha = 0.85;
-  ctx.translate(tcx, tcy);
-  ctx.rotate(clamp(plane.roll, -0.85, 0.85));
-  ctx.strokeStyle = '#eef6ff';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-18, 0);
-  ctx.lineTo(18, 0);
-  ctx.moveTo(0, -6);
-  ctx.lineTo(0, 6);
-  ctx.stroke();
-  ctx.restore();
-  const ballX = clamp(plane.beta * 90, -16, 16);
-  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(tcx, tcy + 26, 26, Math.PI * 0.72, Math.PI * 0.92);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(tcx - 16, tcy + 20);
-  ctx.lineTo(tcx + 16, tcy + 20);
-  ctx.stroke();
-  ctx.fillStyle = Math.abs(plane.beta) > 0.1 ? '#ffb040' : '#eef6ff';
-  ctx.beginPath();
-  ctx.arc(tcx + ballX, tcy + 20, 3.5, 0, Math.PI * 2);
-  ctx.fill();
   ctx.lineWidth = 1;
 
   ctx.textAlign = 'center';
