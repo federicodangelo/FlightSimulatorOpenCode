@@ -356,12 +356,25 @@ describe('Plane control surfaces', () => {
     expect(p.trim).toBeLessThanOrEqual(0.3);
   });
 
-  test('trim reset returns to the neutral setting', () => {
+  test('trim reset captures the current angle of attack', () => {
     const p = new Plane(flat);
     settle(p, { trimUp: true }, 100, 0.02, true);
     expect(p.trim).toBeGreaterThan(TRIM0);
     p.update(0.02, { trimReset: true });
-    expect(p.trim).toBeCloseTo(TRIM0, 6);
+    expect(Math.abs(p.trim - p.alpha)).toBeLessThan(0.01);
+  });
+
+  test('trim reset compensates for vertical wind at the moment of press', () => {
+    const p = new Plane(flat);
+    p.place(0, 300, 0, 0, 70, 0.7);
+    settle(p, {}, 150, 0.02, true);
+    const a0 = p.alpha;
+    p.wind = [0, 6, 0];
+    settle(p, {}, 10, 0.02, true);
+    const a = p.alpha;
+    p.update(0.02, { trimReset: true });
+    expect(Math.abs(p.trim - a)).toBeLessThan(0.02);
+    expect(p.trim).toBeGreaterThan(a0);
   });
 
   test('wheel brakes slow the plane on the ground', () => {

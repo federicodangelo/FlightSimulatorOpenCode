@@ -192,7 +192,7 @@ export class Plane {
     this.rud += ((input.rudder || 0) - this.rud) * sk;
     if (input.trimUp) this.trim += TRIMRATE * dt;
     if (input.trimDown) this.trim -= TRIMRATE * dt;
-    if (input.trimReset) this.trim = TRIM0;
+    if (input.trimReset) this.trim = clamp(this.alpha, -0.12, 0.3);
     this.trim = clamp(this.trim, -0.12, 0.3);
     if (input.gearSet != null && !(input.gearSet === 0 && v > VLO)) this.gearCmd = input.gearSet;
     if (input.flapSet != null) this.flapDetent = clamp(Math.round(input.flapSet), 0, 2);
