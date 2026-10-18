@@ -186,7 +186,10 @@ EXTRA INSTRUCTIONS
 ====================================================================
 6. HUD AND INSTRUMENTS (hud.ts)
 ====================================================================
-[ ] 6.1 Turn coordinator / slip-skid ball.
+[x] 6.1 Turn coordinator / slip-skid ball.
+    DONE: mini aircraft glyph below the attitude ball rotates with bank
+    (clamped), inclinometer tube + ball offset by plane.beta, ball turns
+    amber when slipping/skidding.
 [ ] 6.2 G-meter with memory needle.
 [ ] 6.3 Flaps / gear position indicators.
 [ ] 6.4 ILS needles (localizer + glideslope) near airport.
