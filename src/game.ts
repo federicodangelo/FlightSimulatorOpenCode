@@ -297,6 +297,7 @@ export class Game {
 
   openSettings() {
     this.settingsOpen = true;
+    this.ui.modeOpen = false;
   }
 
   closeSettings() {
@@ -312,6 +313,7 @@ export class Game {
     this.renderer.clearParts();
     this.renderer.shake = 0;
     this.settingsOpen = false;
+    this.ui.modeOpen = false;
     this.audio.setMusic(true);
   }
 
@@ -358,6 +360,7 @@ export class Game {
     this.audio.silenceEngine();
     this.audio.setMusic(false);
     this.settingsOpen = false;
+    this.ui.modeOpen = false;
   }
 
   readInput(): InputState {

@@ -87,59 +87,139 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     ctx.fillRect(70, 140, 108 * fp, 8);
   }
 
+  const gearMoving = Math.abs(plane.gear - plane.gearCmd) > 0.05;
+  const gearText = gearMoving
+    ? plane.gearCmd === 0
+      ? 'RAISING'
+      : 'LOWERING'
+    : plane.gearCmd === 0
+      ? 'UP'
+      : 'DOWN';
+  const gearColor = gearMoving ? '#ffd24d' : plane.gearCmd === 0 ? '#7fd4ff' : '#7fff9f';
+  const flapColor =
+    plane.flapDetent === 0 ? '#7fd4ff' : plane.flapDetent === 1 ? '#ffd24d' : '#7fff9f';
+  const trimDeg = (plane.trim * 180) / Math.PI;
+  const trimColor = Math.abs(plane.trim) > 0.02 ? '#ffd24d' : '#7fd4ff';
+  const pitchDeg = (plane.pitch * 180) / Math.PI;
+  const rollDeg = (plane.roll * 180) / Math.PI;
+  const brake = !!game.input.keys.b || !!game.input.keys[' '];
+  const direct =
+    game.directTo != null ? (game.terrain.airports[game.directTo]?.code ?? 'NONE') : 'NONE';
+  const rows: { label: string; key: string; value: string; color?: string | undefined }[] = [
+    {
+      label: 'PITCH',
+      key: '\u2191/\u2193',
+      value: `${pitchDeg >= 0 ? '+' : ''}${pitchDeg.toFixed(1)}\u00b0`,
+    },
+    {
+      label: 'ROLL',
+      key: '\u2190/\u2192',
+      value: `${rollDeg >= 0 ? '+' : ''}${rollDeg.toFixed(1)}\u00b0`,
+    },
+    { label: 'RUDD', key: 'A/D', value: plane.rud.toFixed(2) },
+    { label: 'GEAR', key: 'G', value: gearText, color: gearColor },
+    { label: 'FLAP', key: 'F', value: String(plane.flapDetent), color: flapColor },
+    {
+      label: 'TRIM',
+      key: ',/. T',
+      value: `${trimDeg >= 0 ? '+' : ''}${trimDeg.toFixed(1)}\u00b0`,
+      color: trimColor,
+    },
+    {
+      label: 'BRK',
+      key: 'B/SPC',
+      value: brake ? 'ON' : 'OFF',
+      color: brake ? '#7fff9f' : undefined,
+    },
+    {
+      label: 'CAM',
+      key: 'C',
+      value: game.renderer.viewMode === 'cockpit' ? 'COCKPIT' : 'CHASE',
+    },
+    { label: 'NAV', key: 'TAB', value: direct },
+  ];
+  const panelY = 162;
+  const panelH = 34 + rows.length * 16;
+  ctx.fillStyle = 'rgba(10, 16, 24, 0.6)';
+  rr(ctx, 14, panelY, 180, panelH, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  rr(ctx, 14, panelY, 180, panelH, 10);
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = 'bold 11px Consolas, monospace';
+  ctx.fillStyle = '#7fd4ff';
+  ctx.fillText('CONTROLS', 28, panelY + 18);
+  let ry = panelY + 34;
+  for (const row of rows) {
+    ctx.font = '11px Consolas, monospace';
+    ctx.fillStyle = '#7fd4ff';
+    ctx.fillText(row.label, 28, ry);
+    ctx.fillStyle = '#8fb0cc';
+    ctx.fillText(row.key, 70, ry);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = row.color ?? '#eef6ff';
+    ctx.fillText(row.value, 186, ry);
+    ctx.textAlign = 'left';
+    ry += 16;
+  }
+
   if (game.nav) {
     const nv = game.nav;
+    const navY = panelY + panelH + 8;
     ctx.fillStyle = 'rgba(10, 16, 24, 0.6)';
-    rr(ctx, 14, 162, 180, 136, 10);
+    rr(ctx, 14, navY, 180, 136, 10);
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-    rr(ctx, 14, 162, 180, 136, 10);
+    rr(ctx, 14, navY, 180, 136, 10);
     ctx.stroke();
     ctx.font = '14px Consolas, monospace';
     ctx.fillStyle = '#7fd4ff';
-    ctx.fillText('NAV', 28, 184);
+    ctx.fillText('NAV', 28, navY + 22);
     ctx.fillStyle = '#eef6ff';
-    ctx.fillText(nv.code, 60, 184);
+    ctx.fillText(nv.code, 60, navY + 22);
     ctx.font = '12px Consolas, monospace';
     ctx.fillStyle = '#7fd4ff';
-    ctx.fillText('DME', 28, 204);
-    ctx.fillText('OBS', 28, 222);
+    ctx.fillText('DME', 28, navY + 42);
+    ctx.fillText('OBS', 28, navY + 60);
     ctx.fillStyle = '#eef6ff';
     ctx.fillText(
       metric ? `${(nv.dist / 1000).toFixed(1)} km` : `${(nv.dist / 1852).toFixed(1)} NM`,
       70,
-      204,
+      navY + 42,
     );
     const obsDeg = ((((nv.obs * 180) / Math.PI) % 360) + 360) % 360;
-    ctx.fillText(`${obsDeg.toFixed(0).padStart(3)}° ${nv.toFrom ? 'TO' : 'FRM'}`, 70, 222);
+    ctx.fillText(`${obsDeg.toFixed(0).padStart(3)}° ${nv.toFrom ? 'TO' : 'FRM'}`, 70, navY + 60);
     ctx.fillStyle = '#39434f';
-    ctx.fillRect(28, 232, 152, 6);
+    ctx.fillRect(28, navY + 70, 152, 6);
     ctx.fillStyle = '#7fff9f';
-    ctx.fillRect(28 + 76 + nv.cdi * 72 - 2, 229, 4, 12);
+    ctx.fillRect(28 + 76 + nv.cdi * 72 - 2, navY + 67, 4, 12);
     if (nv.onIls) {
       ctx.fillStyle = '#ffd24d';
       ctx.font = '11px Consolas, monospace';
-      ctx.fillText('ILS', 28, 262);
+      ctx.fillText('ILS', 28, navY + 100);
       ctx.fillStyle = '#39434f';
-      ctx.fillRect(64, 252, 60, 5);
+      ctx.fillRect(64, navY + 90, 60, 5);
       ctx.fillStyle = '#ffd24d';
-      ctx.fillRect(64 + 30 + nv.loc * 28 - 2, 250, 4, 9);
+      ctx.fillRect(64 + 30 + nv.loc * 28 - 2, navY + 88, 4, 9);
       ctx.fillStyle = '#39434f';
-      ctx.fillRect(140, 240, 5, 26);
+      ctx.fillRect(140, navY + 78, 5, 26);
       ctx.fillStyle = '#ffd24d';
-      ctx.fillRect(138, 240 + 13 - nv.gs * 12 - 2, 9, 4);
+      ctx.fillRect(138, navY + 78 + 13 - nv.gs * 12 - 2, 9, 4);
     }
     const wth = game.world.weather;
     const fromDeg = (((((wth.windDir + Math.PI) * 180) / Math.PI) % 360) + 360) % 360;
     ctx.fillStyle = '#7fd4ff';
     ctx.font = '12px Consolas, monospace';
-    ctx.fillText('WIND', 28, 278);
+    ctx.fillText('WIND', 28, navY + 116);
     ctx.fillStyle = '#eef6ff';
     ctx.fillText(
       `${fromDeg.toFixed(0).padStart(3)}° ` +
         (metric ? `${wth.windSpd.toFixed(0)} m/s` : `${(wth.windSpd * 1.944).toFixed(0)} kt`),
       70,
-      278,
+      navY + 116,
     );
   }
 
