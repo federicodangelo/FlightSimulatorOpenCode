@@ -42,6 +42,60 @@ export function mapGamepad(axes: number[], buttons: number[], invertY: boolean):
   };
 }
 
+export type GamepadType = 'xbox' | 'ps' | 'generic';
+
+export function gamepadType(id: string): GamepadType {
+  const s = id.toLowerCase();
+  const hex = s.match(/0x([0-9a-f]{1,4})\D+0x([0-9a-f]{1,4})/);
+  if (hex) {
+    const v = parseInt(hex[1], 16);
+    if (v === 0x045e) return 'xbox';
+    if (v === 0x054c || v === 0x09b2) return 'ps';
+  }
+  if (/xbox|360|xinput/.test(s)) return 'xbox';
+  if (/playstation|dualsense|dualshock|dual shock|sixaxis|shock4|wireless controller/.test(s))
+    return 'ps';
+  return 'generic';
+}
+
+export interface GamepadLabels {
+  lt: string;
+  rt: string;
+  lb: string;
+  rb: string;
+  a: string;
+  b: string;
+  x: string;
+  y: string;
+  start: string;
+}
+
+export const GP_LABELS: Record<GamepadType, GamepadLabels> = {
+  xbox: { lt: 'LT', rt: 'RT', lb: 'LB', rb: 'RB', a: 'A', b: 'B', x: 'X', y: 'Y', start: 'Start' },
+  ps: {
+    lt: 'L2',
+    rt: 'R2',
+    lb: 'L1',
+    rb: 'R1',
+    a: '\u2715',
+    b: '\u25cb',
+    x: '\u25a1',
+    y: '\u25b3',
+    start: 'Options',
+  },
+  generic: {
+    lt: 'LT',
+    rt: 'RT',
+    lb: 'LB',
+    rb: 'RB',
+    a: 'A',
+    b: 'B',
+    x: 'X',
+    y: 'Y',
+    start: 'Start',
+  },
+};
+
 export function mapTouch(
   stickX: number,
   stickY: number,

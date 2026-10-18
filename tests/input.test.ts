@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { applyTurbulence, deadzone, mapGamepad, mapKeys, mapTouch } from '../src/core/input.ts';
+import {
+  applyTurbulence,
+  deadzone,
+  GP_LABELS,
+  gamepadType,
+  mapGamepad,
+  mapKeys,
+  mapTouch,
+} from '../src/core/input.ts';
 
 describe('mapKeys', () => {
   test('arrow up pitches up by default', () => {
@@ -103,6 +111,38 @@ describe('deadzone', () => {
     expect(deadzone(1)).toBe(1);
     expect(deadzone(-1)).toBe(-1);
     expect(deadzone(0.56)).toBeCloseTo(0.5);
+  });
+});
+
+describe('gamepadType', () => {
+  test('detects xbox pads by name', () => {
+    expect(gamepadType('Xbox Wireless Controller')).toBe('xbox');
+    expect(gamepadType('Xbox 360 Controller (XInput STANDARD GAMEPAD)')).toBe('xbox');
+  });
+
+  test('detects playstation pads by name', () => {
+    expect(gamepadType('Wireless Controller')).toBe('ps');
+    expect(gamepadType('DualSense Wireless Controller')).toBe('ps');
+    expect(gamepadType('Sony Interactive Entertainment Wireless Controller')).toBe('ps');
+  });
+
+  test('vendor/product hex wins over ambiguous names', () => {
+    expect(gamepadType('Wireless Controller (vendor-0x045e product-0x02ea)')).toBe('xbox');
+    expect(gamepadType('Gamepad (vendor-0x054c product-0x09cc)')).toBe('ps');
+  });
+
+  test('unknown pads fall back to generic', () => {
+    expect(gamepadType('Some Random Joystick')).toBe('generic');
+    expect(gamepadType('')).toBe('generic');
+  });
+
+  test('every type has full button labels', () => {
+    for (const t of ['xbox', 'ps', 'generic'] as const) {
+      const l = GP_LABELS[t];
+      for (const v of Object.values(l)) expect(v.length).toBeGreaterThan(0);
+    }
+    expect(GP_LABELS.ps.lt).toBe('L2');
+    expect(GP_LABELS.xbox.lt).toBe('LT');
   });
 });
 

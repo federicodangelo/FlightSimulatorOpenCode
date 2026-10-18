@@ -1,3 +1,4 @@
+import { GP_LABELS } from '../core/input.ts';
 import { clamp } from '../core/noise.ts';
 import type { Ring } from '../core/types.ts';
 import type { Game } from '../game.ts';
@@ -105,6 +106,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const rollDeg = (plane.roll * 180) / Math.PI;
   const brake = game.keymap.brake.some((k) => !!game.input.keys[k]) || !!game.gpState?.brake;
   const gp = game.gpActive;
+  const GL = GP_LABELS[game.gpType];
   const direct =
     game.directTo != null ? (game.terrain.airports[game.directTo]?.code ?? 'NONE') : 'NONE';
   const rows: { label: string; key: string; value: string; color?: string | undefined }[] = [
@@ -119,17 +121,17 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
       value: `${rollDeg >= 0 ? '+' : ''}${rollDeg.toFixed(1)}\u00b0`,
     },
     { label: 'RUDD', key: gp ? 'RX' : 'A/D', value: plane.rud.toFixed(2) },
-    { label: 'GEAR', key: gp ? 'A' : 'G', value: gearText, color: gearColor },
-    { label: 'FLAP', key: gp ? 'B' : 'F', value: String(plane.flapDetent), color: flapColor },
+    { label: 'GEAR', key: gp ? GL.a : 'G', value: gearText, color: gearColor },
+    { label: 'FLAP', key: gp ? GL.b : 'F', value: String(plane.flapDetent), color: flapColor },
     {
       label: 'TRIM',
-      key: gp ? 'LB/RB' : ',/. T',
+      key: gp ? `${GL.lb}/${GL.rb}` : ',/. T',
       value: `${trimDeg >= 0 ? '+' : ''}${trimDeg.toFixed(1)}\u00b0`,
       color: trimColor,
     },
     {
       label: 'BRK',
-      key: gp ? 'Y' : 'B/SPC',
+      key: gp ? GL.y : 'B/SPC',
       value: brake ? 'ON' : 'OFF',
       color: brake ? '#7fff9f' : undefined,
     },
@@ -681,7 +683,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     game.touch.state.active
       ? 'Touch: left half stick   right half throttle   tap menus to click'
       : game.gpActive
-        ? 'Gamepad: sticks fly   LT/RT throttle   A gear  B flaps  X trim  Start pause'
+        ? `Gamepad: sticks fly   ${GL.lt}/${GL.rt} throttle   ${GL.a} gear  ${GL.b} flaps  ${GL.x} trim  ${GL.start} pause`
         : game.mode === 'rings'
           ? 'Rings   TAB direct-to   ESC pause   R reset'
           : 'TAB direct-to   ESC pause   R reset',

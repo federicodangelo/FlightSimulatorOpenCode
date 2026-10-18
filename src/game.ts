@@ -1,4 +1,4 @@
-import { mapKeys, mapTouch } from './core/input.ts';
+import { type GamepadType, mapKeys, mapTouch } from './core/input.ts';
 import {
   defaultKeymap,
   type KeyAction,
@@ -34,6 +34,7 @@ export class Game {
   gamepad = new GamepadInput();
   gpState: InputState | null = null;
   gpActive = false;
+  gpType: GamepadType = 'generic';
   touch = new TouchInput();
   keymap: KeyMap = defaultKeymap();
   bindsOpen = false;
@@ -521,6 +522,7 @@ export class Game {
     const gp = this.gamepad.poll(this.invertY);
     this.gpState = gp.state;
     this.gpActive = gp.state != null;
+    this.gpType = gp.type;
     for (const b of gp.pressed) this.gamepadButton(b);
 
     if (this.state === 'playing' && !this.crashed && !this.over) {

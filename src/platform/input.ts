@@ -1,4 +1,4 @@
-import { mapGamepad } from '../core/input.ts';
+import { type GamepadType, gamepadType, mapGamepad } from '../core/input.ts';
 import type { InputState } from '../core/types.ts';
 
 export class KeyInput {
@@ -24,6 +24,7 @@ export class KeyInput {
 export interface GamepadFrame {
   state: InputState | null;
   pressed: number[];
+  type: GamepadType;
 }
 
 export class GamepadInput {
@@ -34,7 +35,7 @@ export class GamepadInput {
     const gp = pads.find((p) => p != null);
     if (!gp) {
       this.prev = [];
-      return { state: null, pressed: [] };
+      return { state: null, pressed: [], type: 'generic' };
     }
     const vals = gp.buttons.map((b) => (typeof b.value === 'number' ? b.value : b.pressed ? 1 : 0));
     const pressed: number[] = [];
@@ -42,6 +43,10 @@ export class GamepadInput {
       if (vals[i] > 0.5 && (this.prev[i] ?? 0) <= 0.5) pressed.push(i);
     }
     this.prev = vals;
-    return { state: mapGamepad(Array.from(gp.axes), vals, invertY), pressed };
+    return {
+      state: mapGamepad(Array.from(gp.axes), vals, invertY),
+      pressed,
+      type: gamepadType(gp.id),
+    };
   }
 }
