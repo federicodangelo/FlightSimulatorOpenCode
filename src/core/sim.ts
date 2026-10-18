@@ -310,9 +310,19 @@ export class Simulation {
     const ev = this.ground.update(this.plane, dt, this.terrain.airports);
     this.landed = this.ground.phase === 'onGround';
     if (this.landed) {
-      const dec = Math.min(1, ((0.6 + this.plane.v * 0.015) * dt) / Math.max(this.plane.v, 1));
-      this.plane.vx *= 1 - dec;
-      this.plane.vz *= 1 - dec;
+      const fx = this.plane.F[0];
+      const fz = this.plane.F[2];
+      const flen = Math.hypot(fx, fz) || 1;
+      const ux = fx / flen;
+      const uz = fz / flen;
+      const fwd = this.plane.vx * ux + this.plane.vz * uz;
+      const lat = this.plane.vx * -uz + this.plane.vz * ux;
+      const gs = Math.hypot(this.plane.vx, this.plane.vz);
+      const dec = Math.min(Math.abs(fwd), (0.6 + gs * 0.015) * dt);
+      const newFwd = fwd - Math.sign(fwd) * dec;
+      const newLat = lat * Math.max(0, 1 - 8 * dt);
+      this.plane.vx = ux * newFwd - uz * newLat;
+      this.plane.vz = uz * newFwd + ux * newLat;
     }
     if (ev) {
       if (ev.type === 'crash') {

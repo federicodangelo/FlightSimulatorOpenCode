@@ -152,6 +152,41 @@ describe('Simulation headless loop', () => {
     expect(p.y).toBeGreaterThan(p.groundHeight() + RIDE_H);
   });
 
+  test('full throttle ground roll stays on the runway centerline', () => {
+    const sim = flatSim();
+    sim.world.weather.windSpd = 10;
+    sim.world.weather.windDir = Math.PI / 2;
+    const p = sim.plane;
+    for (let i = 0; i < 300; i++) sim.step(1 / 60, { throttleHold: 1 });
+    expect(sim.ground.phase).toBe('onGround');
+    expect(Math.abs(p.x)).toBeLessThan(1);
+    expect(angleDiff(p.yaw, 0)).toBeLessThan(0.05);
+  });
+
+  test('a calm flat approach lands and scores', () => {
+    const sim = flatSim();
+    sim.mode = 'landing';
+    const p = sim.plane;
+    p.place(0, 8, -200, 0, 65, 0.05);
+    p.vy = -1.5;
+    airborne(sim);
+    let landed = false;
+    for (let i = 0; i < 600; i++) {
+      sim.step(1 / 60, { throttleHold: 0.2 });
+      if (sim.ground.phase === 'onGround') {
+        landed = true;
+        break;
+      }
+    }
+    const evs = sim.drainEvents();
+    expect(landed).toBe(true);
+    expect(sim.crashed).toBe(false);
+    expect(evs.some((e) => e.type === 'touchdown')).toBe(true);
+    expect(sim.landings).toBe(1);
+    expect(sim.scoring.score).toBeGreaterThan(0);
+    expect(Math.abs(p.x)).toBeLessThan(20);
+  });
+
   test('a hard off-runway impact crashes and respawns in free mode', () => {
     const sim = makeSim();
     sim.start('free', seeded(3));

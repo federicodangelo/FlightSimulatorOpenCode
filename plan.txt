@@ -228,3 +228,7 @@ EXTRA INSTRUCTIONS
 [x] 8.6 TerrainField abstraction (core/terrain.ts)
     DONE: TerrainField is an abstract base class; TerrainFieldFbm holds the
     FBM height implementation; tests use FlatTerrain for flat-takeoff checks.
+[x] 8.7 Ground velocity alignment and landing regression tests
+    DONE: landed ground roll damps lateral velocity relative to the nose
+    heading, preventing crosswind/throttle runway drift; tests cover a
+    centerline ground roll and a calm flat approach landing.
