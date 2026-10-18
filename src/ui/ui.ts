@@ -118,6 +118,7 @@ export class UI {
   my = -1;
   hoverAny = false;
   modeOpen = false;
+  modal = false;
   private clicked = false;
 
   constructor() {
@@ -147,6 +148,7 @@ export class UI {
   endFrame(): void {
     document.body.style.cursor = this.hoverAny ? 'pointer' : 'default';
     this.hoverAny = false;
+    this.modal = false;
     this.clicked = false;
   }
 }
@@ -230,7 +232,7 @@ function button(
   primary = false,
 ): boolean {
   const x = cx - BW / 2;
-  const hov = ui.mx >= x && ui.mx <= x + BW && ui.my >= y && ui.my <= y + BH;
+  const hov = !ui.modal && ui.mx >= x && ui.mx <= x + BW && ui.my >= y && ui.my <= y + BH;
   if (hov) ui.hoverAny = true;
   rr(ctx, x, y, BW, BH, 9);
   if (primary) {
@@ -327,23 +329,25 @@ function controlsPanel(ctx: CanvasRenderingContext2D, W: number, H: number) {
   controlsBox(ctx, x, y, w, h);
 }
 
-function dropdown(
+function optionRects(toggleY: number, count: number, H: number) {
+  const step = BH + 6;
+  const below = toggleY + count * step <= H - 24;
+  return { start: below ? toggleY + step : toggleY - count * step, step };
+}
+
+function drawDropdownToggle(
   ctx: CanvasRenderingContext2D,
-  ui: UI,
   cx: number,
   y: number,
   label: string,
-  options: [Mode, string, string][],
-  selected: Mode,
   open: boolean,
-): { open: boolean; selected?: Mode | undefined } {
+  hov: boolean,
+) {
   const x = cx - BW / 2;
-  const hov = ui.mx >= x && ui.mx <= x + BW && ui.my >= y && ui.my <= y + BH;
-  if (hov) ui.hoverAny = true;
   rr(ctx, x, y, BW, BH, 9);
-  ctx.fillStyle = hov ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
+  ctx.fillStyle = hov || open ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.strokeStyle = open ? '#4aa3e0' : 'rgba(255,255,255,0.18)';
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.fillStyle = '#eaf4ff';
@@ -352,56 +356,77 @@ function dropdown(
   ctx.textBaseline = 'middle';
   ctx.fillText(label, x + 16, y + BH / 2 + 1);
   ctx.beginPath();
-  ctx.moveTo(x + BW - 22, y + BH / 2 - 4);
-  ctx.lineTo(x + BW - 14, y + BH / 2 - 4);
-  ctx.lineTo(x + BW - 18, y + BH / 2 + 5);
+  if (open) {
+    ctx.moveTo(x + BW - 22, y + BH / 2 + 4);
+    ctx.lineTo(x + BW - 14, y + BH / 2 + 4);
+    ctx.lineTo(x + BW - 18, y + BH / 2 - 5);
+  } else {
+    ctx.moveTo(x + BW - 22, y + BH / 2 - 4);
+    ctx.lineTo(x + BW - 14, y + BH / 2 - 4);
+    ctx.lineTo(x + BW - 18, y + BH / 2 + 5);
+  }
   ctx.closePath();
   ctx.fillStyle = '#b9cfe4';
   ctx.fill();
+}
 
-  let nextOpen = open;
-  let nextSelected: Mode | undefined;
-  if (hov && ui.takeClick()) nextOpen = !open;
+function drawDropdownOptions(
+  ctx: CanvasRenderingContext2D,
+  ui: UI,
+  cx: number,
+  toggleY: number,
+  options: [Mode, string, string][],
+  selected: Mode,
+  H: number,
+) {
+  const x = cx - BW / 2;
+  const rects = optionRects(toggleY, options.length, H);
+  const listH = options.length * rects.step - 6;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 10;
+  rr(ctx, x - 4, rects.start - 4, BW + 8, listH + 8, 10);
+  ctx.fillStyle = 'rgba(12,18,28,0.98)';
+  ctx.fill();
+  ctx.restore();
+  rr(ctx, x - 4, rects.start - 4, BW + 8, listH + 8, 10);
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
 
-  if (open) {
-    let oy = y + BH + 6;
-    for (const [m, name] of options) {
-      const ohov = ui.mx >= x && ui.mx <= x + BW && ui.my >= oy && ui.my <= oy + BH;
-      if (ohov) ui.hoverAny = true;
-      rr(ctx, x, oy, BW, BH, 8);
-      ctx.fillStyle =
-        m === selected
-          ? 'rgba(47,128,200,0.55)'
-          : ohov
-            ? 'rgba(255,255,255,0.16)'
-            : 'rgba(12,18,28,0.92)';
-      ctx.fill();
-      ctx.strokeStyle = m === selected ? '#4aa3e0' : 'rgba(255,255,255,0.18)';
+  let oy = rects.start;
+  for (const [m, name] of options) {
+    const hov = ui.mx >= x && ui.mx <= x + BW && ui.my >= oy && ui.my <= oy + BH;
+    if (hov) ui.hoverAny = true;
+    rr(ctx, x, oy, BW, BH, 8);
+    ctx.fillStyle =
+      m === selected
+        ? 'rgba(47,128,200,0.55)'
+        : hov
+          ? 'rgba(255,255,255,0.16)'
+          : 'rgba(12,18,28,0.98)';
+    ctx.fill();
+    if (m === selected) {
+      ctx.strokeStyle = '#4aa3e0';
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.fillStyle = '#eaf4ff';
-      ctx.font = `15px ${FONT}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`${m === selected ? '\u25b8 ' : ''}${name}`, x + 16, oy + BH / 2 + 1);
-      if (ohov && ui.takeClick()) {
-        nextSelected = m;
-        nextOpen = false;
-      }
-      oy += BH + 6;
     }
+    ctx.fillStyle = '#eaf4ff';
+    ctx.font = `15px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${m === selected ? '\u25b8 ' : ''}${name}`, x + 16, oy + BH / 2 + 1);
+    oy += rects.step;
   }
-  return { open: nextOpen, selected: nextSelected };
 }
 
 function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = Math.min(BW + PAD * 2, W - 40);
   const cx = W / 2;
   const cy = H / 2;
-  const h = VPAD + 70 + 36 + BH + 36 + (3 * BH + 2 * GAP) + VPAD;
+  const panelH = VPAD + 70 + 36 + BH + 36 + (3 * BH + 2 * GAP) + VPAD;
   const wasOpen = ui.modeOpen;
-  const openH = wasOpen ? MODES.length * (BH + 6) : 0;
-  const panelH = h + openH;
   panel(ctx, cx, cy, w, panelH, false);
   let y = cy - panelH / 2 + VPAD;
   title(ctx, 'SKYDRIFT', cx, y + 44, false, false);
@@ -411,24 +436,63 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
     tag(ctx, `best: ${g.loadBest(g.mode)} ${unit}`, cx, y + 14);
   } else tag(ctx, 'sandbox \u2014 no score', cx, y + 14);
   y += 36;
-  const selected = MODES.find((mm) => mm[0] === g.mode);
-  const dd = dropdown(
+
+  const toggleY = y;
+  const toggleX = cx - BW / 2;
+  const toggleHov =
+    !ui.modal &&
+    ui.mx >= toggleX &&
+    ui.mx <= toggleX + BW &&
+    ui.my >= toggleY &&
+    ui.my <= toggleY + BH;
+  if (toggleHov) ui.hoverAny = true;
+  const selectedMode = MODES.find((mm) => mm[0] === g.mode);
+  drawDropdownToggle(
     ctx,
-    ui,
     cx,
-    y,
-    selected ? selected[1] : 'Select mode',
-    MODES,
-    g.mode,
+    toggleY,
+    selectedMode ? selectedMode[1] : 'Select mode',
     wasOpen,
+    toggleHov,
   );
-  ui.modeOpen = dd.open;
-  if (dd.selected) {
-    g.audio.click();
-    g.setMode(dd.selected);
+
+  let picked: Mode | undefined;
+  if (wasOpen) {
+    ui.modal = true;
+    if (toggleHov && ui.takeClick()) {
+      ui.modeOpen = false;
+    } else {
+      const rects = optionRects(toggleY, MODES.length, H);
+      let oy = rects.start;
+      let hit = false;
+      for (const [m] of MODES) {
+        const ohov = ui.mx >= toggleX && ui.mx <= toggleX + BW && ui.my >= oy && ui.my <= oy + BH;
+        if (ohov) {
+          ui.hoverAny = true;
+          hit = true;
+        }
+        if (ohov && ui.takeClick()) {
+          picked = m;
+          ui.modeOpen = false;
+          hit = true;
+        }
+        oy += rects.step;
+      }
+      if (!hit && ui.peekClick()) {
+        ui.modeOpen = false;
+        ui.clearClick();
+      }
+    }
+  } else if (toggleHov && ui.takeClick()) {
+    ui.modeOpen = true;
   }
+
+  if (picked) {
+    g.audio.click();
+    g.setMode(picked);
+  }
+
   y += BH + GAP;
-  if (wasOpen) y += MODES.length * (BH + 6);
   const desc = MODES.find((mm) => mm[0] === g.mode);
   tag(ctx, desc ? desc[2] : '', cx, y + 14);
   y += 36;
@@ -448,10 +512,8 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
     g.audio.click();
     g.openSettings();
   }
-  if (ui.modeOpen && ui.peekClick()) {
-    ui.modeOpen = false;
-    ui.clearClick();
-  }
+  ui.modal = false;
+  if (ui.modeOpen) drawDropdownOptions(ctx, ui, cx, toggleY, MODES, g.mode, H);
 }
 
 function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {

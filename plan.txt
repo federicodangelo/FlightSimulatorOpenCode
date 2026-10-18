@@ -24,10 +24,10 @@ PROGRESS
 - 1.5 done: core/fuel.ts (throttle-based burn, refuel on ground, endurance),
   FUEL bar in HUD, FLAMEOUT (throttle forced to 0) + BINGO FUEL warning,
   range ring on minimap, Fuel On/Off toggle in settings.
-- UI: centered main/pause menus, floating controls help panel, mode dropdown
-  reserves option space and closes on outside click, left HUD controls status
-  panel (pitch/roll/rudder/gear/flaps/trim/brakes/camera/nav), slower pitch
-  trim rate.
+- UI: centered main/pause menus, floating controls help panel, real mode
+  dropdown (overlay options, fixed panel, outside-click close, modal button
+  blocking), left HUD controls status panel (pitch/roll/rudder/gear/flaps/
+  trim/brakes/camera/nav), slower pitch trim rate.
 
 EXTRA INSTRUCTIONS
 - A single commit per step (one for 1.1, another for 1.2, etc.).
