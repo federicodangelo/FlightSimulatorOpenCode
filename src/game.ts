@@ -268,11 +268,13 @@ export class Game {
   openBinds(): void {
     this.bindsOpen = true;
     this.bindAction = null;
+    this.ui.navFocus = -1;
   }
 
   closeBinds(): void {
     this.bindsOpen = false;
     this.bindAction = null;
+    this.ui.navFocus = -1;
   }
 
   resetKeymap(): void {
@@ -363,10 +365,12 @@ export class Game {
   openSettings() {
     this.settingsOpen = true;
     this.ui.modeOpen = false;
+    this.ui.navFocus = -1;
   }
 
   closeSettings() {
     this.settingsOpen = false;
+    this.ui.navFocus = -1;
   }
 
   startFlight() {
@@ -381,6 +385,7 @@ export class Game {
     this.renderer.shake = 0;
     this.settingsOpen = false;
     this.ui.modeOpen = false;
+    this.ui.navFocus = -1;
     this.audio.setMusic(true);
   }
 
@@ -405,6 +410,7 @@ export class Game {
   togglePause() {
     if (this.state === 'playing' && !this.crashed) {
       this.state = 'paused';
+      this.ui.navFocus = -1;
       if (document.pointerLockElement) document.exitPointerLock();
       this.touch.reset();
       this.audio.silenceEngine();
@@ -416,11 +422,13 @@ export class Game {
 
   resume() {
     this.state = 'playing';
+    this.ui.navFocus = -1;
     this.audio.setMusic(true);
   }
 
   toMenu() {
     this.state = 'menu';
+    this.ui.navFocus = -1;
     this.sim.toMenu();
     this.time = 0;
     this.renderer.camPos = null;
@@ -448,6 +456,28 @@ export class Game {
   }
 
   gamepadButton(b: number): void {
+    const menu =
+      this.state === 'menu' ||
+      this.state === 'paused' ||
+      this.crashed ||
+      this.over ||
+      this.settingsOpen;
+    if (menu) {
+      if (b === 12) this.ui.navFocus = Math.max(0, this.ui.navFocus - 1);
+      else if (b === 13)
+        this.ui.navFocus = Math.min(this.ui.navRects.length - 1, Math.max(0, this.ui.navFocus) + 1);
+      else if (b === 0 && this.ui.navFocus >= 0 && this.ui.navFocus < this.ui.navRects.length) {
+        const r = this.ui.navRects[this.ui.navFocus];
+        this.ui.clickAt(r.x + r.w / 2, r.y + r.h / 2);
+      } else if (b === 1) {
+        if (this.bindsOpen) this.closeBinds();
+        else if (this.settingsOpen) this.closeSettings();
+        else if (this.ui.modeOpen) this.ui.modeOpen = false;
+        else if (this.state === 'playing') this.togglePause();
+        else if (this.state === 'paused') this.resume();
+      }
+      return;
+    }
     if (b === 0 && this.state === 'playing') this.sim.setGear(this.plane.gearCmd ? 0 : 1);
     else if (b === 1 && this.state === 'playing') this.sim.cycleFlaps();
     else if (b === 2 && this.state === 'playing') this.sim.resetTrim();

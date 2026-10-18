@@ -111,6 +111,11 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     game.directTo != null ? (game.terrain.airports[game.directTo]?.code ?? 'NONE') : 'NONE';
   const rows: { label: string; key: string; value: string; color?: string | undefined }[] = [
     {
+      label: 'THR',
+      key: gp ? `${GL.lt}/${GL.rt}` : 'W/S',
+      value: `${Math.round(plane.throttle * 100)}%`,
+    },
+    {
       label: 'PITCH',
       key: gp ? 'LY' : '\u2191/\u2193',
       value: `${pitchDeg >= 0 ? '+' : ''}${pitchDeg.toFixed(1)}\u00b0`,
@@ -673,33 +678,6 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
       }
     }
   }
-
-  ctx.textAlign = 'left';
-  ctx.font = '12.5px Consolas, monospace';
-  const alpha = game.helpTimer > 0 ? 0.9 : 0.35;
-  const lines = [
-    'W/S throttle   Arrows pitch/roll   A/D rudder   G gear   F flaps',
-    ',/. or Shift+\u2191\u2193 trim   T trim reset   B/SPACE brakes   C camera',
-    game.touch.state.active
-      ? 'Touch: left half stick   right half throttle   tap menus to click'
-      : game.gpActive
-        ? `Gamepad: sticks fly   ${GL.lt}/${GL.rt} throttle   ${GL.a} gear  ${GL.b} flaps  ${GL.x} trim  ${GL.back} cam  ${GL.start} pause`
-        : game.mode === 'rings'
-          ? 'Rings   TAB direct-to   ESC pause   R reset'
-          : 'TAB direct-to   ESC pause   R reset',
-  ];
-  let maxW = 0;
-  for (const l of lines) maxW = Math.max(maxW, ctx.measureText(l).width);
-  const bw = maxW + 28;
-  ctx.fillStyle = `rgba(10, 16, 24, ${(0.5 * alpha).toFixed(2)})`;
-  rr(ctx, 14, H - 76, bw, 62, 10);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-  rr(ctx, 14, H - 76, bw, 62, 10);
-  ctx.stroke();
-  ctx.fillStyle = `rgba(220, 235, 250, ${alpha.toFixed(2)})`;
-  ctx.fillText(lines[0], 28, H - 54);
-  ctx.fillText(lines[1], 28, H - 34);
 
   const ts = game.touch.state;
   if (ts.active) {

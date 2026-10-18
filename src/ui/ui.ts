@@ -1,3 +1,4 @@
+import { type GamepadLabels, GP_LABELS } from '../core/input.ts';
 import { KEY_ACTIONS, KEY_LABELS } from '../core/keymap.ts';
 import type { Mode } from '../core/types.ts';
 import type { Game } from '../game.ts';
@@ -22,73 +23,96 @@ interface ControlHelp {
   use: string;
 }
 
-const CONTROLS: ControlHelp[] = [
-  {
-    keys: 'W / S',
-    action: 'Throttle',
-    use: 'Set engine power. Controls airspeed, climb rate and descent rate.',
-  },
-  {
-    keys: '\u2191 / \u2193',
-    action: 'Pitch',
-    use: 'Raise or lower the nose. Trades altitude for airspeed and back.',
-  },
-  {
-    keys: '\u2190 / \u2192',
-    action: 'Roll',
-    use: 'Bank the wings to turn left or right.',
-  },
-  {
-    keys: 'A / D',
-    action: 'Rudder',
-    use: 'Yaws the nose. Coordinates turns and steers while taxiing.',
-  },
-  {
-    keys: 'G',
-    action: 'Gear',
-    use: 'Retract for cruise, extend for landing. Gear adds drag.',
-  },
-  {
-    keys: 'F',
-    action: 'Flaps',
-    use: 'Adds lift and drag for slower takeoff and landing.',
-  },
-  {
-    keys: ', / . or Shift+\u2191\u2193',
-    action: 'Pitch trim',
-    use: 'Relieves stick pressure so the plane holds attitude hands-off.',
-  },
-  {
-    keys: 'T',
-    action: 'Trim reset',
-    use: 'Returns pitch trim to neutral.',
-  },
-  {
-    keys: 'B / Space',
-    action: 'Wheel brakes',
-    use: 'Slows the plane while taxiing or after landing.',
-  },
-  {
-    keys: 'C',
-    action: 'Camera',
-    use: 'Switches between chase and cockpit view.',
-  },
-  {
-    keys: 'Tab',
-    action: 'Direct-to',
-    use: 'Cycles navigation to the next airport.',
-  },
-  {
-    keys: 'ESC',
-    action: 'Pause',
-    use: 'Opens the pause menu.',
-  },
-  {
-    keys: 'R',
-    action: 'Restart',
-    use: 'Restarts the current flight.',
-  },
-];
+function controlHelp(gp: boolean, GL: GamepadLabels): ControlHelp[] {
+  if (gp) {
+    return [
+      {
+        keys: `${GL.lt} / ${GL.rt}`,
+        action: 'Throttle',
+        use: 'Set engine power. Controls airspeed, climb rate and descent rate.',
+      },
+      {
+        keys: 'LY stick',
+        action: 'Pitch',
+        use: 'Raise or lower the nose. Trades altitude for airspeed and back.',
+      },
+      {
+        keys: 'LS stick',
+        action: 'Roll',
+        use: 'Bank the wings to turn left or right.',
+      },
+      {
+        keys: 'RX stick',
+        action: 'Rudder',
+        use: 'Yaws the nose. Coordinates turns and steers while taxiing.',
+      },
+      {
+        keys: GL.a,
+        action: 'Gear',
+        use: 'Retract for cruise, extend for landing. Gear adds drag.',
+      },
+      { keys: GL.b, action: 'Flaps', use: 'Adds lift and drag for slower takeoff and landing.' },
+      {
+        keys: `${GL.lb} / ${GL.rb}`,
+        action: 'Pitch trim',
+        use: 'Relieves stick pressure so the plane holds attitude hands-off.',
+      },
+      { keys: GL.x, action: 'Trim reset', use: 'Returns pitch trim to neutral.' },
+      {
+        keys: GL.y,
+        action: 'Wheel brakes',
+        use: 'Slows the plane while taxiing or after landing.',
+      },
+      { keys: GL.back, action: 'Camera', use: 'Switches between chase and cockpit view.' },
+      {
+        keys: '\u2014',
+        action: 'Direct-to',
+        use: 'Mouse/touch only: cycles navigation to the next airport.',
+      },
+      { keys: GL.start, action: 'Pause', use: 'Opens the pause menu.' },
+      { keys: '\u2014', action: 'Restart', use: 'Mouse/touch only: restarts the current flight.' },
+    ];
+  }
+  return [
+    {
+      keys: 'W / S',
+      action: 'Throttle',
+      use: 'Set engine power. Controls airspeed, climb rate and descent rate.',
+    },
+    {
+      keys: '\u2191 / \u2193',
+      action: 'Pitch',
+      use: 'Raise or lower the nose. Trades altitude for airspeed and back.',
+    },
+    {
+      keys: '\u2190 / \u2192',
+      action: 'Roll',
+      use: 'Bank the wings to turn left or right.',
+    },
+    {
+      keys: 'A / D',
+      action: 'Rudder',
+      use: 'Yaws the nose. Coordinates turns and steers while taxiing.',
+    },
+    { keys: 'G', action: 'Gear', use: 'Retract for cruise, extend for landing. Gear adds drag.' },
+    { keys: 'F', action: 'Flaps', use: 'Adds lift and drag for slower takeoff and landing.' },
+    {
+      keys: ', / . or Shift+\u2191\u2193',
+      action: 'Pitch trim',
+      use: 'Relieves stick pressure so the plane holds attitude hands-off.',
+    },
+    { keys: 'T', action: 'Trim reset', use: 'Returns pitch trim to neutral.' },
+    {
+      keys: 'B / Space',
+      action: 'Wheel brakes',
+      use: 'Slows the plane while taxiing or after landing.',
+    },
+    { keys: 'C', action: 'Camera', use: 'Switches between chase and cockpit view.' },
+    { keys: 'Tab', action: 'Direct-to', use: 'Cycles navigation to the next airport.' },
+    { keys: 'ESC', action: 'Pause', use: 'Opens the pause menu.' },
+    { keys: 'R', action: 'Restart', use: 'Restarts the current flight.' },
+  ];
+}
 
 const MODES: [Mode, string, string][] = [
   ['free', 'Free Flight', 'sandbox \u2014 respawn on crash, no penalty'],
@@ -120,6 +144,8 @@ export class UI {
   hoverAny = false;
   modeOpen = false;
   modal = false;
+  navFocus = -1;
+  navRects: { x: number; y: number; w: number; h: number }[] = [];
   private clicked = false;
 
   constructor() {
@@ -147,6 +173,12 @@ export class UI {
     if (!this.clicked) return false;
     this.clicked = false;
     return true;
+  }
+
+  clickAt(x: number, y: number): void {
+    this.mx = x;
+    this.my = y;
+    this.clicked = true;
   }
 
   peekClick(): boolean {
@@ -244,7 +276,11 @@ function button(
   primary = false,
 ): boolean {
   const x = cx - BW / 2;
-  const hov = !ui.modal && ui.mx >= x && ui.mx <= x + BW && ui.my >= y && ui.my <= y + BH;
+  const idx = ui.navRects.length;
+  ui.navRects.push({ x, y, w: BW, h: BH });
+  const hov =
+    !ui.modal &&
+    (ui.navFocus === idx || (ui.mx >= x && ui.mx <= x + BW && ui.my >= y && ui.my <= y + BH));
   if (hov) ui.hoverAny = true;
   rr(ctx, x, y, BW, BH, 9);
   if (primary) {
@@ -290,14 +326,21 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return lines;
 }
 
-function controlsHeight(ctx: CanvasRenderingContext2D, w: number): number {
+function controlsHeight(ctx: CanvasRenderingContext2D, w: number, list: ControlHelp[]): number {
   ctx.font = CONTROL_USE_FONT;
   let useLines = 0;
-  for (const c of CONTROLS) useLines += wrapLines(ctx, c.use, w - 36).length;
-  return 62 + CONTROLS.length * (CONTROL_LINE_H + CONTROL_GAP) + useLines * CONTROL_USE_H;
+  for (const c of list) useLines += wrapLines(ctx, c.use, w - 36).length;
+  return 62 + list.length * (CONTROL_LINE_H + CONTROL_GAP) + useLines * CONTROL_USE_H;
 }
 
-function controlsBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+function controlsBox(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  list: ControlHelp[],
+) {
   rr(ctx, x, y, w, h, 10);
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.fill();
@@ -311,7 +354,7 @@ function controlsBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: num
   ctx.fillStyle = '#8fb0cc';
   ctx.fillText('CONTROLS', x + 18, ty);
   ty += 22;
-  for (const c of CONTROLS) {
+  for (const c of list) {
     ctx.font = CONTROL_KEY_FONT;
     ctx.fillStyle = '#ffd97a';
     ctx.fillText(c.keys, x + 18, ty);
@@ -329,16 +372,17 @@ function controlsBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: num
   }
 }
 
-function controlsPanel(ctx: CanvasRenderingContext2D, W: number, H: number) {
+function controlsPanel(ctx: CanvasRenderingContext2D, W: number, H: number, g: Game) {
+  const list = controlHelp(g.gpActive, GP_LABELS[g.gpType]);
   const menuHalf = (BW + PAD * 2) / 2 + 24;
   const maxW = Math.min(460, W - 48, W / 2 - menuHalf);
   if (maxW < 240) return;
   const w = maxW;
-  const h = controlsHeight(ctx, w);
+  const h = controlsHeight(ctx, w, list);
   if (h > H - 48) return;
   const x = W - 24 - w;
   const y = Math.max(24, (H - h) / 2);
-  controlsBox(ctx, x, y, w, h);
+  controlsBox(ctx, x, y, w, h, list);
 }
 
 function optionRects(toggleY: number, count: number, H: number) {
@@ -738,12 +782,14 @@ export function drawMenus(ctx: CanvasRenderingContext2D, W: number, H: number, g
   }
   ctx.fillStyle = 'rgba(8,12,20,0.35)';
   ctx.fillRect(0, 0, W, H);
+  g.ui.navRects = [];
   if (g.state === 'menu' || g.state === 'paused') {
-    controlsPanel(ctx, W, H);
+    controlsPanel(ctx, W, H, g);
   }
   if (g.settingsOpen && g.bindsOpen) bindsMenu(ctx, g.ui, g, W, H);
   else if (g.settingsOpen) settingsMenu(ctx, g.ui, g, W, H);
   else if (g.crashed || g.over) crashMenu(ctx, g.ui, g, W, H);
   else if (g.state === 'paused') pauseMenu(ctx, g.ui, g, W, H);
   else mainMenu(ctx, g.ui, g, W, H);
+  if (g.ui.navFocus >= g.ui.navRects.length) g.ui.navFocus = -1;
 }
