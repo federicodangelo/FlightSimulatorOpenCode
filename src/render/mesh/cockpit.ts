@@ -67,6 +67,24 @@ function poly(
   return o;
 }
 
+function clipHalf(p: Vec3[], nx: number, ny: number, cx: number, cy: number, keep: number): Vec3[] {
+  const out: Vec3[] = [];
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i],
+      b = p[(i + 1) % p.length];
+    const da = (a[0] - cx) * nx + (a[1] - cy) * ny,
+      db = (b[0] - cx) * nx + (b[1] - cy) * ny;
+    const sa = da * keep >= 0,
+      sb = db * keep >= 0;
+    if (sa) out.push(a);
+    if (sa !== sb) {
+      const t = da / (da - db);
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2]]);
+    }
+  }
+  return out;
+}
+
 function octagon(cx: number, cy: number, cz: number, r: number): Vec3[] {
   const v: Vec3[] = [];
   for (let i = 0; i < 8; i++) {
@@ -206,34 +224,11 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
   const sa = Math.sin(ha),
     ca = Math.cos(ha);
   const hcy = 0.42 - pitch;
-  const hl = 0.115,
-    th = 0.115;
-  o = poly(
-    ctx,
-    d,
-    o,
-    plane,
-    [
-      [-ca * hl, hcy + sa * hl, fz],
-      [ca * hl, hcy - sa * hl, fz],
-      [ca * hl - sa * th, hcy - sa * hl - ca * th, fz],
-      [-ca * hl - sa * th, hcy + sa * hl - ca * th, fz],
-    ],
-    GND,
-  );
-  o = poly(
-    ctx,
-    d,
-    o,
-    plane,
-    [
-      [-ca * hl, hcy + sa * hl, fz],
-      [ca * hl, hcy - sa * hl, fz],
-      [ca * hl + sa * th, hcy - sa * hl + ca * th, fz],
-      [-ca * hl + sa * th, hcy + sa * hl + ca * th, fz],
-    ],
-    SKY,
-  );
+  const face = octagon(0, 0.42, fz, 0.115);
+  const sky = clipHalf(face, sa, ca, 0, hcy, 1);
+  const gnd = clipHalf(face, sa, ca, 0, hcy, -1);
+  if (sky.length >= 3) o = poly(ctx, d, o, plane, sky, SKY);
+  if (gnd.length >= 3) o = poly(ctx, d, o, plane, gnd, GND);
   o = poly(
     ctx,
     d,
