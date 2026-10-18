@@ -13,8 +13,9 @@ const TMAX = 6.5;
 const VMO = 140;
 const KSTAB = 2.6;
 const KDAMP = 0.6;
-const KKEEL = 0.03;
-const KWV = 0.5;
+const KKEEL = 0.09;
+const KWV = 0.35;
+const KRSIDE = 0.2;
 const KADV = 0.12;
 const GE_RANGE = 6;
 const VLO = 100;
@@ -252,11 +253,12 @@ export class Plane {
     const thrust = this.throttle * TMAX * Math.max(0, 1 - v / VMO);
     const inv = v > 0.001 ? 1 / v : 0;
     const keel = -KKEEL * vr;
+    const rside = onGround ? 0 : this.rud * KRSIDE * auth * v;
     this.gLoad = lift / G;
     this.peakG = Math.max(this.gLoad, this.peakG - 0.12 * dt);
-    this.vx += (F[0] * thrust - avx * inv * drag + U[0] * lift + R[0] * keel) * dt;
-    this.vy += (F[1] * thrust - avy * inv * drag + U[1] * lift + R[1] * keel - G) * dt;
-    this.vz += (F[2] * thrust - avz * inv * drag + U[2] * lift + R[2] * keel) * dt;
+    this.vx += (F[0] * thrust - avx * inv * drag + U[0] * lift + R[0] * (keel + rside)) * dt;
+    this.vy += (F[1] * thrust - avy * inv * drag + U[1] * lift + R[1] * (keel + rside) - G) * dt;
+    this.vz += (F[2] * thrust - avz * inv * drag + U[2] * lift + R[2] * (keel + rside)) * dt;
     this.vy -= 0.02 * this.vy * dt;
     if (input.brake && onGround) {
       const bf = Math.min(1, 2.5 * dt);

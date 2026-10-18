@@ -190,6 +190,19 @@ describe('Plane sideslip', () => {
     expect(Math.abs(p.vx)).toBeLessThan(20);
   });
 
+  test('rudder heading change is mostly held after release', () => {
+    const p = new Plane(flat);
+    p.place(0, 300, 0, 0, 70, 0.7);
+    p.trim = -0.02;
+    settle(p, {}, 150, 0.02, true);
+    const yaw0 = p.yaw;
+    settle(p, { rudder: 1 }, 100, 0.02, true);
+    const turned = p.yaw - yaw0;
+    expect(Math.abs(turned)).toBeGreaterThan(0.1);
+    settle(p, {}, 200, 0.02, true);
+    expect(Math.abs(p.yaw - yaw0) / Math.abs(turned)).toBeGreaterThan(0.6);
+  });
+
   test('aileron input produces adverse yaw opposite the roll', () => {
     const p = new Plane(flat);
     p.trim = 0;
