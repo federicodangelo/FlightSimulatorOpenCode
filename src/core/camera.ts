@@ -46,9 +46,9 @@ export class Camera {
         plane.z - this.F[2] * 26 + this.U[2] * 7,
       ];
     }
-    if (!this.pos) this.pos = target;
+    if (!this.pos || cockpit) this.pos = target;
     else {
-      const rate = cockpit ? 30 : 10;
+      const rate = 10;
       const cp = this.pos;
       for (let i = 0; i < 3; i++) cp[i] += (target[i] - cp[i]) * Math.min(1, rate * dt);
     }

@@ -197,15 +197,15 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
   }
 
   const ay = ((plane.y % 4000) + 4000) % 4000;
-  o = needle(ctx, d, o, plane, 0.3, 0.42, nz, (ay / 4000) * Math.PI * 2, 0.095, TICK);
+  o = needle(ctx, d, o, plane, 0.3, 0.42, fz, (ay / 4000) * Math.PI * 2, 0.095, TICK);
   o = needle(ctx, d, o, plane, 0.3, 0.42, nz, ((ay % 400) / 400) * Math.PI * 2, 0.06, NEEDLE);
 
   const roll = Math.max(-1.2, Math.min(1.2, plane.roll));
   const pitch = Math.max(-0.35, Math.min(0.35, plane.pitch)) * 0.06;
-  const ha = -roll;
+  const ha = roll;
   const sa = Math.sin(ha),
     ca = Math.cos(ha);
-  const hcy = 0.42 + pitch;
+  const hcy = 0.42 - pitch;
   const he = 0.068;
   o = poly(
     ctx,
@@ -218,7 +218,7 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
       [ca * he + sa * he, hcy - sa * he - ca * he, fz],
       [-ca * he + sa * he, hcy + sa * he - ca * he, fz],
     ],
-    SKY,
+    GND,
   );
   o = poly(
     ctx,
@@ -231,7 +231,7 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
       [ca * he - sa * he, hcy - sa * he + ca * he, fz],
       [-ca * he - sa * he, hcy + sa * he + ca * he, fz],
     ],
-    GND,
+    SKY,
   );
   o = poly(
     ctx,
