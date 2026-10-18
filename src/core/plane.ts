@@ -201,18 +201,18 @@ export class Plane {
     const wingDrop = buffet > 0 ? -Math.sign(this.roll || 0.01) * buffet * 2.4 : 0;
     const noseDrop = buffet > 0 ? -Math.sign(alpha) * buffet * 3.2 : 0;
 
-    const auth = clamp((v * v) / 4900, 0.15, 1.6);
+    const gh = Math.max(this.height(this.x, this.z), 0);
+    const onGround = this.y <= gh + 0.9;
+    const gs = Math.hypot(this.vx, this.vz);
+    const auth = clamp((v * v) / 4900, onGround ? 0 : 0.15, 1.6);
     const aRate = dt > 0 ? (alpha - this.alphaPrev) / dt : 0;
     this.alphaPrev = alpha;
     const stab = KSTAB * (this.trim - alpha) * auth - KDAMP * aRate * auth * 0.1;
     const turn = (9.8 * -R[1]) / Math.max(v, 25);
-    const gh = Math.max(this.height(this.x, this.z), 0);
-    const onGround = this.y <= gh + 0.9;
-    const gs = Math.hypot(this.vx, this.vz);
     const steer = onGround ? this.rud * 0.6 * Math.min(1, gs / 25) : 0;
-    const rudd = (input.rudder || 0) * 0.55;
-    const wv = KWV * beta * auth;
-    const adv = -KADV * this.ail * auth;
+    const rudd = onGround ? 0 : (input.rudder || 0) * 0.55;
+    const wv = onGround ? 0 : KWV * beta * auth;
+    const adv = onGround ? 0 : -KADV * this.ail * auth;
 
     const sa = Math.sqrt(auth);
     const pCmd = clamp(

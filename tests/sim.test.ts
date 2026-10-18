@@ -41,6 +41,10 @@ function airborne(sim: Simulation): void {
   sim.landed = false;
 }
 
+function angleDiff(a: number, b: number): number {
+  return Math.abs(((a - b + Math.PI) % (Math.PI * 2)) - Math.PI);
+}
+
 describe('Simulation headless loop', () => {
   test('start places the plane on the first runway', () => {
     const sim = makeSim();
@@ -63,6 +67,23 @@ describe('Simulation headless loop', () => {
     expect(sim.crashed).toBe(false);
     expect(sim.plane.v).toBeLessThan(20);
     expect(evs.some((e) => e.type === 'crash')).toBe(false);
+  });
+
+  test('spawned plane keeps its runway attitude without input', () => {
+    const sim = makeSim();
+    sim.start('free', seeded(3));
+    parkFar(sim);
+    sim.world.weather.windSpd = 10;
+    sim.world.weather.windDir = Math.PI / 2;
+    sim.world.weather.storms = [];
+    const p = sim.plane;
+    const yaw0 = p.yaw;
+    for (let i = 0; i < 600; i++) sim.step(1 / 60, {});
+    expect(sim.ground.phase).toBe('onGround');
+    expect(Math.abs(p.roll)).toBeLessThan(0.05);
+    expect(Math.abs(p.pitch)).toBeLessThan(0.05);
+    expect(angleDiff(p.yaw, yaw0)).toBeLessThan(0.05);
+    expect(p.y).toBeCloseTo(p.groundHeight() + RIDE_H, 1);
   });
 
   test('a hard off-runway impact crashes and respawns in free mode', () => {

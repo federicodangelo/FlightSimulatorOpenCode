@@ -169,6 +169,9 @@ EXTRA INSTRUCTIONS
     wing-dip crash, liftoff above rotation speed with back stick,
     blow-over liftoff when overspeed with elevator up; game.ts drives
     landed state and crash/grading from the events.
+    FIX: spawned/taxiing planes no longer weathervane or trim off the runway;
+    ground aero yaw/roll/pitch moments are suppressed and GroundHandling levels
+    the attitude while on the ground.
 
 ====================================================================
 5. CONTROLS AND INPUT

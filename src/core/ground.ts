@@ -72,17 +72,33 @@ export class GroundHandling {
     } else if (plane.y > target + 0.6) {
       plane.vy = Math.min(plane.vy, -2);
     }
-    if (plane.F[1] < 0) {
-      plane.F[1] = 0;
-      plane.axes();
-    }
-    const k = Math.min(1, 3 * dt);
-    if (plane.roll !== 0) {
-      const s = Math.sign(plane.roll) * Math.min(Math.abs(plane.roll), k * Math.abs(plane.roll));
-      plane.roll -= s;
-      plane.axes();
+    this.levelRoll(plane);
+    plane.qB = 0;
+    if (Math.abs(plane.rud) < 0.05) plane.rB = 0;
+    const rotating = plane.v > LIFTOFF && plane.elev > 0.3;
+    if (!rotating) {
+      this.levelPitch(plane);
+      plane.pB = 0;
     }
     this.strut = Math.max(0, this.strut - dt);
     return null;
+  }
+
+  private levelRoll(plane: Plane): void {
+    const yaw = Math.atan2(plane.F[0], plane.F[2]);
+    plane.R = [Math.cos(yaw), 0, -Math.sin(yaw)];
+    plane.axes();
+  }
+
+  private levelPitch(plane: Plane): void {
+    const fx = plane.F[0];
+    const fz = plane.F[2];
+    const len = Math.hypot(fx, fz);
+    if (len > 1e-6) {
+      plane.F = [fx / len, 0, fz / len];
+    } else {
+      plane.F = [0, 0, 1];
+    }
+    this.levelRoll(plane);
   }
 }
