@@ -310,6 +310,43 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.lineWidth = 1;
 
   if (W >= 640) {
+    const gx = W / 2 + rad + 46;
+    const gy = H / 2 - 40;
+    const gr = 26;
+    const gAng = (g: number) => -0.75 * Math.PI + (clamp(g, 0, 4) / 4) * 1.5 * Math.PI;
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(gx, gy, gr, gAng(0), gAng(4));
+    ctx.stroke();
+    for (let g = 0; g <= 4; g++) {
+      const a = gAng(g);
+      ctx.beginPath();
+      ctx.moveTo(gx + Math.cos(a) * (gr - 4), gy + Math.sin(a) * (gr - 4));
+      ctx.lineTo(gx + Math.cos(a) * gr, gy + Math.sin(a) * gr);
+      ctx.stroke();
+    }
+    const pa = gAng(plane.peakG);
+    ctx.strokeStyle = '#ffb040';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + Math.cos(pa) * (gr - 6), gy + Math.sin(pa) * (gr - 6));
+    ctx.stroke();
+    const ca = gAng(plane.gLoad);
+    ctx.strokeStyle = '#eef6ff';
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + Math.cos(ca) * (gr - 3), gy + Math.sin(ca) * (gr - 3));
+    ctx.stroke();
+    ctx.fillStyle = '#eef6ff';
+    ctx.font = 'bold 10px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${plane.gLoad.toFixed(1)}G`, gx, gy + gr + 12);
+    ctx.restore();
+
     const tcx = W / 2 + rad + 46;
     const tcy = H / 2 + 34;
     ctx.save();

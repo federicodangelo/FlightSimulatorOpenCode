@@ -46,6 +46,7 @@ export class Plane {
   alpha = 0;
   beta = 0;
   gLoad = 1;
+  peakG = 1;
   yaw = 0;
   pitch = 0;
   roll = 0;
@@ -93,6 +94,7 @@ export class Plane {
     this.flapDetent = 0;
     this.trim = TRIM0;
     this.gLoad = 1;
+    this.peakG = 1;
     this.beta = 0;
     this.F = [0, Math.sin(0.04), Math.cos(0.04)];
     this.R = [1, 0, 0];
@@ -120,6 +122,7 @@ export class Plane {
     this.flapDetent = 0;
     this.trim = TRIM0;
     this.gLoad = 1;
+    this.peakG = 1;
     this.beta = 0;
     this.F = [Math.sin(yaw), 0, Math.cos(yaw)];
     this.R = [Math.cos(yaw), 0, -Math.sin(yaw)];
@@ -248,6 +251,7 @@ export class Plane {
     const inv = v > 0.001 ? 1 / v : 0;
     const keel = -KKEEL * vr;
     this.gLoad = lift / G;
+    this.peakG = Math.max(this.gLoad, this.peakG - 0.12 * dt);
     this.vx += (F[0] * thrust - avx * inv * drag + U[0] * lift + R[0] * keel) * dt;
     this.vy += (F[1] * thrust - avy * inv * drag + U[1] * lift + R[1] * keel - G) * dt;
     this.vz += (F[2] * thrust - avz * inv * drag + U[2] * lift + R[2] * keel) * dt;

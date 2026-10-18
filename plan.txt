@@ -226,7 +226,11 @@ EXTRA INSTRUCTIONS
     offset by plane.beta, amber when slipping. Cluster sits right of the
     attitude ball (W/2 + 110) so it never collides with the PULL UP
     warning; hidden below W=640.
-[ ] 6.2 G-meter with memory needle.
+[x] 6.2 G-meter with memory needle.
+    DONE: Plane.peakG tracks max gLoad and decays at 0.12 G/s (reset to 1
+    in reset/place). HUD dial above the turn coordinator (W/2 + 110,
+    H/2 - 40, r=26): 0-4 G over a 270-degree arc with tick marks, white
+    current-G needle, amber memory needle, digital G readout below.
 [x] 6.3 Flaps / gear position indicators.
     DONE: left HUD controls status panel shows gear/flap/trim plus pitch,
     roll, rudder, brakes, camera and nav status.

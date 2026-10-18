@@ -400,4 +400,24 @@ describe('Plane inertia and rate limits', () => {
     expect(p.gLoad).toBeGreaterThan(g0 + 0.3);
     expect(p.gLoad).toBeGreaterThan(0);
   });
+
+  test('peakG starts at 1, never trails gLoad and rises through a pull-up', () => {
+    const p = new Plane(flat);
+    expect(p.peakG).toBe(1);
+    p.place(0, 600, 0, 0, 100, 0.8);
+    expect(p.peakG).toBe(1);
+    settle(p, { pitch: 1 }, 60, 0.02, true);
+    expect(p.peakG).toBeGreaterThanOrEqual(p.gLoad);
+    expect(p.peakG).toBeGreaterThan(1.2);
+  });
+
+  test('peakG decays toward gLoad in level flight', () => {
+    const p = new Plane(flat);
+    p.place(0, 600, 0, 0, 100, 0.8);
+    settle(p, { pitch: 1 }, 60, 0.02, true);
+    const peak = p.peakG;
+    settle(p, {}, 400, 0.02, true);
+    expect(p.peakG).toBeLessThan(peak);
+    expect(p.peakG).toBeGreaterThanOrEqual(p.gLoad);
+  });
 });
