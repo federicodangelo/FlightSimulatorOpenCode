@@ -13,6 +13,9 @@ const TMAX = 6.5;
 const VMO = 140;
 const KSTAB = 2.6;
 const KDAMP = 0.6;
+const KKEEL = 0.03;
+const KWV = 0.5;
+const KADV = 0.12;
 
 export function liftCoef(alpha: number, flap: number): number {
   const cl0 = 0.3 + 0.55 * flap;
@@ -155,8 +158,9 @@ export class Plane {
     const vu = avx * U[0] + avy * U[1] + avz * U[2];
     const vr = avx * R[0] + avy * R[1] + avz * R[2];
     const alpha = v > 1 ? Math.atan2(-vu, Math.max(vf, 0.5)) : 0;
+    const beta = v > 1 ? Math.asin(clamp(vr / v, -1, 1)) : 0;
     this.alpha = alpha;
-    this.beta = v > 1 ? Math.asin(clamp(vr / v, -1, 1)) : 0;
+    this.beta = beta;
 
     const sk = Math.min(1, 8 * dt);
     this.elev += ((input.pitch || 0) - this.elev) * sk;
@@ -180,10 +184,12 @@ export class Plane {
     const q = (input.roll || 0) * 2.1 * auth + (input.turbRoll || 0) + wingDrop;
     const turn = (9.8 * -R[1]) / Math.max(v, 25);
     const rudd = (input.rudder || 0) * 0.55;
+    const wv = KWV * beta * auth;
+    const adv = -KADV * this.ail * auth;
 
-    const wx = -p * R[0] - q * F[0] + rudd * U[0];
-    const wy = -p * R[1] - q * F[1] + rudd * U[1] + turn;
-    const wz = -p * R[2] - q * F[2] + rudd * U[2];
+    const wx = -p * R[0] - q * F[0] + (rudd + wv + adv) * U[0];
+    const wy = -p * R[1] - q * F[1] + (rudd + wv + adv) * U[1] + turn;
+    const wz = -p * R[2] - q * F[2] + (rudd + wv + adv) * U[2];
 
     this.F = this._rot(F, wx, wy, wz, dt);
     this.R = this._rot(R, wx, wy, wz, dt);
@@ -195,10 +201,11 @@ export class Plane {
     const drag = K * v * v * cd;
     const thrust = this.throttle * TMAX * Math.max(0, 1 - v / VMO);
     const inv = v > 0.001 ? 1 / v : 0;
+    const keel = -KKEEL * vr;
     this.gLoad = lift / G;
-    this.vx += (F[0] * thrust - avx * inv * drag + U[0] * lift) * dt;
-    this.vy += (F[1] * thrust - avy * inv * drag + U[1] * lift - G) * dt;
-    this.vz += (F[2] * thrust - avz * inv * drag + U[2] * lift) * dt;
+    this.vx += (F[0] * thrust - avx * inv * drag + U[0] * lift + R[0] * keel) * dt;
+    this.vy += (F[1] * thrust - avy * inv * drag + U[1] * lift + R[1] * keel - G) * dt;
+    this.vz += (F[2] * thrust - avz * inv * drag + U[2] * lift + R[2] * keel) * dt;
     this.vy -= 0.02 * this.vy * dt;
 
     this.propAngle += (8 + this.throttle * 55) * dt;

@@ -160,6 +160,46 @@ describe('Plane.update', () => {
   });
 });
 
+describe('Plane sideslip', () => {
+  test('sideslip decays as the fin weathervanes the nose into the wind', () => {
+    const p = new Plane(flat);
+    p.trim = 0;
+    p.F = [0, 0, 1];
+    p.R = [1, 0, 0];
+    p.U = [0, 1, 0];
+    p.vx = 14;
+    p.vy = 0;
+    p.vz = 68;
+    p.update(0.02, {});
+    const b0 = p.beta;
+    expect(b0).toBeGreaterThan(0.1);
+    settle(p, {}, 300, 0.02, true);
+    expect(Math.abs(p.beta)).toBeLessThan(b0);
+  });
+
+  test('keel side force pushes velocity toward the nose axis', () => {
+    const p = new Plane(flat);
+    p.trim = 0;
+    p.F = [0, 0, 1];
+    p.R = [1, 0, 0];
+    p.U = [0, 1, 0];
+    p.vx = 20;
+    p.vy = 0;
+    p.vz = 67;
+    settle(p, {}, 200, 0.02, true);
+    expect(Math.abs(p.vx)).toBeLessThan(20);
+  });
+
+  test('aileron input produces adverse yaw opposite the roll', () => {
+    const p = new Plane(flat);
+    p.trim = 0;
+    settle(p, { roll: 1 }, 60, 0.02, true);
+    const yaw0 = p.yaw;
+    settle(p, { roll: 1 }, 60, 0.02, true);
+    expect(p.yaw - yaw0).toBeLessThan(0);
+  });
+});
+
 describe('Plane.groundHeight', () => {
   test('uses injected height fn and clamps water to 0', () => {
     const p = new Plane((x) => x);

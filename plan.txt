@@ -123,8 +123,13 @@ EXTRA INSTRUCTIONS
     TMAX*(1-v/VMO); stall = alpha > AOACRIT with buffet nose-drop and
     wing-drop moments; pitch stability + trim (TRIM0) keeps it flyable;
     STALL=43 is now the nominal 1g clean stall speed reference.
-[ ] 4.2 Sideslip and lateral forces
+[x] 4.2 Sideslip and lateral forces
     - Fuselage/keel side area, fin weathervaning, aileron-adverse yaw.
+    DONE: beta from body-frame airspeed side component; keel side force
+    a_R = -KKEEL*vr damps sideslip; fin weathervane yaw rate
+    +KWV*beta*auth turns the nose into the wind; aileron adverse yaw
+    -KADV*ail*auth yaws opposite the roll; all three ride the existing
+    omega integration so coordinated turns stay stable.
 [ ] 4.3 Energy management realism
     - Proper trade between speed and altitude (glide polar, zoom climb).
     - Ground effect within ~1 wingspan of terrain.
