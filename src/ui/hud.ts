@@ -1,3 +1,4 @@
+import { clamp } from '../core/noise.ts';
 import type { Ring } from '../core/types.ts';
 import type { Game } from '../game.ts';
 import { rr } from './ui.ts';
@@ -307,6 +308,58 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.lineTo(W / 2, H / 2 + 7);
   ctx.stroke();
   ctx.lineWidth = 1;
+
+  if (W >= 640) {
+    const tcx = W / 2 + rad + 46;
+    const tcy = H / 2 + 34;
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    ctx.save();
+    ctx.translate(tcx, tcy);
+    ctx.rotate(clamp(plane.roll, -0.9, 0.9));
+    ctx.strokeStyle = '#eef6ff';
+    ctx.fillStyle = '#eef6ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-16, 0);
+    ctx.lineTo(16, 0);
+    ctx.moveTo(0, -11);
+    ctx.lineTo(0, 9);
+    ctx.moveTo(-6, 9);
+    ctx.lineTo(6, 9);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -11, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(tcx - 24, tcy);
+    ctx.lineTo(tcx - 18, tcy);
+    ctx.moveTo(tcx + 18, tcy);
+    ctx.lineTo(tcx + 24, tcy);
+    ctx.stroke();
+    const iy = tcy + 22;
+    ctx.beginPath();
+    ctx.moveTo(tcx - 22, iy + 3);
+    ctx.quadraticCurveTo(tcx, iy - 3, tcx + 22, iy + 3);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(tcx - 7, iy - 4);
+    ctx.lineTo(tcx - 7, iy + 4);
+    ctx.moveTo(tcx + 7, iy - 4);
+    ctx.lineTo(tcx + 7, iy + 4);
+    ctx.stroke();
+    const off = clamp(plane.beta * 160, -18, 18);
+    const t = (off + 22) / 44;
+    const by = (1 - t) * (1 - t) * (iy + 3) + 2 * (1 - t) * t * (iy - 3) + t * t * (iy + 3);
+    ctx.fillStyle = Math.abs(plane.beta) > 0.1 ? '#ffd24d' : '#eef6ff';
+    ctx.beginPath();
+    ctx.arc(tcx + off, by, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   ctx.textAlign = 'center';
   ctx.font = 'bold 22px Consolas, monospace';

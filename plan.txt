@@ -220,7 +220,12 @@ EXTRA INSTRUCTIONS
 ====================================================================
 6. HUD AND INSTRUMENTS (hud.ts)
 ====================================================================
-[ ] 6.1 Turn coordinator / slip-skid ball.
+[x] 6.1 Turn coordinator / slip-skid ball.
+    DONE: mini aircraft glyph (rotates with roll, clamped) + fixed wing
+    reference ticks + curved inclinometer tube with center marks; ball
+    offset by plane.beta, amber when slipping. Cluster sits right of the
+    attitude ball (W/2 + 110) so it never collides with the PULL UP
+    warning; hidden below W=640.
 [ ] 6.2 G-meter with memory needle.
 [x] 6.3 Flaps / gear position indicators.
     DONE: left HUD controls status panel shows gear/flap/trim plus pitch,
