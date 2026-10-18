@@ -194,7 +194,6 @@ export class Plane {
     if (input.trimReset) this.trim = TRIM0;
     this.trim = clamp(this.trim, -0.12, 0.3);
     if (input.gearSet != null && !(input.gearSet === 0 && v > VLO)) this.gearCmd = input.gearSet;
-    if (v < 65) this.gearCmd = 1;
     if (input.flapSet != null) this.flapDetent = clamp(Math.round(input.flapSet), 0, 2);
     if (v > FLAPVMO) this.flapDetent = 0;
     const gearT = this.gearCmd;

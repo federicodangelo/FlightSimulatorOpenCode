@@ -258,7 +258,7 @@ describe('Plane control surfaces', () => {
     expect(Math.abs(p.rud)).toBeLessThan(0.05);
   });
 
-  test('gear retracts when commanded, auto-extends when slow', () => {
+  test('gear retracts when commanded and stays retracted when slow', () => {
     const p = new Plane(flat);
     p.trim = -0.02;
     p.vx = 0;
@@ -271,7 +271,7 @@ describe('Plane control surfaces', () => {
     p.vz = 50;
     p.throttle = 0;
     for (let i = 0; i < 200; i++) p.update(0.05, {});
-    expect(p.gear).toBeGreaterThan(0.9);
+    expect(p.gear).toBeLessThan(0.1);
   });
 
   test('gear cannot be retracted above VLO', () => {
