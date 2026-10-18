@@ -475,6 +475,11 @@ export class Game {
         else if (this.ui.modeOpen) this.ui.modeOpen = false;
         else if (this.state === 'playing') this.togglePause();
         else if (this.state === 'paused') this.resume();
+      } else if (b === 9) {
+        if (this.bindsOpen) this.closeBinds();
+        else if (this.settingsOpen) this.closeSettings();
+        else if (this.over) this.toMenu();
+        else this.togglePause();
       }
       return;
     }
