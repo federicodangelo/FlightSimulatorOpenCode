@@ -125,7 +125,7 @@ function needle(
 }
 
 export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: number): number {
-  const z = 3.2;
+  const z = 3.6;
   o = poly(
     ctx,
     d,
@@ -158,10 +158,10 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [-0.55, 1.34, 3.55],
-      [0.55, 1.34, 3.55],
-      [0.55, 1.5, 3.75],
-      [-0.55, 1.5, 3.75],
+      [-0.55, 1.34, 3.95],
+      [0.55, 1.34, 3.95],
+      [0.55, 1.5, 4.15],
+      [-0.55, 1.5, 4.15],
     ],
     FRAME,
   );
@@ -172,10 +172,10 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
       o,
       plane,
       [
-        [s * 0.48, 0.6, 3.5],
-        [s * 0.54, 0.6, 3.5],
-        [s * 0.54, 1.42, 3.65],
-        [s * 0.48, 1.42, 3.65],
+        [s * 0.48, 0.6, 3.9],
+        [s * 0.54, 0.6, 3.9],
+        [s * 0.54, 1.42, 4.05],
+        [s * 0.48, 1.42, 4.05],
       ],
       FRAME,
     );
