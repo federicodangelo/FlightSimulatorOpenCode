@@ -206,17 +206,18 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
   const sa = Math.sin(ha),
     ca = Math.cos(ha);
   const hcy = 0.42 - pitch;
-  const he = 0.068;
+  const hl = 0.115,
+    th = 0.115;
   o = poly(
     ctx,
     d,
     o,
     plane,
     [
-      [-ca * he, hcy + sa * he, fz],
-      [ca * he, hcy - sa * he, fz],
-      [ca * he + sa * he, hcy - sa * he - ca * he, fz],
-      [-ca * he + sa * he, hcy + sa * he - ca * he, fz],
+      [-ca * hl, hcy + sa * hl, fz],
+      [ca * hl, hcy - sa * hl, fz],
+      [ca * hl - sa * th, hcy - sa * hl - ca * th, fz],
+      [-ca * hl - sa * th, hcy + sa * hl - ca * th, fz],
     ],
     GND,
   );
@@ -226,10 +227,10 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [-ca * he, hcy + sa * he, fz],
-      [ca * he, hcy - sa * he, fz],
-      [ca * he - sa * he, hcy - sa * he + ca * he, fz],
-      [-ca * he - sa * he, hcy + sa * he + ca * he, fz],
+      [-ca * hl, hcy + sa * hl, fz],
+      [ca * hl, hcy - sa * hl, fz],
+      [ca * hl + sa * th, hcy - sa * hl + ca * th, fz],
+      [-ca * hl + sa * th, hcy + sa * hl + ca * th, fz],
     ],
     SKY,
   );
