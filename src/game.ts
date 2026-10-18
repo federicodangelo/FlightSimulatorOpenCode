@@ -1,4 +1,12 @@
 import { mapKeys, mapTouch } from './core/input.ts';
+import {
+  defaultKeymap,
+  type KeyAction,
+  type KeyMap,
+  parseKeymap,
+  rebind,
+  serializeKeymap,
+} from './core/keymap.ts';
 import { type SimEvent, Simulation } from './core/sim.ts';
 import { TerrainFieldFbm } from './core/terrain.ts';
 import type { GameState, InputState, Mode } from './core/types.ts';
@@ -27,6 +35,9 @@ export class Game {
   gpState: InputState | null = null;
   gpActive = false;
   touch = new TouchInput();
+  keymap: KeyMap = defaultKeymap();
+  bindsOpen = false;
+  bindAction: KeyAction | null = null;
   state: GameState = 'menu';
   demoMode: Mode = 'rings';
   demoIdx = 0;
@@ -49,8 +60,17 @@ export class Game {
     this.loadSettings();
 
     this.input.attach((k) => {
+      if (this.bindAction) {
+        if (k !== 'escape' && !['shift', 'control', 'alt', 'meta'].includes(k)) {
+          rebind(this.keymap, this.bindAction, k);
+          this.saveKeymap();
+        }
+        this.bindAction = null;
+        return;
+      }
       if (k === 'escape') {
-        if (this.settingsOpen) this.closeSettings();
+        if (this.bindsOpen) this.closeBinds();
+        else if (this.settingsOpen) this.closeSettings();
         else if (this.state === 'demo') this.toMenu();
         else if (this.over) this.toMenu();
         else this.togglePause();
@@ -235,11 +255,35 @@ export class Game {
         if (s.mode === 'free' || s.mode === 'rings' || s.mode === 'landing' || s.mode === 'xc')
           this.sim.mode = s.mode;
       }
+      this.keymap = parseKeymap(localStorage.getItem('skydrift_keymap'));
     } catch {
       // keep defaults
     }
     this.renderer.env.setTod(this.tod);
     this.renderer.env.setVis(this.vis);
+  }
+
+  saveKeymap(): void {
+    try {
+      localStorage.setItem('skydrift_keymap', serializeKeymap(this.keymap));
+    } catch {
+      // storage unavailable
+    }
+  }
+
+  openBinds(): void {
+    this.bindsOpen = true;
+    this.bindAction = null;
+  }
+
+  closeBinds(): void {
+    this.bindsOpen = false;
+    this.bindAction = null;
+  }
+
+  resetKeymap(): void {
+    this.keymap = defaultKeymap();
+    this.saveKeymap();
   }
 
   saveSettings() {
@@ -394,6 +438,8 @@ export class Game {
     this.audio.silenceEngine();
     this.audio.setMusic(false);
     this.settingsOpen = false;
+    this.bindsOpen = false;
+    this.bindAction = null;
     this.ui.modeOpen = false;
   }
 
@@ -405,10 +451,7 @@ export class Game {
   }
 
   readInput(): InputState {
-    const inp = mapKeys(this.input.keys, this.invertY);
-    inp.trimUp = inp.trimUp || !!this.input.keys[','];
-    inp.trimDown = inp.trimDown || !!this.input.keys['.'];
-    inp.brake = inp.brake || !!this.input.keys[' '];
+    const inp = mapKeys(this.input.keys, this.invertY, this.keymap);
     const gp = this.gpState;
     if (gp) {
       if (gp.pitch) inp.pitch = gp.pitch;

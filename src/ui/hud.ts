@@ -102,7 +102,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const trimColor = Math.abs(plane.trim) > 0.02 ? '#ffd24d' : '#7fd4ff';
   const pitchDeg = (plane.pitch * 180) / Math.PI;
   const rollDeg = (plane.roll * 180) / Math.PI;
-  const brake = !!game.input.keys.b || !!game.input.keys[' '];
+  const brake = game.keymap.brake.some((k) => !!game.input.keys[k]);
   const direct =
     game.directTo != null ? (game.terrain.airports[game.directTo]?.code ?? 'NONE') : 'NONE';
   const rows: { label: string; key: string; value: string; color?: string | undefined }[] = [

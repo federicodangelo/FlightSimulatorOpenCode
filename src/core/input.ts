@@ -1,19 +1,25 @@
+import { DEFAULT_KEYMAP, type KeyAction, type KeyMap } from './keymap.ts';
 import { clamp, fbm } from './noise.ts';
 import type { InputState } from './types.ts';
 
-export function mapKeys(keys: Record<string, boolean>, invertY: boolean): InputState {
+export function mapKeys(
+  keys: Record<string, boolean>,
+  invertY: boolean,
+  map: KeyMap = DEFAULT_KEYMAP,
+): InputState {
   const shift = !!keys.shift;
-  const up = !!keys.arrowup;
-  const down = !!keys.arrowdown;
+  const has = (a: KeyAction): boolean => map[a].some((k) => !!keys[k]);
+  const up = has('pitchUp');
+  const down = has('pitchDown');
   return {
-    throttleUp: !!keys.w,
-    throttleDown: !!keys.s,
+    throttleUp: has('throttleUp'),
+    throttleDown: has('throttleDown'),
     pitch: shift ? 0 : (invertY ? -1 : 1) * ((up ? 1 : 0) - (down ? 1 : 0)),
-    roll: (keys.arrowright ? 1 : 0) - (keys.arrowleft ? 1 : 0),
-    rudder: (keys.d ? 1 : 0) - (keys.a ? 1 : 0),
-    trimUp: shift && up,
-    trimDown: shift && down,
-    brake: !!keys.b,
+    roll: (has('rollRight') ? 1 : 0) - (has('rollLeft') ? 1 : 0),
+    rudder: (has('rudderRight') ? 1 : 0) - (has('rudderLeft') ? 1 : 0),
+    trimUp: (shift && up) || has('trimUp'),
+    trimDown: (shift && down) || has('trimDown'),
+    brake: has('brake'),
   };
 }
 

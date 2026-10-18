@@ -203,7 +203,14 @@ EXTRA INSTRUCTIONS
     throttleHold honoring invertY; merged over keyboard/gamepad in readInput.
     HUD draws the stick ring/knob and throttle track with a % readout and a
     touch help line; UI mirrors touch coords into mx/my so menus are tappable.
-[ ] 5.4 Rebindable key map stored in localStorage.
+[x] 5.4 Rebindable key map stored in localStorage.
+    DONE: core/keymap.ts defines the 11 rebindable actions, DEFAULT_KEYMAP,
+    defaultKeymap/parseKeymap (tolerant of bad json/entries)/serializeKeymap
+    and rebind (conflict-free, case-insensitive). mapKeys now takes a KeyMap
+    (defaults kept: , . trim and SPACE brake folded into the map). Game
+    loads/saves the map under skydrift_keymap; Settings menu gains a Key
+    Bindings screen with click-to-capture rows (Esc cancels, modifiers
+    ignored), Reset to Defaults and Back; HUD brake row follows the map.
 [x] 5.5 New keys: F flaps, G gear, B brakes, T trim reset, Shift+arrows trim.
     DONE: F cycles 3 flap detents, G toggles gear (both via one-shot
     pending commands), B or SPACE wheel brakes, T resets pitch trim to

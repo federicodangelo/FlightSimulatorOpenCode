@@ -1,3 +1,4 @@
+import { KEY_ACTIONS, KEY_LABELS } from '../core/keymap.ts';
 import type { Mode } from '../core/types.ts';
 import type { Game } from '../game.ts';
 import { TOD_NAMES, VIS_NAMES } from '../render/env.ts';
@@ -559,7 +560,7 @@ function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
 
 function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = BW + PAD * 2;
-  const h = VPAD + 40 + (11 * BH + 10 * GAP) + VPAD;
+  const h = VPAD + 40 + (12 * BH + 11 * GAP) + VPAD;
   const cx = W / 2;
   const cy = H / 2;
   panel(ctx, cx, cy, w, h, false);
@@ -616,9 +617,74 @@ function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number,
     g.toggleStats();
   }
   y += BH + GAP;
+  if (button(ctx, ui, cx, y, 'Key Bindings')) {
+    g.audio.click();
+    g.openBinds();
+  }
+  y += BH + GAP;
   if (button(ctx, ui, cx, y, 'Back', true)) {
     g.audio.click();
     g.closeSettings();
+  }
+}
+
+function keyLabel(k: string): string {
+  if (k === ' ') return 'Space';
+  if (k === 'arrowup') return '\u2191';
+  if (k === 'arrowdown') return '\u2193';
+  if (k === 'arrowleft') return '\u2190';
+  if (k === 'arrowright') return '\u2192';
+  return k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1);
+}
+
+function bindsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
+  const w = BW + PAD * 2;
+  const rowH = 30;
+  const h = VPAD + 40 + KEY_ACTIONS.length * rowH + GAP + 2 * (BH + GAP) + VPAD;
+  const cx = W / 2;
+  const cy = H / 2;
+  panel(ctx, cx, cy, w, h, false);
+  let y = cy - h / 2 + VPAD;
+  title(ctx, 'Key Bindings', cx, y + 26, true, false);
+  y += 50;
+  const rx = cx - w / 2 + PAD;
+  const rw = w - PAD * 2;
+  for (const a of KEY_ACTIONS) {
+    const hov = !ui.modal && ui.mx >= rx && ui.mx <= rx + rw && ui.my >= y && ui.my <= y + rowH - 4;
+    if (hov) ui.hoverAny = true;
+    if (hov || g.bindAction === a) {
+      ctx.fillStyle = g.bindAction === a ? 'rgba(255,210,77,0.12)' : 'rgba(255,255,255,0.07)';
+      rr(ctx, rx, y, rw, rowH - 4, 6);
+      ctx.fill();
+    }
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `13.5px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = g.bindAction === a ? '#ffd24d' : 'rgba(220,235,250,0.85)';
+    ctx.fillText(KEY_LABELS[a], rx + 12, y + 19);
+    ctx.textAlign = 'right';
+    if (g.bindAction === a) {
+      ctx.fillStyle = '#ffd24d';
+      ctx.fillText('press a key\u2026 (Esc cancel)', rx + rw - 12, y + 19);
+    } else {
+      ctx.fillStyle = 'rgba(143,176,204,0.95)';
+      ctx.fillText(g.keymap[a].map(keyLabel).join(' / '), rx + rw - 12, y + 19);
+    }
+    if (hov && ui.takeClick()) {
+      g.audio.click();
+      g.bindAction = g.bindAction === a ? null : a;
+    }
+    y += rowH;
+  }
+  y += GAP;
+  if (button(ctx, ui, cx, y, 'Reset to Defaults')) {
+    g.audio.click();
+    g.resetKeymap();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, 'Back', true)) {
+    g.audio.click();
+    g.closeBinds();
   }
 }
 
@@ -675,7 +741,8 @@ export function drawMenus(ctx: CanvasRenderingContext2D, W: number, H: number, g
   if (g.state === 'menu' || g.state === 'paused') {
     controlsPanel(ctx, W, H);
   }
-  if (g.settingsOpen) settingsMenu(ctx, g.ui, g, W, H);
+  if (g.settingsOpen && g.bindsOpen) bindsMenu(ctx, g.ui, g, W, H);
+  else if (g.settingsOpen) settingsMenu(ctx, g.ui, g, W, H);
   else if (g.crashed || g.over) crashMenu(ctx, g.ui, g, W, H);
   else if (g.state === 'paused') pauseMenu(ctx, g.ui, g, W, H);
   else mainMenu(ctx, g.ui, g, W, H);
