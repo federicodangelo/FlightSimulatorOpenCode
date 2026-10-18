@@ -16,6 +16,7 @@ const KDAMP = 0.6;
 const KKEEL = 0.03;
 const KWV = 0.5;
 const KADV = 0.12;
+const GE_RANGE = 6;
 
 export function liftCoef(alpha: number, flap: number): number {
   const cl0 = 0.3 + 0.55 * flap;
@@ -196,8 +197,10 @@ export class Plane {
     this.axes();
 
     const cl = liftCoef(alpha, this.flap);
-    const lift = K * v * v * cl;
-    const cd = CD0 + KI * cl * cl + 0.008 * this.gear + 0.015 * this.flap;
+    const agl = this.y - Math.max(this.height(this.x, this.z), 0);
+    const ge = agl > 0 && agl < GE_RANGE ? 1 - agl / GE_RANGE : 0;
+    const lift = K * v * v * cl * (1 + 0.22 * ge);
+    const cd = CD0 + KI * (1 - 0.35 * ge) * cl * cl + 0.008 * this.gear + 0.015 * this.flap;
     const drag = K * v * v * cd;
     const thrust = this.throttle * TMAX * Math.max(0, 1 - v / VMO);
     const inv = v > 0.001 ? 1 / v : 0;

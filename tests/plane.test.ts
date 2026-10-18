@@ -200,6 +200,40 @@ describe('Plane sideslip', () => {
   });
 });
 
+describe('Plane energy and ground effect', () => {
+  test('zoom climb trades airspeed for altitude', () => {
+    const p = new Plane(flat);
+    p.place(0, 400, 0, 0, 115, 0.3);
+    p.trim = -0.02;
+    settle(p, { pitch: 0.7 }, 40, 0.02, true);
+    const y0 = p.y;
+    const v0 = p.v;
+    settle(p, {}, 150, 0.02, true);
+    expect(p.y).toBeGreaterThan(y0 + 20);
+    expect(p.v).toBeLessThan(v0 - 10);
+  });
+
+  test('ground effect boosts lift within one wingspan of the surface', () => {
+    const high = new Plane(flat);
+    high.place(0, 300, 0, 0, 70, 0.5);
+    high.update(0.02, {});
+    const low = new Plane(flat);
+    low.place(0, 2, 0, 0, 70, 0.5);
+    low.update(0.02, {});
+    expect(low.gLoad).toBeGreaterThan(high.gLoad * 1.05);
+  });
+
+  test('ground effect fades out above the wingspan band', () => {
+    const p = new Plane(flat);
+    p.place(0, 40, 0, 0, 70, 0.5);
+    p.update(0.02, {});
+    const q = new Plane(flat);
+    q.place(0, 2, 0, 0, 70, 0.5);
+    q.update(0.02, {});
+    expect(p.gLoad).toBeCloseTo(q.gLoad / 1.147, 2);
+  });
+});
+
 describe('Plane.groundHeight', () => {
   test('uses injected height fn and clamps water to 0', () => {
     const p = new Plane((x) => x);

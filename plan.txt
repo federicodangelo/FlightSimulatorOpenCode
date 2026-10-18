@@ -130,9 +130,14 @@ EXTRA INSTRUCTIONS
     +KWV*beta*auth turns the nose into the wind; aileron adverse yaw
     -KADV*ail*auth yaws opposite the roll; all three ride the existing
     omega integration so coordinated turns stay stable.
-[ ] 4.3 Energy management realism
+[x] 4.3 Energy management realism
     - Proper trade between speed and altitude (glide polar, zoom climb).
     - Ground effect within ~1 wingspan of terrain.
+    DONE: speed/altitude trade is emergent from the 3D velocity model
+    (gravity component along the flight path + lift perpendicular), so
+    zoom climbs and dives exchange KE/PE without hacks; ground effect
+    ramps lift +22% and cuts induced drag 35% linearly with agl inside
+    GE_RANGE=6 m (~1 wingspan), fading to zero above the band.
 [ ] 4.4 Control surfaces
     - Trim (pitch trim, key or slider) — stabilizes out-of-trim forces.
     - Flaps (2-3 detents): +lift, +drag, lower stall speed; animate mesh.
