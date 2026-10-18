@@ -47,6 +47,7 @@ export class Plane {
   beta = 0;
   gLoad = 1;
   peakG = 1;
+  fuelFrac = 1;
   yaw = 0;
   pitch = 0;
   roll = 0;
@@ -95,6 +96,7 @@ export class Plane {
     this.trim = TRIM0;
     this.gLoad = 1;
     this.peakG = 1;
+    this.fuelFrac = 1;
     this.beta = 0;
     this.F = [0, Math.sin(0.04), Math.cos(0.04)];
     this.R = [1, 0, 0];
@@ -123,6 +125,7 @@ export class Plane {
     this.trim = TRIM0;
     this.gLoad = 1;
     this.peakG = 1;
+    this.fuelFrac = 1;
     this.beta = 0;
     this.F = [Math.sin(yaw), 0, Math.cos(yaw)];
     this.R = [Math.cos(yaw), 0, -Math.sin(yaw)];

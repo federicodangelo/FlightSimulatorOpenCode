@@ -308,4 +308,26 @@ describe('Simulation headless loop', () => {
     expect(sim.over).toBe(true);
     expect(sim.drainEvents().length).toBe(0);
   });
+
+  test('plane.fuelFrac mirrors fuel percent when fuel is on', () => {
+    const sim = makeSim();
+    sim.start('free', seeded(3));
+    parkFar(sim);
+    calm(sim);
+    expect(sim.plane.fuelFrac).toBe(1);
+    sim.fuel.level = sim.fuel.cap * 0.5;
+    airborne(sim);
+    sim.step(0.1, { throttleHold: 1 });
+    expect(sim.plane.fuelFrac).toBeCloseTo(sim.fuel.percent(), 9);
+    expect(sim.plane.fuelFrac).toBeLessThan(0.5);
+  });
+
+  test('plane.fuelFrac stays 1 when fuel is off', () => {
+    const sim = makeSim();
+    sim.start('free', seeded(3));
+    sim.fuelOn = false;
+    sim.fuel.level = 0;
+    sim.step(0.1, { throttleHold: 1 });
+    expect(sim.plane.fuelFrac).toBe(1);
+  });
 });

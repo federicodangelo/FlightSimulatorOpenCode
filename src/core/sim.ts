@@ -213,6 +213,7 @@ export class Simulation {
       this.fuel.update(dt, this.plane.throttle);
       if (this.landed) this.fuel.refuel(dt);
     }
+    this.plane.fuelFrac = this.fuelOn ? this.fuel.percent() : 1;
     const pts = this.world.update(dt, this.plane);
     if (pts && this.mode === 'rings') {
       this.scoring.addRing(pts);

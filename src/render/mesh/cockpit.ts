@@ -204,6 +204,7 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
   const nz = gz - 0.04;
   for (const gx of [-0.3, 0, 0.3]) o = gauge(ctx, d, o, plane, gx, 0.42, gz, 0.115);
   o = gauge(ctx, d, o, plane, 0, 0.14, gz, 0.085);
+  o = gauge(ctx, d, o, plane, 0.3, 0.14, gz, 0.085);
 
   const av = Math.min(1, Math.max(0, plane.v / 130));
   o = needle(ctx, d, o, plane, -0.3, 0.42, nz, av * 4.2 - 2.1, 0.095, NEEDLE);
@@ -258,6 +259,15 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     ],
     NEEDLE,
   );
+
+  const ff = Math.min(1, Math.max(0, plane.fuelFrac));
+  o = needle(ctx, d, o, plane, 0.3, 0.14, nz, ff * 4.2 - 2.1, 0.07, NEEDLE);
+  for (let i = 0; i <= 4; i++) {
+    const a = -2.1 + (i / 4) * 4.2;
+    const q = pt(0.3, 0.14, fz, a, 0.07, 0.004);
+    const q2 = pt(0.3, 0.14, fz, a, 0.055, 0.004);
+    o = poly(ctx, d, o, plane, [q[0], q[1], q2[1], q2[0]], TICK);
+  }
 
   const yaw = ((plane.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
   for (let i = 0; i < 12; i++) {
