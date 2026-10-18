@@ -61,6 +61,9 @@ describe('World.update', () => {
     const plane = new Plane(flat);
     plane.F = [0, 0, -1];
     plane.v = 70;
+    plane.vx = 0;
+    plane.vy = 0;
+    plane.vz = -70;
     const world = new World(plane, terrain());
     for (let i = 1; i < world.rings.length; i++) world.rings[i] = farRing();
     world.rings[0] = makeRing({ x: 0, y: plane.y, z: -15 });

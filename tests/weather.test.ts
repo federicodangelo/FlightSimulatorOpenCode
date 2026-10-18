@@ -323,9 +323,10 @@ describe('Weather.humidity', () => {
   test('rain zones raise humidity inside the circle', () => {
     const { weather } = make();
     const zn = weather.zones[0];
-    const inside = weather.humidity(zn.x, zn.z, 500);
-    const outside = weather.humidity(zn.x + zn.r + 400, zn.z, 500);
-    expect(inside).toBeGreaterThan(outside);
+    const before = weather.humidity(zn.x, zn.z, 500);
+    weather.zones = [];
+    const after = weather.humidity(zn.x, zn.z, 500);
+    expect(before).toBeGreaterThan(after);
   });
 
   test('altitude adds humidity above 1500 m', () => {

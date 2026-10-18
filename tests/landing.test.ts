@@ -118,6 +118,7 @@ describe('detectTouchdown', () => {
     const plane = new Plane(() => 0);
     plane.place(0, 0.5, 300, 0, 60, 0.5);
     plane.F = [0, -0.1, Math.sqrt(0.99)];
+    plane.vy = -6;
     const t = detectTouchdown(plane, [a]);
     expect(t?.sink).toBeCloseTo(6, 6);
   });

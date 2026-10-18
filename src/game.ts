@@ -429,12 +429,9 @@ export class Game {
     if (dt > 0) this.fps += (1 / dt - this.fps) * Math.min(1, 6 * dt);
 
     if (this.state === 'playing' && !this.crashed && !this.over) {
-      this.plane.update(dt, this.readInput());
       const wv = this.world.weather.windVec();
-      if (!this.landed) {
-        this.plane.x += wv[0] * dt;
-        this.plane.z += wv[1] * dt;
-      }
+      this.plane.wind = [wv[0], 0, wv[1]];
+      this.plane.update(dt, this.readInput());
       if (this.fuelOn) {
         this.fuel.update(dt, this.plane.throttle);
         if (this.landed) this.fuel.refuel(dt);
@@ -536,7 +533,9 @@ export class Game {
       this.audio.setEngine(this.plane.v, this.plane.throttle);
       const g = this.plane.groundHeight();
       if (this.landed) {
-        this.plane.v = Math.max(0, this.plane.v - (12 + this.plane.v * 0.35) * dt);
+        const dec = Math.min(1, ((12 + this.plane.v * 0.35) * dt) / Math.max(this.plane.v, 1));
+        this.plane.vx *= 1 - dec;
+        this.plane.vz *= 1 - dec;
         if (this.plane.y > g + 12) this.landed = false;
         else {
           if (this.plane.y < g + 3.2) this.plane.y = g + 3.2;

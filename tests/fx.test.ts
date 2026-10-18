@@ -15,6 +15,7 @@ describe('FlightFx.update', () => {
   test('stalled plane emits wing vapor', () => {
     const fx = new FlightFx();
     const p = makePlane(10);
+    p.alpha = 0.3;
     expect(fx.update(0.05, p, 0.5).wings).toBe(true);
   });
 

@@ -42,7 +42,7 @@ export function detectTouchdown(plane: Plane, airports: Airport[]): Touchdown | 
       along,
       offset,
       speed: plane.v,
-      sink: Math.max(0, -plane.F[1] * plane.v),
+      sink: Math.max(0, -plane.vy),
       bank: plane.roll,
     };
   }

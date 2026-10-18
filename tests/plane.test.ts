@@ -1,8 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 import { dot, norm } from '../src/core/noise.ts';
-import { Plane, STALL } from '../src/core/plane.ts';
+import { AOACRIT, liftCoef, Plane, STALL, TRIM0 } from '../src/core/plane.ts';
 
 const flat = () => 0;
+
+function settle(p: Plane, input: object, steps: number, dt = 0.02, clean = false) {
+  for (let i = 0; i < steps; i++) {
+    p.update(dt, input);
+    if (clean) {
+      p.gear = 0;
+      p.flap = 0;
+    }
+  }
+}
 
 describe('Plane.reset', () => {
   test('starts with orthonormal axes', () => {
@@ -29,6 +39,27 @@ describe('Plane.reset', () => {
     expect(p.x).toBe(0);
     expect(p.v).toBe(70);
     expect(p.throttle).toBe(0.7);
+    expect(p.trim).toBe(TRIM0);
+  });
+});
+
+describe('liftCoef', () => {
+  test('linear below critical AoA, peaks at it, decays after', () => {
+    const c1 = liftCoef(0.1, 0);
+    const c2 = liftCoef(0.2, 0);
+    expect(c2).toBeCloseTo(c1 + (liftCoef(AOACRIT, 0) - liftCoef(0, 0)) * (0.1 / AOACRIT), 6);
+    expect(liftCoef(AOACRIT, 0)).toBeGreaterThan(liftCoef(AOACRIT - 0.05, 0));
+    expect(liftCoef(AOACRIT + 0.1, 0)).toBeLessThan(liftCoef(AOACRIT, 0));
+    expect(liftCoef(AOACRIT + 0.1, 0)).toBeGreaterThan(0);
+  });
+
+  test('negative AoA gives negative lift', () => {
+    expect(liftCoef(-0.1, 0)).toBeLessThan(0);
+  });
+
+  test('flaps raise cl0 and clMax', () => {
+    expect(liftCoef(0, 1)).toBeGreaterThan(liftCoef(0, 0));
+    expect(liftCoef(AOACRIT, 1)).toBeGreaterThan(liftCoef(AOACRIT, 0));
   });
 });
 
@@ -49,56 +80,63 @@ describe('Plane.update', () => {
     );
   });
 
-  test('level flight accelerates toward throttle * 115', () => {
+  test('full throttle level flight settles near cruise speed', () => {
     const p = new Plane(flat);
-    p.pitch = 0;
-    p.F = [0, 0, 1];
-    for (let i = 0; i < 500; i++) p.update(0.05, { throttleHold: 1 });
-    expect(p.v).toBeGreaterThan(110);
-    expect(p.v).toBeLessThanOrEqual(115 + 1e-6);
+    p.trim = -0.02;
+    settle(p, { throttleHold: 1 }, 3000, 0.02, true);
+    expect(p.v).toBeGreaterThan(80);
+    expect(p.v).toBeLessThan(120);
+    expect(Math.abs(p.vy)).toBeLessThan(6);
   });
 
-  test('idle throttle decelerates and never goes negative', () => {
+  test('idle throttle settles at glide speed with a sane sink', () => {
     const p = new Plane(flat);
-    for (let i = 0; i < 500; i++) p.update(0.05, { throttleHold: 0 });
-    expect(p.v).toBeGreaterThanOrEqual(0);
-    expect(p.v).toBeLessThan(5);
+    p.trim = 0.09;
+    settle(p, { throttleHold: 0 }, 3000, 0.02, true);
+    expect(p.v).toBeGreaterThan(40);
+    expect(p.v).toBeLessThan(75);
+    expect(p.vy).toBeLessThan(0);
+    expect(p.vy).toBeGreaterThan(-15);
+    expect(p.v / -p.vy).toBeGreaterThan(4);
   });
 
   test('dive trades altitude for speed', () => {
     const p = new Plane(flat);
     p.throttle = 0;
-    p.v = 20;
     p.F = [0, -1, 0];
-    p.pitch = -Math.PI / 2;
+    p.axes();
+    p.vx = 0;
+    p.vy = -40;
+    p.vz = 0;
     const y0 = p.y;
-    p.update(0.1, { throttleHold: 0 });
+    settle(p, { throttleHold: 0 }, 100, 0.02, true);
     expect(p.y).toBeLessThan(y0);
-    expect(p.v).toBeGreaterThan(20);
+    expect(p.v).toBeGreaterThan(40);
   });
 
-  test('stall adds sink below STALL speed', () => {
+  test('pulling up past critical AoA stalls the wing', () => {
     const p = new Plane(flat);
-    p.F = [0, 0, 1];
-    p.pitch = 0;
-    p.v = 0;
-    p.throttle = 0;
-    const y0 = p.y;
-    p.update(0.1, {});
-    expect(y0 - p.y).toBeCloseTo(30 * 0.1, 6);
+    p.trim = 0;
+    settle(p, { pitch: 1 }, 200, 0.02, true);
+    expect(p.alpha).toBeGreaterThan(AOACRIT);
     expect(p.isStalled()).toBe(true);
-    expect(STALL).toBe(27);
   });
 
-  test('no sink at cruise speed', () => {
+  test('no stall in trimmed cruise', () => {
     const p = new Plane(flat);
-    p.F = [0, 0, 1];
-    p.v = 70;
-    p.throttle = 0.6;
-    const y0 = p.y;
-    p.update(0.1, {});
-    expect(p.y).toBeCloseTo(y0, 6);
+    settle(p, { throttleHold: 0.7 }, 1000, 0.02, true);
     expect(p.isStalled()).toBe(false);
+    expect(p.alpha).toBeLessThan(AOACRIT * 0.9);
+  });
+
+  test('headwind reduces airspeed without changing ground speed', () => {
+    const p = new Plane(flat);
+    p.wind = [0, 0, 20];
+    p.vx = 0;
+    p.vy = 0;
+    p.vz = 70;
+    p.update(0.001, {});
+    expect(p.v).toBeCloseTo(50, 1);
   });
 
   test('throttle is clamped to [0, 1]', () => {
@@ -109,6 +147,16 @@ describe('Plane.update', () => {
     p.throttle = 0;
     for (let i = 0; i < 100; i++) p.update(0.05, { throttleDown: true });
     expect(p.throttle).toBe(0);
+  });
+
+  test('stall speed reference matches clMax', () => {
+    const p = new Plane(flat);
+    p.gear = 0;
+    p.flap = 0;
+    p.trim = AOACRIT;
+    settle(p, { throttleHold: 0 }, 4000, 0.02, true);
+    expect(p.v).toBeGreaterThan(STALL - 8);
+    expect(p.v).toBeLessThan(STALL + 8);
   });
 });
 
@@ -138,10 +186,15 @@ describe('Plane control surfaces', () => {
 
   test('gear extends when slow, retracts when fast', () => {
     const p = new Plane(flat);
-    p.v = 110;
+    p.trim = -0.02;
+    p.vx = 0;
+    p.vy = 0;
+    p.vz = 110;
     for (let i = 0; i < 200; i++) p.update(0.05, {});
     expect(p.gear).toBeLessThan(0.1);
-    p.v = 50;
+    p.vx = 0;
+    p.vy = 0;
+    p.vz = 50;
     p.throttle = 0;
     for (let i = 0; i < 200; i++) p.update(0.05, {});
     expect(p.gear).toBeGreaterThan(0.9);
@@ -149,12 +202,22 @@ describe('Plane control surfaces', () => {
 
   test('flaps deploy only with gear down and slow speed', () => {
     const p = new Plane(flat);
-    p.v = 110;
+    p.trim = -0.02;
+    p.vx = 0;
+    p.vy = 0;
+    p.vz = 110;
     for (let i = 0; i < 300; i++) p.update(0.05, {});
     expect(p.flap).toBeLessThan(0.05);
-    p.v = 45;
+    p.vx = 0;
+    p.vy = 0;
+    p.vz = 45;
     p.throttle = 0;
-    for (let i = 0; i < 400; i++) p.update(0.05, {});
+    for (let i = 0; i < 400; i++) {
+      p.update(0.05, {});
+      p.vx = 0;
+      p.vy = 0;
+      p.vz = 45;
+    }
     expect(p.flap).toBeGreaterThan(0.9);
   });
 });

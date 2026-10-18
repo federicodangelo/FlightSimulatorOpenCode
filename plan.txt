@@ -112,10 +112,17 @@ EXTRA INSTRUCTIONS
 ====================================================================
 4. FLIGHT MODEL (plane.ts)
 ====================================================================
-[ ] 4.1 Angle-of-attack + lift/drag model
+[x] 4.1 Angle-of-attack + lift/drag model
     - Replace scalar v-along-F with a 3D velocity vector.
     - Lift = f(AoA, v^2), induced drag, parasitic drag, thrust curve.
     - Stall becomes AoA-based (wing drops, buffet) instead of v < 27.
+    DONE: Plane carries world velocity (vx,vy,vz) + wind vector; airspeed
+    is |vel - wind|; alpha/beta from body-frame airspeed; liftCoef() is
+    linear to AOACRIT=0.24 then decays; lift/drag share K (L/D = cl/cd,
+    CD0 parasitic + KI*cl^2 induced + gear/flap); thrust curve
+    TMAX*(1-v/VMO); stall = alpha > AOACRIT with buffet nose-drop and
+    wing-drop moments; pitch stability + trim (TRIM0) keeps it flyable;
+    STALL=43 is now the nominal 1g clean stall speed reference.
 [ ] 4.2 Sideslip and lateral forces
     - Fuselage/keel side area, fin weathervaning, aileron-adverse yaw.
 [ ] 4.3 Energy management realism

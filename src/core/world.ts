@@ -1,7 +1,6 @@
 import { nearAirport } from './airport.ts';
 import type { TerrainField } from './noise.ts';
 import type { Plane } from './plane.ts';
-import { STALL } from './plane.ts';
 import { crossesRing, RING_PTS } from './rings.ts';
 import { RingSpawner } from './spawn.ts';
 import type { Cloud, Flock, FogBank, RainZone, Ring } from './types.ts';
@@ -61,10 +60,9 @@ export class World {
   update(dt: number, plane: Plane): number {
     this.weather.update(dt, plane);
     let pts = 0;
-    const sink = plane.v < STALL ? (1 - plane.v / STALL) * 30 : 0;
-    const qx = plane.x - plane.F[0] * plane.v * dt,
-      qy = plane.y - (plane.F[1] * plane.v - sink) * dt,
-      qz = plane.z - plane.F[2] * plane.v * dt;
+    const qx = plane.x - plane.vx * dt,
+      qy = plane.y - plane.vy * dt,
+      qz = plane.z - plane.vz * dt;
     for (const r of this.rings) {
       if (r.flash > 0) r.flash -= dt;
       if (r.amp > 0) r.y = r.baseY + Math.sin(this.weather.t * r.spd + r.ph) * r.amp;
