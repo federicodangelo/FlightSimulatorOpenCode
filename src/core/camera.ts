@@ -1,8 +1,17 @@
-import { dot } from './noise.ts';
+import { clamp, dot } from './noise.ts';
 import type { Plane } from './plane.ts';
 import type { Vec3 } from './types.ts';
 
 export type ViewMode = 'chase' | 'cockpit';
+
+function rotAxis(a: Vec3, k: Vec3, ang: number): Vec3 {
+  const c = Math.cos(ang),
+    s = Math.sin(ang);
+  const kx = k[1] * a[2] - k[2] * a[1],
+    ky = k[2] * a[0] - k[0] * a[2],
+    kz = k[0] * a[1] - k[1] * a[0];
+  return [a[0] * c + kx * s, a[1] * c + ky * s, a[2] * c + kz * s];
+}
 
 export class Camera {
   pos: Vec3 | null = null;
@@ -18,6 +27,28 @@ export class Camera {
   sy = 0;
   shake = 0;
   viewMode: ViewMode = 'chase';
+  panYaw = 0;
+  panPitch = 0;
+  panTYaw = 0;
+  panTPitch = 0;
+
+  addPan(dyaw: number, dpitch: number): void {
+    this.panTYaw = clamp(this.panTYaw + dyaw, -0.7, 0.7);
+    this.panTPitch = clamp(this.panTPitch + dpitch, -0.4, 0.4);
+  }
+
+  resetPan(): void {
+    this.panYaw = this.panPitch = this.panTYaw = this.panTPitch = 0;
+  }
+
+  updatePan(dt: number): void {
+    const k = Math.min(1, 1.5 * dt);
+    this.panTYaw -= this.panTYaw * k;
+    this.panTPitch -= this.panTPitch * k;
+    const s = Math.min(1, 14 * dt);
+    this.panYaw += (this.panTYaw - this.panYaw) * s;
+    this.panPitch += (this.panTPitch - this.panPitch) * s;
+  }
 
   resize(w: number, h: number): void {
     this.w = w;
@@ -27,17 +58,24 @@ export class Camera {
   }
 
   follow(plane: Plane, dt: number): void {
+    this.updatePan(dt);
     this.F = plane.F;
     this.R = plane.R;
     this.U = plane.U;
     const cockpit = this.viewMode === 'cockpit';
+    if (cockpit && (this.panYaw !== 0 || this.panPitch !== 0)) {
+      this.F = rotAxis(this.F, this.U, this.panYaw);
+      this.R = rotAxis(this.R, this.U, this.panYaw);
+      this.F = rotAxis(this.F, this.R, -this.panPitch);
+      this.U = rotAxis(this.U, this.R, -this.panPitch);
+    }
     this.focal = this.h * (cockpit ? 1.35 : 1.12 - (plane.v / 120) * 0.1);
     let target: Vec3;
     if (cockpit) {
       target = [
-        plane.x + this.F[0] * 1.0 + this.U[0] * 0.9,
-        plane.y + this.F[1] * 1.0 + this.U[1] * 0.9,
-        plane.z + this.F[2] * 1.0 + this.U[2] * 0.9,
+        plane.x + this.F[0] * 1.0 + this.U[0] * 0.9 + this.R[0] * this.panYaw * 0.05,
+        plane.y + this.F[1] * 1.0 + this.U[1] * 0.9 + this.R[1] * this.panYaw * 0.05,
+        plane.z + this.F[2] * 1.0 + this.U[2] * 0.9 + this.R[2] * this.panYaw * 0.05,
       ];
     } else {
       target = [

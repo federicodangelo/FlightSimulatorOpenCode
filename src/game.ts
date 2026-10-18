@@ -61,6 +61,27 @@ export class Game {
       if (k === 'c' && this.state === 'playing') {
         this.renderer.viewMode = this.renderer.viewMode === 'chase' ? 'cockpit' : 'chase';
         this.renderer.camPos = null;
+        this.renderer.cam.resetPan();
+        if (this.renderer.viewMode === 'chase' && document.pointerLockElement) {
+          document.exitPointerLock();
+        }
+      }
+    });
+
+    this.renderer.cv.addEventListener('click', () => {
+      if (
+        this.state === 'playing' &&
+        this.renderer.viewMode === 'cockpit' &&
+        !this.crashed &&
+        !this.over &&
+        !document.pointerLockElement
+      ) {
+        this.renderer.cv.requestPointerLock();
+      }
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement === this.renderer.cv) {
+        this.renderer.cam.addPan(e.movementX * 0.0022, -e.movementY * 0.0022);
       }
     });
 
@@ -313,6 +334,7 @@ export class Game {
     this.state = 'playing';
     this.time = 0;
     this.renderer.camPos = null;
+    this.renderer.cam.resetPan();
     this.renderer.clearParts();
     this.renderer.shake = 0;
     this.settingsOpen = false;
@@ -341,6 +363,7 @@ export class Game {
   togglePause() {
     if (this.state === 'playing' && !this.crashed) {
       this.state = 'paused';
+      if (document.pointerLockElement) document.exitPointerLock();
       this.audio.silenceEngine();
       this.audio.setMusic(false);
     } else if (this.state === 'paused') {
@@ -358,6 +381,8 @@ export class Game {
     this.sim.toMenu();
     this.time = 0;
     this.renderer.camPos = null;
+    this.renderer.cam.resetPan();
+    if (document.pointerLockElement) document.exitPointerLock();
     this.renderer.clearParts();
     this.renderer.viewMode = 'chase';
     this.audio.silenceEngine();

@@ -87,6 +87,52 @@ describe('Camera.follow', () => {
   });
 });
 
+describe('Camera head pan', () => {
+  test('cockpit follow rotates the view toward the pan target', () => {
+    const c = new Camera();
+    c.resize(800, 600);
+    c.viewMode = 'cockpit';
+    const p = new Plane(flat);
+    c.addPan(0.3, 0);
+    for (let i = 0; i < 30; i++) c.follow(p, 0.016);
+    expect(c.F[0]).toBeGreaterThan(0.05);
+    expect(Math.hypot(...c.F)).toBeCloseTo(1, 9);
+    expect(Math.abs(c.F[0] * c.R[0] + c.F[1] * c.R[1] + c.F[2] * c.R[2])).toBeLessThan(1e-9);
+  });
+
+  test('chase view ignores head pan', () => {
+    const c = new Camera();
+    c.resize(800, 600);
+    const p = new Plane(flat);
+    c.addPan(0.5, 0.3);
+    c.follow(p, 0.016);
+    expect(c.F[0]).toBeCloseTo(p.F[0], 9);
+    expect(c.F[2]).toBeCloseTo(p.F[2], 9);
+  });
+
+  test('pan targets decay back to center and the view follows', () => {
+    const c = new Camera();
+    c.addPan(0.5, 0.3);
+    for (let i = 0; i < 600; i++) c.updatePan(0.016);
+    expect(Math.abs(c.panTYaw)).toBeLessThan(1e-6);
+    expect(Math.abs(c.panTPitch)).toBeLessThan(1e-6);
+    expect(Math.abs(c.panYaw)).toBeLessThan(1e-6);
+    expect(Math.abs(c.panPitch)).toBeLessThan(1e-6);
+  });
+
+  test('addPan clamps travel and resetPan zeroes the state', () => {
+    const c = new Camera();
+    c.addPan(10, 10);
+    expect(c.panTYaw).toBe(0.7);
+    expect(c.panTPitch).toBe(0.4);
+    c.addPan(-10, -10);
+    expect(c.panTYaw).toBe(-0.7);
+    expect(c.panTPitch).toBe(-0.4);
+    c.resetPan();
+    expect(c.panYaw + c.panPitch + c.panTYaw + c.panTPitch).toBe(0);
+  });
+});
+
 describe('Camera matrices', () => {
   test('view and proj are 4x4 column-major', () => {
     const c = new Camera();

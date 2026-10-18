@@ -188,7 +188,13 @@ EXTRA INSTRUCTIONS
     Edge-detected buttons: A gear, B flaps cycle, X trim reset, Start pause.
     Gamepad input merges with keyboard in readInput; HUD help line swaps to a
     gamepad legend when a pad is active.
-[ ] 5.2 Mouse-look (pointer lock) for cockpit view + track-ir-like head pan.
+[x] 5.2 Mouse-look (pointer lock) for cockpit view + track-ir-like head pan.
+    DONE: Camera holds panYaw/panPitch plus decaying targets (addPan clamps
+    to ±0.7 rad yaw, ±0.4 pitch; updatePan eases and recenters each follow).
+    Cockpit follow Rodrigues-rotates F/R/U by the pan and adds a small
+    side-shift parallax; chase view ignores it. Clicking the canvas in
+    cockpit view grabs pointer lock, mouse deltas feed addPan; pan resets
+    on view switch, restart and menu, lock releases on pause/menu/chase.
 [ ] 5.3 Touch controls for mobile (virtual stick + throttle slider).
 [ ] 5.4 Rebindable key map stored in localStorage.
 [x] 5.5 New keys: F flaps, G gear, B brakes, T trim reset, Shift+arrows trim.
