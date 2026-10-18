@@ -802,4 +802,5 @@ export function drawMenus(ctx: CanvasRenderingContext2D, W: number, H: number, g
   else if (g.state === 'paused') pauseMenu(ctx, g.ui, g, W, H);
   else mainMenu(ctx, g.ui, g, W, H);
   if (g.ui.navFocus >= g.ui.navRects.length) g.ui.navFocus = -1;
+  if (g.ui.navActive && g.ui.navFocus < 0 && g.ui.navRects.length > 0) g.ui.navFocus = 0;
 }
