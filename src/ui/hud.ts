@@ -398,6 +398,54 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     ctx.restore();
   }
 
+  if (W >= 720 && game.nav && game.nav.onIls) {
+    const nv = game.nav;
+    const ix = W / 2 - rad - 46;
+    const iy = H / 2;
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = 'rgba(10,16,24,0.55)';
+    rr(ctx, ix - 40, iy - 40, 80, 80, 8);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    rr(ctx, ix - 40, iy - 40, 80, 80, 8);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(ix - 30, iy);
+    ctx.lineTo(ix + 30, iy);
+    ctx.moveTo(ix, iy - 30);
+    ctx.lineTo(ix, iy + 30);
+    ctx.moveTo(ix - 15, iy - 3);
+    ctx.lineTo(ix - 15, iy + 3);
+    ctx.moveTo(ix + 15, iy - 3);
+    ctx.lineTo(ix + 15, iy + 3);
+    ctx.moveTo(ix - 3, iy - 15);
+    ctx.lineTo(ix + 3, iy - 15);
+    ctx.moveTo(ix - 3, iy + 15);
+    ctx.lineTo(ix + 3, iy + 15);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffd24d';
+    ctx.lineWidth = 3;
+    const lx = ix + clamp(nv.loc, -1, 1) * 28;
+    ctx.beginPath();
+    ctx.moveTo(lx, iy - 12);
+    ctx.lineTo(lx, iy + 12);
+    ctx.stroke();
+    const gy2 = iy - clamp(nv.gs, -1, 1) * 28;
+    ctx.beginPath();
+    ctx.moveTo(ix - 12, gy2);
+    ctx.lineTo(ix + 12, gy2);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.fillStyle = 'rgba(143,176,204,0.9)';
+    ctx.font = '9px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('LOC', ix - 26, iy - 44);
+    ctx.fillText('GS', ix + 26, iy - 44);
+    ctx.restore();
+  }
+
   ctx.textAlign = 'center';
   ctx.font = 'bold 22px Consolas, monospace';
   if (plane.isStalled() && !game.crashed && !game.landed) {

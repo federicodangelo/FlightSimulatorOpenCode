@@ -234,7 +234,11 @@ EXTRA INSTRUCTIONS
 [x] 6.3 Flaps / gear position indicators.
     DONE: left HUD controls status panel shows gear/flap/trim plus pitch,
     roll, rudder, brakes, camera and nav status.
-[ ] 6.4 ILS needles (localizer + glideslope) near airport.
+[x] 6.4 ILS needles (localizer + glideslope) near airport.
+    DONE: cross-pointer panel left of the attitude ball (W/2 - 110, H/2),
+    shown only when nav.onIls; amber vertical bar tracks nav.loc and amber
+    horizontal bar tracks nav.gs (both +-1 full scale, 28 px), LOC/GS
+    captions; hidden below W=720 so it clears the left CONTROLS/NAV panel.
 [ ] 6.5 Fuel gauge (if 1.5 implemented).
 [ ] 6.6 Radio stack panel (frequency, ATIS-style wind report) — stretch.
 [ ] 6.7 Altimeter Kollsman / pressure setting — stretch.
