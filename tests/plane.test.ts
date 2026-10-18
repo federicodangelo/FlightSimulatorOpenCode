@@ -343,6 +343,14 @@ describe('Plane control surfaces', () => {
     expect(p.trim).toBeLessThanOrEqual(0.3);
   });
 
+  test('trim reset returns to the neutral setting', () => {
+    const p = new Plane(flat);
+    settle(p, { trimUp: true }, 100, 0.02, true);
+    expect(p.trim).toBeGreaterThan(TRIM0);
+    p.update(0.02, { trimReset: true });
+    expect(p.trim).toBeCloseTo(TRIM0, 6);
+  });
+
   test('wheel brakes slow the plane on the ground', () => {
     const p = new Plane(flat);
     p.place(0, 0.4, 0, 0, 30, 0);

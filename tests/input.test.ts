@@ -40,6 +40,20 @@ describe('mapKeys', () => {
     expect(inp.throttleUp).toBe(false);
     expect(inp.throttleDown).toBe(false);
   });
+
+  test('shift + arrows trim instead of pitching', () => {
+    const inp = mapKeys({ shift: true, arrowup: true }, false);
+    expect(inp.pitch).toBe(0);
+    expect(inp.trimUp).toBe(true);
+    expect(inp.trimDown).toBe(false);
+    const d = mapKeys({ shift: true, arrowdown: true }, false);
+    expect(d.trimDown).toBe(true);
+  });
+
+  test('b sets wheel brakes', () => {
+    expect(mapKeys({ b: true }, false).brake).toBe(true);
+    expect(mapKeys({}, false).brake).toBe(false);
+  });
 });
 
 describe('applyTurbulence', () => {

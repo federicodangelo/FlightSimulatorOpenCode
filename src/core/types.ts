@@ -13,6 +13,7 @@ export interface InputState {
   turbRoll?: number;
   trimUp?: boolean;
   trimDown?: boolean;
+  trimReset?: boolean;
   gearSet?: number;
   flapSet?: number;
   brake?: boolean;

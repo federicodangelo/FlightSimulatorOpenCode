@@ -72,6 +72,7 @@ export class Game {
   settingsOpen = false;
   pendingGear: number | null = null;
   pendingFlap: number | null = null;
+  pendingTrimReset = false;
   showStats = false;
   tod = 0;
   vis = 0;
@@ -98,6 +99,7 @@ export class Game {
       if (k === 'tab' && this.state === 'playing') this.cycleDirectTo();
       if (k === 'g' && this.state === 'playing') this.pendingGear = this.plane.gearCmd ? 0 : 1;
       if (k === 'f' && this.state === 'playing') this.pendingFlap = (this.plane.flapDetent + 1) % 3;
+      if (k === 't' && this.state === 'playing') this.pendingTrimReset = true;
       if (k === 'c' && this.state === 'playing') {
         this.renderer.viewMode = this.renderer.viewMode === 'chase' ? 'cockpit' : 'chase';
         this.renderer.camPos = null;
@@ -401,9 +403,13 @@ export class Game {
       inp.flapSet = this.pendingFlap;
       this.pendingFlap = null;
     }
-    inp.trimUp = !!this.input.keys[','];
-    inp.trimDown = !!this.input.keys['.'];
-    inp.brake = !!this.input.keys[' '] || !!this.input.keys.shift;
+    inp.trimUp = inp.trimUp || !!this.input.keys[','];
+    inp.trimDown = inp.trimDown || !!this.input.keys['.'];
+    if (this.pendingTrimReset) {
+      inp.trimReset = true;
+      this.pendingTrimReset = false;
+    }
+    inp.brake = inp.brake || !!this.input.keys[' '];
     if (this.fuelOn && this.fuel.empty()) inp.throttleHold = 0;
     const st = this.landed ? null : this.world.weather.stormAt(this.plane.x, this.plane.z);
     if (st) {

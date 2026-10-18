@@ -185,6 +185,7 @@ export class Plane {
     this.rud += ((input.rudder || 0) - this.rud) * sk;
     if (input.trimUp) this.trim += TRIMRATE * dt;
     if (input.trimDown) this.trim -= TRIMRATE * dt;
+    if (input.trimReset) this.trim = TRIM0;
     this.trim = clamp(this.trim, -0.12, 0.3);
     if (input.gearSet != null && !(input.gearSet === 0 && v > VLO)) this.gearCmd = input.gearSet;
     if (v < 65) this.gearCmd = 1;

@@ -177,7 +177,11 @@ EXTRA INSTRUCTIONS
 [ ] 5.2 Mouse-look (pointer lock) for cockpit view + track-ir-like head pan.
 [ ] 5.3 Touch controls for mobile (virtual stick + throttle slider).
 [ ] 5.4 Rebindable key map stored in localStorage.
-[ ] 5.5 New keys: F flaps, G gear, B brakes, T trim reset, Shift+arrows trim.
+[x] 5.5 New keys: F flaps, G gear, B brakes, T trim reset, Shift+arrows trim.
+    DONE: F cycles 3 flap detents, G toggles gear (both via one-shot
+    pending commands), B or SPACE wheel brakes, T resets pitch trim to
+    TRIM0 (trimReset input), Shift+Up/Down adjusts trim instead of
+    pitching (mapKeys), , / . also trim; help text updated in HUD+menu.
 
 ====================================================================
 6. HUD AND INSTRUMENTS (hud.ts)
