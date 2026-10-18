@@ -8,6 +8,7 @@ export interface GroundEvent {
   type: 'touchdown' | 'bounce' | 'liftoff' | 'crash';
   sink: number;
   speed: number;
+  arrived: boolean;
 }
 
 export const RIDE_H = 0.9;
@@ -18,20 +19,24 @@ export const GROUND_BANK = 0.45;
 export const TAIL_STRIKE_PITCH = 0.25;
 export const LIFTOFF = 52;
 export const BLOWOVER = 85;
+export const ARRIVE_H = 5;
 
 export class GroundHandling {
   phase: Phase = 'airborne';
   strut = 0;
+  airMax = Number.POSITIVE_INFINITY;
 
   reset(): void {
     this.phase = 'airborne';
     this.strut = 0;
+    this.airMax = Number.POSITIVE_INFINITY;
   }
 
   update(plane: Plane, dt: number, airports: Airport[]): GroundEvent | null {
     if (this.phase === 'crashed') return null;
     const gh = plane.groundHeight();
     if (this.phase === 'airborne') {
+      this.airMax = Math.max(this.airMax, plane.y - gh);
       if (plane.y > gh + RIDE_H) return null;
       const sink = Math.max(0, -plane.vy);
       const speed = plane.v;
@@ -39,28 +44,29 @@ export class GroundHandling {
       const tailStrike = plane.pitch > TAIL_STRIKE_PITCH && sink > 1.5;
       if (!onStrip || sink > CRASH_SINK || Math.abs(plane.roll) > CRASH_BANK || tailStrike) {
         this.phase = 'crashed';
-        return { type: 'crash', sink, speed };
+        return { type: 'crash', sink, speed, arrived: false };
       }
       if (sink > BOUNCE_SINK) {
         plane.vy = sink * 0.35;
         plane.y = gh + RIDE_H;
         this.strut = Math.min(1, sink / CRASH_SINK);
-        return { type: 'bounce', sink, speed };
+        return { type: 'bounce', sink, speed, arrived: false };
       }
       this.phase = 'onGround';
       this.strut = 0;
       plane.y = gh + RIDE_H;
       if (plane.vy < 0) plane.vy = 0;
-      return { type: 'touchdown', sink, speed };
+      return { type: 'touchdown', sink, speed, arrived: this.airMax > ARRIVE_H };
     }
 
     if (plane.v > LIFTOFF && (plane.pitch > 0.08 || (plane.v > BLOWOVER && plane.elev < -0.3))) {
       this.phase = 'airborne';
-      return { type: 'liftoff', sink: 0, speed: plane.v };
+      this.airMax = 0;
+      return { type: 'liftoff', sink: 0, speed: plane.v, arrived: false };
     }
     if (Math.abs(plane.roll) > GROUND_BANK) {
       this.phase = 'crashed';
-      return { type: 'crash', sink: 0, speed: plane.v };
+      return { type: 'crash', sink: 0, speed: plane.v, arrived: false };
     }
     const target = gh + RIDE_H;
     if (plane.y < target) {

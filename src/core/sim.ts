@@ -328,7 +328,7 @@ export class Simulation {
     if (ev) {
       if (ev.type === 'crash') {
         this.crash();
-      } else if (ev.type === 'touchdown') {
+      } else if (ev.type === 'touchdown' && ev.arrived) {
         const td = detectTouchdown(this.plane, this.terrain.airports);
         const res = td ? gradeLanding(td) : null;
         if (res) {

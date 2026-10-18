@@ -163,6 +163,23 @@ describe('Simulation headless loop', () => {
     expect(angleDiff(p.yaw, 0)).toBeLessThan(0.05);
   });
 
+  test('a takeoff hop does not count as a landing', () => {
+    const sim = flatSim();
+    const p = sim.plane;
+    for (let i = 0; i < 900; i++) {
+      sim.step(1 / 60, { throttleHold: 1, pitch: p.v > 45 ? 0.6 : 0 });
+      if (sim.ground.phase === 'airborne') break;
+    }
+    expect(sim.ground.phase).toBe('airborne');
+    p.y = p.groundHeight() + 2;
+    p.vy = -1;
+    for (let i = 0; i < 120; i++) sim.step(1 / 60, { throttleHold: 0, pitch: 0 });
+    const evs = sim.drainEvents();
+    expect(evs.some((e) => e.type === 'touchdown')).toBe(false);
+    expect(sim.landings).toBe(0);
+    expect(sim.crashed).toBe(false);
+  });
+
   test('a calm flat approach lands and scores', () => {
     const sim = flatSim();
     sim.mode = 'landing';
