@@ -215,3 +215,9 @@ EXTRA INSTRUCTIONS
 [ ] 8.2 Split Plane into Aerodynamics + RigidBodies for reuse (glider?).
 [ ] 8.3 Unit tests for new aero model (tests/ dir exists).
 [ ] 8.4 Save/load of flight state (position, fuel, damage) — stretch.
+[x] 8.5 Headless simulation split (core/sim.ts)
+    DONE: Simulation owns plane/world/scoring/fuel/ground/fx/pattern and
+    mode logic; step(dt,input) accumulates SimEvents internally; Game drains
+    the queue after each step and maps events to audio/particles/HUD state.
+    tests/sim.test.ts runs the loop headless (spawn, touchdown grading,
+    bounce, crash+respawn, rings, xc checkpoints, stall, finish).

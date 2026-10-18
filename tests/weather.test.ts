@@ -288,6 +288,11 @@ describe('Weather storms', () => {
 
   test('stormAt finds storms only inside their radius', () => {
     const { weather } = make();
+    weather.storms = [
+      { x: 0, z: 0, r: 300, drops: [] },
+      { x: 1000, z: 0, r: 300, drops: [] },
+      { x: 0, z: 1000, r: 300, drops: [] },
+    ];
     const s = weather.storms[0];
     expect(weather.stormAt(s.x, s.z)).toBe(s);
     expect(weather.stormAt(s.x + s.r + 50, s.z)).toBeNull();
