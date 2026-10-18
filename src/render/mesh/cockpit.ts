@@ -150,8 +150,8 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [-0.55, 0.05, z],
-      [0.55, 0.05, z],
+      [-0.55, -0.05, z],
+      [0.55, -0.05, z],
       [0.55, 0.6, z],
       [-0.55, 0.6, z],
     ],
@@ -331,10 +331,10 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [0.4, 0.08, gz],
-      [0.44, 0.08, gz],
-      [0.44, 0.5, gz],
-      [0.4, 0.5, gz],
+      [0.46, 0.08, gz],
+      [0.5, 0.08, gz],
+      [0.5, 0.5, gz],
+      [0.46, 0.5, gz],
     ],
     [28, 30, 34],
   );
@@ -344,10 +344,10 @@ export function buildCockpit(ctx: MeshCtx, plane: Plane, d: Float32Array, o: num
     o,
     plane,
     [
-      [0.385, 0.08 + plane.throttle * 0.34, nz],
       [0.455, 0.08 + plane.throttle * 0.34, nz],
+      [0.515, 0.08 + plane.throttle * 0.34, nz],
+      [0.515, 0.14 + plane.throttle * 0.34, nz],
       [0.455, 0.14 + plane.throttle * 0.34, nz],
-      [0.385, 0.14 + plane.throttle * 0.34, nz],
     ],
     [200, 204, 210],
   );
