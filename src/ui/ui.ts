@@ -129,6 +129,17 @@ export class UI {
     window.addEventListener('click', () => {
       this.clicked = true;
     });
+    window.addEventListener(
+      'touchstart',
+      (e) => {
+        const t = e.changedTouches[0];
+        if (t) {
+          this.mx = t.clientX;
+          this.my = t.clientY;
+        }
+      },
+      { passive: true },
+    );
   }
 
   takeClick(): boolean {

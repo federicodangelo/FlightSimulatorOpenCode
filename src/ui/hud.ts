@@ -539,11 +539,13 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   const lines = [
     'W/S throttle   Arrows pitch/roll   A/D rudder   G gear   F flaps',
     ',/. or Shift+\u2191\u2193 trim   T trim reset   B/SPACE brakes   C camera',
-    game.gpActive
-      ? 'Gamepad: sticks fly   LT/RT throttle   A gear  B flaps  X trim  Start pause'
-      : game.mode === 'rings'
-        ? 'Rings   TAB direct-to   ESC pause   R reset'
-        : 'TAB direct-to   ESC pause   R reset',
+    game.touch.state.active
+      ? 'Touch: left half stick   right half throttle   tap menus to click'
+      : game.gpActive
+        ? 'Gamepad: sticks fly   LT/RT throttle   A gear  B flaps  X trim  Start pause'
+        : game.mode === 'rings'
+          ? 'Rings   TAB direct-to   ESC pause   R reset'
+          : 'TAB direct-to   ESC pause   R reset',
   ];
   let maxW = 0;
   for (const l of lines) maxW = Math.max(maxW, ctx.measureText(l).width);
@@ -557,4 +559,36 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.fillStyle = `rgba(220, 235, 250, ${alpha.toFixed(2)})`;
   ctx.fillText(lines[0], 28, H - 54);
   ctx.fillText(lines[1], 28, H - 34);
+
+  const ts = game.touch.state;
+  if (ts.active) {
+    ctx.save();
+    ctx.lineWidth = 2;
+    if (ts.stickOn) {
+      ctx.strokeStyle = 'rgba(255, 210, 77, 0.35)';
+      ctx.beginPath();
+      ctx.arc(ts.stickCx, ts.stickCy, 60, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 210, 77, 0.45)';
+      ctx.beginPath();
+      ctx.arc(ts.stickCx + ts.stickX * 60, ts.stickCy + ts.stickY * 60, 22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (ts.throttle != null) {
+      const tx = W - 34;
+      ctx.strokeStyle = 'rgba(255, 210, 77, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(tx, 24);
+      ctx.lineTo(tx, H - 24);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 210, 77, 0.55)';
+      rr(ctx, tx - 16, ts.throttleY - 26, 32, 52, 8);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 210, 77, 0.9)';
+      ctx.font = '12px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${Math.round(ts.throttle * 100)}%`, tx, ts.throttleY - 34);
+    }
+    ctx.restore();
+  }
 }

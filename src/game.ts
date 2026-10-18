@@ -1,9 +1,10 @@
-import { mapKeys } from './core/input.ts';
+import { mapKeys, mapTouch } from './core/input.ts';
 import { type SimEvent, Simulation } from './core/sim.ts';
 import { TerrainFieldFbm } from './core/terrain.ts';
 import type { GameState, InputState, Mode } from './core/types.ts';
 import { Audio } from './platform/audio.ts';
 import { GamepadInput, KeyInput } from './platform/input.ts';
+import { TouchInput } from './platform/touch.ts';
 import { Renderer } from './render/renderer.ts';
 import { drawHUD, drawStats } from './ui/hud.ts';
 import { drawMenus, UI } from './ui/ui.ts';
@@ -25,6 +26,7 @@ export class Game {
   gamepad = new GamepadInput();
   gpState: InputState | null = null;
   gpActive = false;
+  touch = new TouchInput();
   state: GameState = 'menu';
   demoMode: Mode = 'rings';
   demoIdx = 0;
@@ -84,6 +86,7 @@ export class Game {
         this.renderer.cam.addPan(e.movementX * 0.0022, -e.movementY * 0.0022);
       }
     });
+    this.touch.attach(this.renderer.cv, () => this.state === 'playing' && !this.settingsOpen);
 
     this.ui = new UI();
 
@@ -335,6 +338,7 @@ export class Game {
     this.time = 0;
     this.renderer.camPos = null;
     this.renderer.cam.resetPan();
+    this.touch.reset();
     this.renderer.clearParts();
     this.renderer.shake = 0;
     this.settingsOpen = false;
@@ -364,6 +368,7 @@ export class Game {
     if (this.state === 'playing' && !this.crashed) {
       this.state = 'paused';
       if (document.pointerLockElement) document.exitPointerLock();
+      this.touch.reset();
       this.audio.silenceEngine();
       this.audio.setMusic(false);
     } else if (this.state === 'paused') {
@@ -383,6 +388,7 @@ export class Game {
     this.renderer.camPos = null;
     this.renderer.cam.resetPan();
     if (document.pointerLockElement) document.exitPointerLock();
+    this.touch.reset();
     this.renderer.clearParts();
     this.renderer.viewMode = 'chase';
     this.audio.silenceEngine();
@@ -413,6 +419,13 @@ export class Game {
       inp.trimUp = !!(inp.trimUp || gp.trimUp);
       inp.trimDown = !!(inp.trimDown || gp.trimDown);
       inp.brake = !!(inp.brake || gp.brake);
+    }
+    const ts = this.touch.state;
+    if (ts.active) {
+      const t = mapTouch(ts.stickX, ts.stickY, ts.throttle, this.invertY);
+      if (t.pitch) inp.pitch = t.pitch;
+      if (t.roll) inp.roll = t.roll;
+      if (t.throttleHold != null) inp.throttleHold = t.throttleHold;
     }
     return inp;
   }

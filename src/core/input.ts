@@ -1,4 +1,4 @@
-import { fbm } from './noise.ts';
+import { clamp, fbm } from './noise.ts';
 import type { InputState } from './types.ts';
 
 export function mapKeys(keys: Record<string, boolean>, invertY: boolean): InputState {
@@ -34,6 +34,20 @@ export function mapGamepad(axes: number[], buttons: number[], invertY: boolean):
     trimDown: (buttons[4] ?? 0) > 0.5,
     brake: (buttons[3] ?? 0) > 0.5,
   };
+}
+
+export function mapTouch(
+  stickX: number,
+  stickY: number,
+  throttle: number | null,
+  invertY: boolean,
+): InputState {
+  const inp: InputState = {
+    pitch: (invertY ? 1 : -1) * deadzone(clamp(stickY, -1, 1)),
+    roll: deadzone(clamp(stickX, -1, 1)),
+  };
+  if (throttle != null) inp.throttleHold = clamp(throttle, 0, 1);
+  return inp;
 }
 
 export function applyTurbulence(inp: InputState, time: number): void {

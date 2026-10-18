@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { applyTurbulence, deadzone, mapGamepad, mapKeys } from '../src/core/input.ts';
+import { applyTurbulence, deadzone, mapGamepad, mapKeys, mapTouch } from '../src/core/input.ts';
 
 describe('mapKeys', () => {
   test('arrow up pitches up by default', () => {
@@ -103,6 +103,39 @@ describe('deadzone', () => {
     expect(deadzone(1)).toBe(1);
     expect(deadzone(-1)).toBe(-1);
     expect(deadzone(0.56)).toBeCloseTo(0.5);
+  });
+});
+
+describe('mapTouch', () => {
+  test('stick drag up noses up by default, down pitches down', () => {
+    const up = mapTouch(0, -1, null, false);
+    expect(up.pitch).toBeCloseTo(1);
+    const down = mapTouch(0, 1, null, false);
+    expect(down.pitch).toBeCloseTo(-1);
+    const inv = mapTouch(0, -1, null, true);
+    expect(inv.pitch).toBeCloseTo(-1);
+  });
+
+  test('stick drag sideways rolls', () => {
+    const inp = mapTouch(1, 0, null, false);
+    expect(inp.roll).toBeCloseTo(1);
+    expect(inp.pitch).toBeCloseTo(0);
+  });
+
+  test('throttle slider becomes an absolute throttleHold, clamped', () => {
+    const half = mapTouch(0, 0, 0.5, false);
+    expect(half.throttleHold).toBeCloseTo(0.5);
+    const over = mapTouch(0, 0, 1.4, false);
+    expect(over.throttleHold).toBe(1);
+    const none = mapTouch(0, 0, null, false);
+    expect(none.throttleHold).toBeUndefined();
+  });
+
+  test('stick deflection inside the deadzone is ignored', () => {
+    const inp = mapTouch(0.1, -0.05, 0.3, false);
+    expect(inp.pitch).toBeCloseTo(0);
+    expect(inp.roll).toBeCloseTo(0);
+    expect(inp.throttleHold).toBeCloseTo(0.3);
   });
 });
 

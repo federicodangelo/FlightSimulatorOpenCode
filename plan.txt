@@ -195,7 +195,14 @@ EXTRA INSTRUCTIONS
     side-shift parallax; chase view ignores it. Clicking the canvas in
     cockpit view grabs pointer lock, mouse deltas feed addPan; pan resets
     on view switch, restart and menu, lock releases on pause/menu/chase.
-[ ] 5.3 Touch controls for mobile (virtual stick + throttle slider).
+[x] 5.3 Touch controls for mobile (virtual stick + throttle slider).
+    DONE: TouchInput on the scene canvas (touch-action none, preventDefault
+    only while flying so menus still get clicks): left-half touch drags a
+    floating virtual stick (±60 px, deadzone), right-half touch sets an
+    absolute throttle slider. mapTouch (core) maps stick pitch/roll plus
+    throttleHold honoring invertY; merged over keyboard/gamepad in readInput.
+    HUD draws the stick ring/knob and throttle track with a % readout and a
+    touch help line; UI mirrors touch coords into mx/my so menus are tappable.
 [ ] 5.4 Rebindable key map stored in localStorage.
 [x] 5.5 New keys: F flaps, G gear, B brakes, T trim reset, Shift+arrows trim.
     DONE: F cycles 3 flap detents, G toggles gear (both via one-shot
