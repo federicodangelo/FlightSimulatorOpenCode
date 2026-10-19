@@ -1,9 +1,8 @@
-import { dot, norm } from '../core/noise.ts';
+import { norm } from '../core/noise.ts';
 import type { TerrainField } from '../core/terrain.ts';
 import { terrainColor } from '../core/terrain.ts';
 import type { Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
-import type { Env } from './env.ts';
 import { aBoxVisible, shadowFactor, TS, VIEW } from './mesh/common.ts';
 
 export const CHUNK_CELL = TS * 16;
@@ -70,7 +69,7 @@ export class TerrainChunks {
     }
   }
 
-  public update(cam: Vec3, world: World, env: Env): void {
+  public update(cam: Vec3, world: World): void {
     if (this.terrain.gen !== this.gen) {
       this.clear();
       this.gen = this.terrain.gen;
@@ -101,7 +100,7 @@ export class TerrainChunks {
     let budget = this.map.size === 0 ? BOOT_BUDGET : BAKE_BUDGET;
     while (missing.length > 0 && budget > 0) {
       const r = missing.shift() as { cx: number; cz: number; d2: number };
-      const built = this.build(r.cx, r.cz, world, env);
+      const built = this.build(r.cx, r.cz, world);
       this.map.set(TerrainChunks.key(r.cx, r.cz), { cx: r.cx, cz: r.cz, ...built });
       budget--;
     }
@@ -110,7 +109,7 @@ export class TerrainChunks {
       let i = 0;
       for (const ch of this.map.values()) {
         if (i++ !== this.rebake) continue;
-        const built = this.build(ch.cx, ch.cz, world, env);
+        const built = this.build(ch.cx, ch.cz, world);
         this.release(ch);
         ch.lods = built.lods;
         ch.minH = built.minH;
@@ -142,8 +141,11 @@ export class TerrainChunks {
     cx: number,
     cz: number,
     world: World,
-    env: Env,
-  ): { lods: LodMesh[]; minH: number; maxH: number } {
+  ): {
+    lods: LodMesh[];
+    minH: number;
+    maxH: number;
+  } {
     const gl = this.gl;
     const x0 = cx * CHUNK_CELL;
     const z0 = cz * CHUNK_CELL;
@@ -164,17 +166,7 @@ export class TerrainChunks {
         }
       }
       const nv = s * s + 4 * s;
-      const verts = new Float32Array(nv * 7);
-      let o = 0;
-      const push = (x: number, y: number, z: number, cr: number, cg: number, cb: number): void => {
-        verts[o++] = x;
-        verts[o++] = y;
-        verts[o++] = z;
-        verts[o++] = cr;
-        verts[o++] = cg;
-        verts[o++] = cb;
-        verts[o++] = 1;
-      };
+      const verts = new Float32Array(nv * 9);
       const color = new Float32Array(s * s * 3);
       for (let a = 0; a < s; a++) {
         const aL = a > 0 ? a - 1 : 0;
@@ -192,21 +184,52 @@ export class TerrainChunks {
             1,
             -(h[a * s + bF] - h[a * s + bB]) / dz,
           ]);
-          const shade = env.AMB + (1 - env.AMB) * Math.max(0, dot(nrm, env.L));
-          const col = terrainColor(hv, shade, x, z, 1 - nrm[1]);
           const sh = shadowFactor(world, x, z) / 255;
+          const col = terrainColor(hv, 1, x, z, 1 - nrm[1]);
           const ci = (a * s + b) * 3;
           color[ci] = col[0] * sh;
           color[ci + 1] = col[1] * sh;
           color[ci + 2] = col[2] * sh;
-          push(x, hv, z, color[ci], color[ci + 1], color[ci + 2]);
+          const vi = (a * s + b) * 9;
+          verts[vi] = x;
+          verts[vi + 1] = hv;
+          verts[vi + 2] = z;
+          verts[vi + 3] = color[ci];
+          verts[vi + 4] = color[ci + 1];
+          verts[vi + 5] = color[ci + 2];
+          verts[vi + 6] = nrm[0];
+          verts[vi + 7] = nrm[1];
+          verts[vi + 8] = nrm[2];
         }
       }
+      let o = s * s * 9;
+      const push = (
+        x: number,
+        y: number,
+        z: number,
+        cr: number,
+        cg: number,
+        cb: number,
+        nx: number,
+        ny: number,
+        nz: number,
+      ): void => {
+        verts[o++] = x;
+        verts[o++] = y;
+        verts[o++] = z;
+        verts[o++] = cr;
+        verts[o++] = cg;
+        verts[o++] = cb;
+        verts[o++] = nx;
+        verts[o++] = ny;
+        verts[o++] = nz;
+      };
       for (let e = 0; e < 4; e++) {
         for (let i = 0; i < s; i++) {
           const a = e === 0 ? 0 : e === 1 ? n : i;
           const b = e === 2 ? 0 : e === 3 ? n : i;
           const ci = (a * s + b) * 3;
+          const vi = (a * s + b) * 9;
           push(
             x0 + a * step,
             h[a * s + b] - step,
@@ -214,6 +237,9 @@ export class TerrainChunks {
             color[ci],
             color[ci + 1],
             color[ci + 2],
+            verts[vi + 6],
+            verts[vi + 7],
+            verts[vi + 8],
           );
         }
       }

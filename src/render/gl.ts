@@ -44,6 +44,33 @@ export function makeMainProg(gl: WebGLRenderingContext, vs: string, fs: string):
   };
 }
 
+export interface TerrainProg {
+  prog: WebGLProgram;
+  aPos: number;
+  aCol: number;
+  aNor: number;
+  uView: WebGLUniformLocation | null;
+  uProj: WebGLUniformLocation | null;
+  uFog: WebGLUniformLocation | null;
+  uAmb: WebGLUniformLocation | null;
+  uL: WebGLUniformLocation | null;
+}
+
+export function makeTerrainProg(gl: WebGLRenderingContext, vs: string, fs: string): TerrainProg {
+  const prog = makeProgram(gl, vs, fs);
+  return {
+    prog,
+    aPos: gl.getAttribLocation(prog, 'aPos'),
+    aCol: gl.getAttribLocation(prog, 'aCol'),
+    aNor: gl.getAttribLocation(prog, 'aNor'),
+    uView: gl.getUniformLocation(prog, 'uView'),
+    uProj: gl.getUniformLocation(prog, 'uProj'),
+    uFog: gl.getUniformLocation(prog, 'uFog'),
+    uAmb: gl.getUniformLocation(prog, 'uAmb'),
+    uL: gl.getUniformLocation(prog, 'uL'),
+  };
+}
+
 export function makeSprProg(gl: WebGLRenderingContext, vs: string, fs: string): SprProg {
   const prog = makeProgram(gl, vs, fs);
   return {

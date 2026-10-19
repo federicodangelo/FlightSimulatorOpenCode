@@ -113,9 +113,18 @@ Implementation order (one commit each, verify CI between each)
          (core, tested) so chunks auto-invalidate on new worlds; boot bake is
          12 chunks then 2/frame + 1 round-robin weather re-bake/frame;
          idxData/bufIdx + drawMain indexed path removed early (tsc flagged).
-  [ ] 2. Vertex relight: pack normals in vertex data, oct-decode + Lambert in
-         vertex shader with env uniforms, stop baking sun shading in the
-         builder. Verify day/night transitions (dusk/dawn HUD test flights).
+   [x] 2. Vertex relight: pack normals in vertex data, oct-decode + Lambert in
+          vertex shader with env uniforms, stop baking sun shading in the
+          builder. Verify day/night transitions (dusk/dawn HUD test flights).
+          DONE: instead of oct8-packing into the shared 7-float pushV format,
+          terrain got its OWN program (VS_TERRAIN + FS_MAIN, makeTerrainProg):
+          aPos/aCol/aNor, 9-float stride-36 chunk verts, Lambert
+          AMB + (1-AMB)*max(0,dot(n,L)) with uAmb/uL uniforms per frame.
+          Builder bakes UNSHADEDED terrainColor(h,1,..) x weather shadowFactor
+          only; skirts copy grid vertex color+normal. terrainProg attribs
+          disabled after each pass (deleted chunk buffers must not linger in
+          enabled arrays; also disabled at frame start). Day/night now lags
+          zero frames.
   [ ] 3. Tuning & cleanup: LOD annulus hysteresis, bake budget tuning,
          shrink opaqueData/idxData, remove gridAxis/gridPath dead code if
          nothing else uses gridAxis (check water.ts first).

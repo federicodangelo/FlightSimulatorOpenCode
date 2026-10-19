@@ -25,6 +25,25 @@ export const FS_MAIN = [
   '}',
 ].join('\n');
 
+export const VS_TERRAIN = [
+  'attribute vec3 aPos;',
+  'attribute vec3 aCol;',
+  'attribute vec3 aNor;',
+  'uniform mat4 uView;',
+  'uniform mat4 uProj;',
+  'uniform float uAmb;',
+  'uniform vec3 uL;',
+  'varying vec4 vCol;',
+  'varying mediump vec3 vVP;',
+  'void main() {',
+  '  vec4 vp = uView * vec4(aPos, 1.0);',
+  '  vVP = vp.xyz;',
+  '  gl_Position = uProj * vp;',
+  '  float lit = uAmb + (1.0 - uAmb) * max(0.0, dot(aNor, uL));',
+  '  vCol = vec4(aCol * lit, 1.0);',
+  '}',
+].join('\n');
+
 export const VS_SPR = [
   'attribute vec3 aPos;',
   'attribute vec2 aUV;',

@@ -6,7 +6,15 @@ import type { World } from '../core/world.ts';
 import { TerrainChunks, type TerrainDraw } from './chunks.ts';
 import { DebrisSystem } from './debris.ts';
 import { Env } from './env.ts';
-import { type MainProg, makeMainProg, makeSprProg, makeTexture, type SprProg } from './gl.ts';
+import {
+  type MainProg,
+  makeMainProg,
+  makeSprProg,
+  makeTerrainProg,
+  makeTexture,
+  type SprProg,
+  type TerrainProg,
+} from './gl.ts';
 import { buildAirports, buildRunwayLights } from './mesh/airport.ts';
 import { buildBirds } from './mesh/birds.ts';
 import { buildCockpit } from './mesh/cockpit.ts';
@@ -31,7 +39,7 @@ import {
 } from './mesh/sprites.ts';
 import { buildTrees } from './mesh/terrain.ts';
 import { ParticleSystem } from './particles.ts';
-import { FS_MAIN, FS_SPR, VS_MAIN, VS_SPR } from './shaders.ts';
+import { FS_MAIN, FS_SPR, VS_MAIN, VS_SPR, VS_TERRAIN } from './shaders.ts';
 import { Sky } from './sky.ts';
 import { SpritePass } from './spritepass.ts';
 import { makeFireSprite, makePuffSprites } from './sprites.ts';
@@ -53,6 +61,7 @@ export class Renderer implements MeshCtx {
   public wind: Vec2 = [0, 0];
   public terrain: TerrainField;
   private main!: MainProg;
+  private terrainProg!: TerrainProg;
   private sprProg!: SprProg;
   private spr!: SpritePass;
   private bufOpaque!: WebGLBuffer;
@@ -111,6 +120,7 @@ export class Renderer implements MeshCtx {
   private initGL() {
     const gl = this.gl!;
     this.main = makeMainProg(gl, VS_MAIN, FS_MAIN);
+    this.terrainProg = makeTerrainProg(gl, VS_TERRAIN, FS_MAIN);
     this.sprProg = makeSprProg(gl, VS_SPR, FS_SPR);
     this.spr = new SpritePass(gl, this.sprProg);
 
@@ -258,6 +268,9 @@ export class Renderer implements MeshCtx {
     ]);
     gl.disableVertexAttribArray(this.main.aPos);
     gl.disableVertexAttribArray(this.main.aCol);
+    gl.disableVertexAttribArray(this.terrainProg.aPos);
+    gl.disableVertexAttribArray(this.terrainProg.aCol);
+    gl.disableVertexAttribArray(this.terrainProg.aNor);
     this.spr.disableAttribs();
     this.sky.draw(this.W, this.H, sun ? [sun[0], sun[1]] : null, this.env);
     gl.enable(gl.DEPTH_TEST);
@@ -267,7 +280,7 @@ export class Renderer implements MeshCtx {
     let o = 0;
     const od = this.opaqueData;
     const pl = frustumPlanes(view, proj);
-    this.chunks.update(cam, world, this.env);
+    this.chunks.update(cam, world);
     const terr = this.drawTerrain(this.chunks.visibleFor(cam, pl), view, proj);
     o = buildTrees(this, plane, cam, this.terrain, od, o);
     o = buildAirports(this, this.terrain, cam, od, o);
@@ -357,24 +370,31 @@ export class Renderer implements MeshCtx {
     const out = { verts: 0, tris: 0, calls: 0 };
     if (!draws.length || !this.gl) return out;
     const gl = this.gl;
-    const m = this.main;
-    gl.useProgram(m.prog);
-    gl.uniformMatrix4fv(m.uView, false, view);
-    gl.uniformMatrix4fv(m.uProj, false, proj);
-    gl.uniform3f(m.uFog, this.env.FOG[0], this.env.FOG[1], this.env.FOG[2]);
-    gl.enableVertexAttribArray(m.aPos);
-    gl.enableVertexAttribArray(m.aCol);
+    const t = this.terrainProg;
+    gl.useProgram(t.prog);
+    gl.uniformMatrix4fv(t.uView, false, view);
+    gl.uniformMatrix4fv(t.uProj, false, proj);
+    gl.uniform3f(t.uFog, this.env.FOG[0], this.env.FOG[1], this.env.FOG[2]);
+    gl.uniform1f(t.uAmb, this.env.AMB);
+    gl.uniform3f(t.uL, this.env.L[0], this.env.L[1], this.env.L[2]);
+    gl.enableVertexAttribArray(t.aPos);
+    gl.enableVertexAttribArray(t.aCol);
+    gl.enableVertexAttribArray(t.aNor);
     for (const d of draws) {
       const l = d.chunk.lods[d.lod];
       gl.bindBuffer(gl.ARRAY_BUFFER, l.vbo);
-      gl.vertexAttribPointer(m.aPos, 3, gl.FLOAT, false, 28, 0);
-      gl.vertexAttribPointer(m.aCol, 4, gl.FLOAT, false, 28, 12);
+      gl.vertexAttribPointer(t.aPos, 3, gl.FLOAT, false, 36, 0);
+      gl.vertexAttribPointer(t.aCol, 3, gl.FLOAT, false, 36, 12);
+      gl.vertexAttribPointer(t.aNor, 3, gl.FLOAT, false, 36, 24);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, l.ibo);
       gl.drawElements(gl.TRIANGLES, l.nTris * 3, gl.UNSIGNED_SHORT, 0);
       out.verts += l.nVerts;
       out.tris += l.nTris;
       out.calls++;
     }
+    gl.disableVertexAttribArray(t.aPos);
+    gl.disableVertexAttribArray(t.aCol);
+    gl.disableVertexAttribArray(t.aNor);
     return out;
   }
 
