@@ -58,6 +58,7 @@ export class Game {
   public compassRotate = true;
   private mDrag = false;
   private mDragMoved = false;
+  private bgAutoPaused = false;
   private time = 0;
   public units: 'm' | 'ft' = 'm';
   public invertY = true;
@@ -144,6 +145,23 @@ export class Game {
       }
     });
     this.touch.attach(this.renderer.cv, () => this.state === 'playing' && !this.settingsOpen);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.bgAutoPaused = false;
+        if (this.state === 'playing' && !this.crashed) {
+          this.togglePause();
+          this.bgAutoPaused = true;
+        } else if (this.state === 'playing' || this.state === 'demo') {
+          this.audio.setMusic(false);
+        }
+      } else if (this.bgAutoPaused) {
+        this.bgAutoPaused = false;
+        this.resume();
+      } else if (this.state === 'playing' || this.state === 'demo') {
+        this.audio.setMusic(true);
+      }
+    });
 
     this.ui = new UI();
 
