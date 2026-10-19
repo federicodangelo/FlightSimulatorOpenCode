@@ -45,7 +45,7 @@ self.onmessage = (e: MessageEvent) => {
         }
       }
     }
-  } else if (terrain && weather) {
+  } else if (terrain && weather && msg.t === 'bake') {
     const t = terrain;
     const w = weather;
     const x0 = msg.cx * CHUNK_CELL;
