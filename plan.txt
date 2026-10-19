@@ -49,13 +49,18 @@ WEATHER MIRROR IN WORKERS (LOCKSTEP)
        world.update() call site (step/menu/demo, fixed-timestep multi-steps
        included) with the exact (dt, plane.x, plane.z) the weather saw - the
        menu respawn reset and render-time interp pose can no longer skew the
-       mirror; Game wires the hook to Renderer.mirrorWeather ->
-       TerrainChunks.mirrorFrame (gen-change clear + state resend + mirror);
+        mirror; Game wires the hook to Renderer.mirrorWeatherFrame ->
+        TerrainChunks.mirrorWeatherFrame (gen-change clear + state resend + mirror);
        pool already boots in the Renderer constructor before the first sim
        tick; HUD stats line shows a 'hf <n>' hashfail counter (worker latches
        one per state, console.warn logs the port + hashes); sim test asserts
-       the hook covers all three call sites; browser verify: stats overlay
-       hf must stay absent through boot, flight, hitches, menu and reseed.
+        the hook covers all three call sites; browser verify: stats overlay
+        hf must stay absent through boot, flight, hitches, menu and reseed.
+   [x] Refactor: weather.update() takes a WeatherPos { planeX, planeZ } instead
+        of the full Plane (render-only drop spawn height moved to a planeY
+        field set by World, never mirrored/hashed); mirrorFrame renamed
+        mirrorWeatherFrame through Renderer/Game; chunk.worker.ts switches to
+        the ToWorkerMsg union + a single optional FromWorkerMsg postMessage.
 
 BACKLOG
 -------

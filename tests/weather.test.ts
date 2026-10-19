@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Plane } from '../src/core/plane.ts';
 import type { WeatherCell } from '../src/core/types.ts';
+import type { WeatherPos } from '../src/core/weather.ts';
 import { Weather } from '../src/core/weather.ts';
 
 const flat = () => 0;
@@ -16,7 +17,12 @@ function lcg(seed: number): () => number {
 function make(seed = 1) {
   const plane = new Plane(flat);
   const weather = new Weather(flat, lcg(seed));
+  weather.planeY = plane.y;
   return { plane, weather };
+}
+
+function wpos(plane: Plane): WeatherPos {
+  return { planeX: plane.x, planeZ: plane.z };
 }
 
 function makeForced(seed = 1) {
@@ -26,7 +32,7 @@ function makeForced(seed = 1) {
 }
 
 function step(weather: Weather, plane: Plane, n: number): void {
-  for (let i = 0; i < n; i++) weather.update(1 / 60, plane);
+  for (let i = 0; i < n; i++) weather.update(1 / 60, wpos(plane));
 }
 
 function forceCells(weather: Weather, at: [number, number], over: Partial<WeatherCell>): void {
@@ -221,7 +227,7 @@ describe('Weather cell lifecycle', () => {
     step(weather, plane, 31);
     let prev = cellAt(weather, [plane.x, plane.z])?.stormFade ?? 0;
     for (let i = 0; i < 300; i++) {
-      weather.update(1 / 60, plane);
+      weather.update(1 / 60, wpos(plane));
       const fade = cellAt(weather, [plane.x, plane.z])?.stormFade ?? 0;
       expect(fade).toBeLessThanOrEqual(prev + 1e-9);
       prev = fade;
@@ -234,7 +240,7 @@ describe('Weather cell lifecycle', () => {
     const firstSeen = new Map<object, number>();
     let prev = new Set<object>(decks(weather));
     for (let s = 1; s <= 600; s++) {
-      weather.update(1 / 60, plane);
+      weather.update(1 / 60, wpos(plane));
       const cur = new Set<object>(decks(weather));
       for (const f of cur) if (!firstSeen.has(f)) firstSeen.set(f, s);
       for (const f of prev)
@@ -380,8 +386,8 @@ describe('Weather cells (field)', () => {
     const pa = new Plane(flat);
     const pb = new Plane(flat);
     for (let i = 0; i < 240; i++) {
-      a.update(1 / 60, pa);
-      b.update(1 / 60, pb);
+      a.update(1 / 60, wpos(pa));
+      b.update(1 / 60, wpos(pb));
     }
     expect(a.cells.size).toBe(b.cells.size);
     for (const [k, ca] of a.cells) {
@@ -413,10 +419,10 @@ describe('Weather cells (field)', () => {
 
   test('field evolves over time', () => {
     const { plane, weather } = make();
-    weather.update(1 / 60, plane);
+    weather.update(1 / 60, wpos(plane));
     const snap = new Map<number, number>();
     for (const [k, c] of weather.cells) snap.set(k, c.cloud + c.rain + c.storm + c.fog + c.turb);
-    for (let i = 0; i < 36000; i++) weather.update(1 / 60, plane);
+    for (let i = 0; i < 36000; i++) weather.update(1 / 60, wpos(plane));
     let diffs = 0;
     for (const [k, v] of snap) {
       const c = weather.cells.get(k);

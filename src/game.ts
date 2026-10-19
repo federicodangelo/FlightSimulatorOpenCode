@@ -84,7 +84,7 @@ export class Game {
     // Weather lockstep: feed every world.update() call site (step/menu/demo,
     // including fixed-timestep multi-steps) into the chunk workers' mirrors.
     this.sim.onWeatherFrame = (dt, x, z) => {
-      this.renderer.mirrorWeather(this.world, dt, x, z);
+      this.renderer.mirrorWeatherFrame(this.world, dt, x, z);
     };
 
     this.input.attach((k) => {

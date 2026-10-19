@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 import { fileURLToPath } from 'node:url';
-import type { Plane } from '../src/core/plane.ts';
 import { TerrainFieldFbm } from '../src/core/terrain.ts';
 import { Weather } from '../src/core/weather.ts';
 import type { ChunkResult, FromWorkerMsg, HashFailMsg } from '../src/render/chunkjobs.ts';
@@ -27,7 +26,7 @@ describe('chunk worker parity', () => {
       const dt = 1 / 60;
       const x = 900 * Math.cos(i * 0.02);
       const z = 700 * Math.sin(i * 0.02);
-      mainW.update(dt, { x, y: 300, z } as Plane);
+      mainW.update(dt, { planeX: x, planeZ: z });
       frames.push({ dt, x, z, h: mainW.hashState() });
     }
 

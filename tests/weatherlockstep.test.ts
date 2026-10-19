@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Plane } from '../src/core/plane.ts';
+import type { WeatherPos } from '../src/core/weather.ts';
 import { Weather } from '../src/core/weather.ts';
 
 const flat = () => 0;
@@ -35,12 +36,16 @@ function script(seed: number, frames: number): Drive[] {
   return seq;
 }
 
+function wpos(plane: Plane): WeatherPos {
+  return { planeX: plane.x, planeZ: plane.z };
+}
+
 function apply(seq: Drive[], ws: Weather[], plane: Plane): void {
   for (const d of seq) {
     plane.x = d.x;
     plane.y = d.y;
     plane.z = d.z;
-    for (const w of ws) w.update(d.dt, plane);
+    for (const w of ws) w.update(d.dt, wpos(plane));
   }
 }
 
@@ -80,7 +85,7 @@ describe('Weather lockstep sync', () => {
       plane.x = d.x;
       plane.y = d.y;
       plane.z = d.z;
-      for (const w of ws) w.update(d.dt, plane);
+      for (const w of ws) w.update(d.dt, wpos(plane));
       if (++f % 60 === 0) {
         assertInSync(ws[0], ws[1], pts);
         assertInSync(ws[0], ws[2], pts);
@@ -104,8 +109,8 @@ describe('Weather lockstep sync', () => {
       plane.x = d.x;
       plane.y = d.y;
       plane.z = d.z;
-      main.update(d.dt, plane);
-      rep.update(d.dt, plane);
+      main.update(d.dt, wpos(plane));
+      rep.update(d.dt, wpos(plane));
       if (++f % 60 === 0) assertInSync(main, rep, pts);
     }
   });
@@ -119,7 +124,7 @@ describe('Weather lockstep sync', () => {
     const pts = samplePoints();
     apply(script(99, 240), [a, b], plane);
     assertInSync(a, b, pts);
-    b.update(5, plane);
+    b.update(5, wpos(plane));
     expect(b.hashState()).not.toBe(a.hashState());
     apply(script(100, 240), [a, b], plane);
     expect(b.windDir).not.toBe(a.windDir);

@@ -1,5 +1,4 @@
 import { clamp, fbm3, hash } from './noise.ts';
-import type { Plane } from './plane.ts';
 import type { Cloud, CloudPuff, RainDrop, Vec2, WeatherCell } from './types.ts';
 
 const CELL_KEY_MULT = 8192;
@@ -59,6 +58,12 @@ const HUM_CLOUD_WEIGHT = 0.4;
 const WIND_SPEED_MIN = 2;
 const WIND_SPEED_SPAN = 10;
 
+// The only plane state weather.update() simulates: horizontal position.
+export interface WeatherPos {
+  planeX: number;
+  planeZ: number;
+}
+
 export interface WeatherMirror {
   fieldSeed: number;
   windDir: number;
@@ -81,6 +86,10 @@ export class Weather {
   public t = 0;
   public seedX = 0;
   public seedZ = 0;
+  // Render-only spawn height for rain/storm drops: set by World before each
+  // update, never mirrored, never hashed (drop payloads are excluded from
+  // lockstep state, so worker replicas can leave it at 0).
+  public planeY = 0;
   private evalTick = 0;
 
   constructor(height: (x: number, z: number) => number, rand: () => number = Math.random) {
@@ -350,28 +359,27 @@ export class Weather {
     };
   }
 
-  public update(dt: number, plane: Plane): void {
+  public update(dt: number, pos: WeatherPos): void {
     this.t += dt;
     if (this.fieldEnabled) {
       const bwx = Math.sin(this.windBase) * this.windSpd;
       const bwz = Math.cos(this.windBase) * this.windSpd;
-      const px = plane.x - bwx * this.t * FIELD_DRIFT;
-      const pz = plane.z - bwz * this.t * FIELD_DRIFT;
+      const px = pos.planeX - bwx * this.t * FIELD_DRIFT;
+      const pz = pos.planeZ - bwz * this.t * FIELD_DRIFT;
       const macro = fbm3(px * MACRO_SCALE, pz * MACRO_SCALE, this.t * MACRO_T, 3, this.fieldSeed);
       this.windDir = this.windBase + (macro - 0.5) * WIND_WANDER_AMP;
     }
-    this.updateCells(plane.x, plane.z, dt);
+    this.updateCells(pos.planeX, pos.planeZ, dt);
     const [wx, wz] = this.windVec();
-    const rv = this.fieldAt(plane.x, plane.z, 'rain');
+    const rv = this.fieldAt(pos.planeX, pos.planeZ, 'rain');
     const rainTarget = rv > RAIN_SPAWN_MIN ? Math.round(RAIN_COUNT_MAX * rv) : 0;
     this.maintainDrops(
       this.rainDrops,
-      plane,
       dt,
       wx,
       wz,
-      plane.x,
-      plane.z,
+      pos.planeX,
+      pos.planeZ,
       RAIN_BOX_M,
       RAIN_BOX_M,
       RAIN_SPEED_MIN,
@@ -379,16 +387,15 @@ export class Weather {
       rainTarget,
       1,
     );
-    const sv = this.fieldAt(plane.x, plane.z, 'storm');
+    const sv = this.fieldAt(pos.planeX, pos.planeZ, 'storm');
     const stormTarget = sv > STORM_SPAWN_MIN ? Math.round(STORM_COUNT_MAX * sv) : 0;
     this.maintainDrops(
       this.stormDrops,
-      plane,
       dt,
       wx,
       wz,
-      plane.x,
-      plane.z,
+      pos.planeX,
+      pos.planeZ,
       RAIN_BOX_M,
       RAIN_BOX_M,
       STORM_SPEED_MIN,
@@ -400,7 +407,6 @@ export class Weather {
 
   private maintainDrops(
     drops: RainDrop[],
-    plane: Plane,
     dt: number,
     wx: number,
     wz: number,
@@ -435,8 +441,8 @@ export class Weather {
       if (d.spd === 0 || zx * zx + zz * zz > outR || d.y < this.height(d.x, d.z)) {
         const a = this.rand() * Math.PI * 2,
           rr = Math.sqrt(this.rand()) * box;
-        let px = plane.x + Math.cos(a) * rr,
-          pz = plane.z + Math.sin(a) * rr;
+        let px = cx + Math.cos(a) * rr,
+          pz = cz + Math.sin(a) * rr;
         const dxc = px - cx,
           dzc = pz - cz;
         const dist = Math.hypot(dxc, dzc);
@@ -446,7 +452,7 @@ export class Weather {
         }
         d.x = px;
         d.z = pz;
-        d.y = plane.y + DROP_SPAWN_ABOVE_M - this.rand() * DROP_SPAWN_SPAN_M;
+        d.y = this.planeY + DROP_SPAWN_ABOVE_M - this.rand() * DROP_SPAWN_SPAN_M;
         d.spd = spdMin + this.rand() * (spdMax - spdMin);
       }
     }

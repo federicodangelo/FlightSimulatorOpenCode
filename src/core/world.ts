@@ -61,7 +61,8 @@ export class World {
   }
 
   public update(dt: number, plane: Plane): number {
-    this.weather.update(dt, plane);
+    this.weather.planeY = plane.y;
+    this.weather.update(dt, { planeX: plane.x, planeZ: plane.z });
     this.flocks.update(dt, plane);
     if (!this.ringsEnabled) return 0;
     let pts = 0;
