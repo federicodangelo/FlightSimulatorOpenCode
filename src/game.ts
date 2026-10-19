@@ -599,8 +599,7 @@ export class Game {
         this.audio.silenceEngine();
         if (e.water) this.renderer.splash(e.x, 0, e.z);
         else this.renderer.explode(e.x, e.y, e.z);
-        if (this.mode === 'free') this.renderer.shake = 0;
-        else if (this.sim.scoring.checkBest()) this.saveBest(this.mode);
+        if (this.sim.scoring.checkBest()) this.saveBest(this.mode);
         break;
       case 'finish':
         this.audio.silenceEngine();

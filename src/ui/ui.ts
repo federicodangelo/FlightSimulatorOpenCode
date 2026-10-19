@@ -115,7 +115,7 @@ function controlHelp(gp: boolean, GL: GamepadLabels): ControlHelp[] {
 }
 
 const MODES: [Mode, string, string][] = [
-  ['free', 'Free Flight', 'sandbox \u2014 respawn on crash, no penalty'],
+  ['free', 'Free Flight', 'sandbox \u2014 no timer, crash shows menu'],
   ['rings', 'Ring Challenge', 'collect rings before the clock runs out'],
   ['landing', 'Landing Challenge', 'graded landings, points per landing'],
   ['xc', 'Cross-Country', 'fly checkpoints before time runs out'],

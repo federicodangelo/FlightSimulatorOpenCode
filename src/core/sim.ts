@@ -207,15 +207,7 @@ export class Simulation {
     const water = this.terrain.height(this.plane.x, this.plane.z) < 0;
     this.emit({ type: 'crash', x: this.plane.x, y: this.plane.y, z: this.plane.z, water });
     this.ground.phase = 'crashed';
-    if (this.mode === 'free') {
-      this.spawnPlane();
-      this.scoring.combo = 0;
-      this.scoring.comboTimer = 0;
-      this.prevY = null;
-      this.vsi = 0;
-    } else {
-      this.crashed = true;
-    }
+    this.crashed = true;
   }
 
   private finish(): void {

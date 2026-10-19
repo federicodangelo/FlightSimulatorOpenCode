@@ -223,7 +223,7 @@ describe('Simulation headless loop', () => {
     expect(Math.abs(p.x)).toBeLessThan(20);
   });
 
-  test('a hard off-runway impact crashes and respawns in free mode', () => {
+  test('a hard off-runway impact crashes in free mode', () => {
     const sim = makeSim();
     sim.start('free', seeded(3));
     const a = sim.terrain.airports[0];
@@ -236,9 +236,8 @@ describe('Simulation headless loop', () => {
     sim.step(1 / 60, {});
     const evs = sim.drainEvents();
     expect(evs.some((e) => e.type === 'crash')).toBe(true);
-    expect(sim.crashed).toBe(false);
-    expect(sim.landed).toBe(true);
-    expect(sim.ground.phase).toBe('onGround');
+    expect(sim.crashed).toBe(true);
+    expect(sim.ground.phase).toBe('crashed');
   });
 
   test('a gentle on-runway touchdown scores and emits touchdown', () => {
