@@ -73,7 +73,8 @@ export class Weather {
       this.storms.push({
         x: (Math.random() * 2 - 1) * 2600,
         z: (Math.random() * 2 - 1) * 2600,
-        r: 250 + Math.random() * 200,
+        r: 650 + Math.random() * 400,
+        core: 300 + Math.random() * 150,
         drops: [],
       });
     }
@@ -179,7 +180,7 @@ export class Weather {
       this.maintainDrops(zn.drops, plane, dt, wx, wz, zn.x, zn.z, zn.r, 260, 60, 92, 150);
     }
     for (const st of this.storms) {
-      const rr = st.r * 1.4;
+      const rr = st.core;
       const dx = plane.x - st.x,
         dz = plane.z - st.z;
       const near = rr + 500;

@@ -78,7 +78,7 @@ export function buildRain(
   for (const st of world.weather.storms) {
     const dx = plane.x - st.x,
       dz = plane.z - st.z;
-    const near = st.r * 1.4 + 500;
+    const near = st.core + 500;
     if (dx * dx + dz * dz > near * near) continue;
     o = pushDrops(
       ctx,

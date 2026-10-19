@@ -524,10 +524,18 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     ctx.stroke();
   }
   for (const st of game.world.weather.storms) {
-    ctx.fillStyle = 'rgba(150,95,210,0.16)';
-    ctx.strokeStyle = 'rgba(185,130,255,0.5)';
+    const sx = (st.x - plane.x) * s,
+      sz = -(st.z - plane.z) * s;
+    ctx.fillStyle = 'rgba(150,95,210,0.10)';
+    ctx.strokeStyle = 'rgba(185,130,255,0.30)';
     ctx.beginPath();
-    ctx.arc((st.x - plane.x) * s, -(st.z - plane.z) * s, st.r * s, 0, Math.PI * 2);
+    ctx.arc(sx, sz, st.r * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(150,95,210,0.22)';
+    ctx.strokeStyle = 'rgba(185,130,255,0.6)';
+    ctx.beginPath();
+    ctx.arc(sx, sz, st.core * s, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }

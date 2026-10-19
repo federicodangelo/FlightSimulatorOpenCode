@@ -281,17 +281,28 @@ describe('Weather storms', () => {
     const { weather } = make();
     expect(weather.storms.length).toBe(3);
     for (const s of weather.storms) {
-      expect(s.r).toBeGreaterThanOrEqual(250);
-      expect(s.r).toBeLessThan(450);
+      expect(s.r).toBeGreaterThanOrEqual(650);
+      expect(s.r).toBeLessThan(1050);
+      expect(s.core).toBeGreaterThanOrEqual(300);
+      expect(s.core).toBeLessThan(450);
+      expect(s.core).toBeLessThan(s.r);
     }
+  });
+
+  test('stormAt covers the full turbulence envelope', () => {
+    const { weather } = make();
+    const s = weather.storms[0];
+    expect(weather.stormAt(s.x + s.core + 10, s.z)).toBe(s);
+    expect(weather.stormAt(s.x + s.r - 10, s.z)).toBe(s);
+    expect(weather.stormAt(s.x + s.r + 10, s.z)).toBeNull();
   });
 
   test('stormAt finds storms only inside their radius', () => {
     const { weather } = make();
     weather.storms = [
-      { x: 0, z: 0, r: 300, drops: [] },
-      { x: 1000, z: 0, r: 300, drops: [] },
-      { x: 0, z: 1000, r: 300, drops: [] },
+      { x: 0, z: 0, r: 300, core: 150, drops: [] },
+      { x: 1000, z: 0, r: 300, core: 150, drops: [] },
+      { x: 0, z: 1000, r: 300, core: 150, drops: [] },
     ];
     const s = weather.storms[0];
     expect(weather.stormAt(s.x, s.z)).toBe(s);

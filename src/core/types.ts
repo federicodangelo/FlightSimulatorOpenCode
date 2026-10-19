@@ -88,6 +88,7 @@ export interface Storm {
   x: number;
   z: number;
   r: number;
+  core: number;
   drops: RainDrop[];
 }
 
