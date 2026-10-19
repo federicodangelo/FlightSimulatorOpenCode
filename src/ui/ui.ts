@@ -65,9 +65,9 @@ function controlHelp(gp: boolean, GL: GamepadLabels): ControlHelp[] {
       },
       { keys: GL.back, action: 'Camera', use: 'Switches between chase and cockpit view.' },
       {
-        keys: '\u2014',
+        keys: 'D-pad L / R',
         action: 'Direct-to',
-        use: 'Mouse/touch only: cycles navigation to the next airport.',
+        use: 'Cycles navigation to the next airport.',
       },
       { keys: GL.start, action: 'Pause', use: 'Opens the pause menu.' },
       { keys: '\u2014', action: 'Restart', use: 'Mouse/touch only: restarts the current flight.' },

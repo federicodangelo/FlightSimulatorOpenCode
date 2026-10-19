@@ -553,6 +553,8 @@ export class Game {
     else if (b === 1 && this.state === 'playing') this.sim.cycleFlaps();
     else if (b === 2 && this.state === 'playing') this.sim.resetTrim();
     else if (b === 8 && this.state === 'playing') this.toggleView();
+    else if (b === 14 && this.state === 'playing') this.sim.cycleDirectTo(-1);
+    else if (b === 15 && this.state === 'playing') this.sim.cycleDirectTo(1);
     else if (b === 1 && this.state === 'demo') this.toMenu();
     else if (b === 9 && this.state === 'demo') this.toMenu();
     else if (b === 9) this.togglePause();
