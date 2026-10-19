@@ -4,6 +4,35 @@ SKYDRIFT ROADMAP
 Completed work lives in git history (plan.txt at the parent of each feature
 commit holds the full design notes). Only pending ideas belong here.
 
+WEATHER MIRROR IN WORKERS (LOCKSTEP)
+------------------------------------
+  Remove bakeShadowSamples from the main thread: each worker keeps a Weather
+  replica driven in lockstep - every weather.seed()/update() call is replayed
+  with the exact same (dt, plane.x, plane.y, plane.z) sequence. Deterministic
+  by construction: field scalars are written ONLY by evalCell (hash/fbm3 pure
+  noise, no rand; drift pure fp), cell lifecycle (add/cull) is position-driven,
+  and Math.random only feeds decks/drop positions which shadowFactor never
+  reads. Replica boots from copied constructor state {fieldSeed, windBase,
+  windSpd, windDir} - no seeded rand needed - and must be alive before the
+  first world.update() so evalTick parity holds; reseeded Worlds re-broadcast
+  state. Worker then runs bakeShadowSamples + makeShadowSampler internally:
+  no 289-float shadow payload per job.
+
+  [x] Tests: weatherlockstep suite - several Weather instances stay
+      bit-identical (fieldAt + windDir + cells.size) under identical
+      seed()/update() call sequences; a Math.random-built instance stays
+      bit-identical against a worker-style replica that copied the wind/seed
+      fields (different rand streams, proving fieldAt is rand-independent);
+      divergence sensitivity: one extra update() call desyncs permanently.
+  [ ] Protocol: worker-state message carries weather seed/wind snapshot;
+      MirrorMsg(dt, x, y, z) added to chunkjobs; shadows field dropped from
+      ChunkJob; scheduler mirrors to all ports and no longer samples shadows
+      at pump; worker composes its own shadowAt; update mock-port scheduler
+      tests and the real-worker byte-parity test to stream a mirror sequence.
+  [ ] Game: create the worker pool before the first sim tick; replay every
+      weather.update() call site (playing/menu states) as mirror events;
+      reseed (new World) re-broadcasts weather state; browser verify.
+
 BACKLOG
 -------
   (none)
