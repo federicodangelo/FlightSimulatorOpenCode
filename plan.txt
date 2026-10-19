@@ -24,11 +24,20 @@ WEATHER MIRROR IN WORKERS (LOCKSTEP)
       bit-identical against a worker-style replica that copied the wind/seed
       fields (different rand streams, proving fieldAt is rand-independent);
       divergence sensitivity: one extra update() call desyncs permanently.
+      hashState() (32-bit FNV-1a over bit-exact float64 mixes, ~2k ops per
+      call) hashes the whole lockstep-relevant sim (t, evalTick, wind state,
+      all cell scalars/fades/lifecycle flags) and excludes rand-only payloads
+      (drop positions, puff internals) so rand-stream differences never
+      false-positive; verified equal across lockstep instances and different
+      after a single stray update().
   [ ] Protocol: worker-state message carries weather seed/wind snapshot;
-      MirrorMsg(dt, x, y, z) added to chunkjobs; shadows field dropped from
-      ChunkJob; scheduler mirrors to all ports and no longer samples shadows
-      at pump; worker composes its own shadowAt; update mock-port scheduler
-      tests and the real-worker byte-parity test to stream a mirror sequence.
+      MirrorMsg(dt, x, y, z, h) added to chunkjobs - h is main's hashState()
+      taken right after that frame's weather.update(); shadows field dropped
+      from ChunkJob; scheduler mirrors to all ports and no longer samples
+      shadows at pump; worker composes its own shadowAt, replays each mirror
+      and compares its hashState() to h (mismatch logs + requests resync);
+      update mock-port scheduler tests and the real-worker byte-parity test
+      to stream a mirror sequence.
   [ ] Game: create the worker pool before the first sim tick; replay every
       weather.update() call site (playing/menu states) as mirror events;
       reseed (new World) re-broadcasts weather state; browser verify.

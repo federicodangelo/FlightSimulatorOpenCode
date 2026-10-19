@@ -440,4 +440,51 @@ export class Weather {
       }
     }
   }
+
+  // 32-bit FNV-1a over bit-exact float64 mixes, covering all lockstep-driven
+  // sim state. Excludes rand-only payloads (drop positions, puff details) so
+  // replicas with different rand streams still hash equal; deck presence flags
+  // are fade-driven and therefore deterministic.
+  public hashState(): number {
+    const dv = new DataView(new ArrayBuffer(8));
+    let h = 2166136261;
+    const mix = (n: number): void => {
+      h = Math.imul(h ^ (n >>> 0), 16777619);
+    };
+    const put = (v: number): void => {
+      dv.setFloat64(0, v);
+      mix(dv.getUint32(0));
+      mix(dv.getUint32(4));
+    };
+    put(this.t);
+    put(this.evalTick);
+    put(this.fieldSeed);
+    put(this.windDir);
+    put(this.windBase);
+    put(this.windSpd);
+    mix(this.fieldEnabled ? 1 : 0);
+    for (const c of this.cells.values()) {
+      put(c.key);
+      put(c.cx);
+      put(c.cz);
+      put(c.phase);
+      put(c.cloud);
+      put(c.rain);
+      put(c.storm);
+      put(c.fog);
+      put(c.turb);
+      put(c.cloudFade);
+      put(c.rainFade);
+      put(c.stormFade);
+      put(c.fogFade);
+      mix(
+        (c.dying ? 1 : 0) |
+          (c.cloudDeck ? 2 : 0) |
+          (c.rainDeck ? 4 : 0) |
+          (c.stormDeck ? 8 : 0) |
+          (c.fogDeck ? 16 : 0),
+      );
+    }
+    return h >>> 0;
+  }
 }

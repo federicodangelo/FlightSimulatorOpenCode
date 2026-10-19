@@ -55,6 +55,7 @@ const SELS = ['cloud', 'rain', 'storm'] as const;
 function assertInSync(a: Weather, b: Weather, pts: [number, number][]): void {
   expect(b.windDir).toBe(a.windDir);
   expect(b.cells.size).toBe(a.cells.size);
+  expect(b.hashState()).toBe(a.hashState());
   for (const [x, z] of pts) {
     for (const sel of SELS) expect(b.fieldAt(x, z, sel)).toBe(a.fieldAt(x, z, sel));
   }
@@ -119,6 +120,7 @@ describe('Weather lockstep sync', () => {
     apply(script(99, 240), [a, b], plane);
     assertInSync(a, b, pts);
     b.update(5, plane);
+    expect(b.hashState()).not.toBe(a.hashState());
     apply(script(100, 240), [a, b], plane);
     expect(b.windDir).not.toBe(a.windDir);
     expect(fieldDiffs(a, b, pts)).toBeGreaterThan(0);
