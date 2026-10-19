@@ -127,21 +127,21 @@ W.5 RENDER + HUD: fade multipliers + minimap overlay
 ====================================================================
 W.6 TESTS: rewrite weather invariants for the cell model
 ====================================================================
-[ ] W.6.1 Determinism: same seed + same t sequence -> identical cell
+[x] W.6.1 Determinism: same seed + same t sequence -> identical cell
     scalars and identical feature set (lcg helper already in tests).
-[ ] W.6.2 Ring bounds: cell count bounded by ring radius; cells beyond
+[x] W.6.2 Ring bounds: cell count bounded by ring radius; cells beyond
     despawn radius absent after enough updates.
-[ ] W.6.3 Hysteresis/no-flicker: run 600 update steps, feature count
+[x] W.6.3 Hysteresis/no-flicker: run 600 update steps, feature count
     changes by at most N per step; no feature appears and disappears
     within < fade time.
-[ ] W.6.4 Evolution: scalars at a fixed cell differ between t = 0 and
+[x] W.6.4 Evolution: scalars at a fixed cell differ between t = 0 and
     t = 600; identical at identical t (time axis works).
-[ ] W.6.5 Fade monotonic: dying features decrease fade; removed at 0.
-[ ] W.6.6 humidity in [0,1] and continuous across cell borders
+[x] W.6.5 Fade monotonic: dying features decrease fade; removed at 0.
+[x] W.6.6 humidity in [0,1] and continuous across cell borders
     (sample along a line through cell centers).
-[ ] W.6.7 sim.test.ts neutralization still works (windSpd = 0,
+[x] W.6.7 sim.test.ts neutralization still works (windSpd = 0,
     storms = []); add cells.clear() helper if needed.
-[ ] W.6.8 Update/remove old constructor-count tests (70 clouds, 2
+[x] W.6.8 Update/remove old constructor-count tests (70 clouds, 2
     zones, 2 storms, MIN_GAP tests) — replaced by bounds-based
     assertions (counts within plausible ranges).
 
@@ -156,6 +156,12 @@ COMMIT / WORKFLOW NOTES
   imports from render/platform/ui.
 
 PROGRESS
+- W.6 done: weather.test.ts (40 tests) now covers all W.6 invariants: determinism (same seed ->
+  identical scalars + feature counts), ring bounds + far-cell drop, no-flicker (per-step feature
+  count delta <= 8; removed features lived >= 360 frames), evolution (t=0 vs t=600 snapshots),
+  fade monotonic + removal at 0, humidity [0,1] grid + line continuity through cell centers
+  (zones cleared to isolate field blend), sim.test.ts neutralized via fieldEnabled=false,
+  old constructor-count/MIN_GAP/drift tests removed. Full suite 306 pass; CI green.
 - W.5 done: sprites.ts buildClouds/buildZoneDecks/buildStormDecks/buildFogs multiply base alpha by
   feature fade. maintainDrops takes fade: target = round(count*fade), drops past target forced
   spd=0 (thins as cell dies; respawns when fade rises). Zone count is 150 (box 260), storm 220.

@@ -209,6 +209,26 @@ describe('Weather cell lifecycle', () => {
     }
   });
 
+  test('no flicker: count changes bounded and lifetimes respect fade', () => {
+    const { plane, weather } = make();
+    const firstSeen = new Map<object, number>();
+    let prev = new Set<object>();
+    for (let s = 1; s <= 600; s++) {
+      weather.update(1 / 60, plane);
+      const cur = new Set<object>([
+        ...weather.zones,
+        ...weather.storms,
+        ...weather.fogs,
+        ...weather.clouds,
+      ]);
+      for (const f of cur) if (!firstSeen.has(f)) firstSeen.set(f, s);
+      for (const f of prev)
+        if (!cur.has(f)) expect(s - firstSeen.get(f)!).toBeGreaterThanOrEqual(360);
+      expect(Math.abs(cur.size - prev.size)).toBeLessThanOrEqual(8);
+      prev = cur;
+    }
+  });
+
   test('cells beyond the despawn ring die and are dropped', () => {
     const { plane, weather } = make();
     step(weather, plane, 1);
@@ -530,6 +550,18 @@ describe('Weather.humidity', () => {
         expect(h).toBeGreaterThanOrEqual(0);
         expect(h).toBeLessThanOrEqual(1);
       }
+    }
+  });
+
+  test('humidity is continuous along a line through cell centers', () => {
+    const { plane, weather } = make();
+    step(weather, plane, 120);
+    weather.zones = [];
+    let prev = weather.humidity(-3 * Weather.CELL, 0, 800);
+    for (let x = -3 * Weather.CELL + 37; x <= 3 * Weather.CELL; x += 37) {
+      const h = weather.humidity(x, 0, 800);
+      expect(Math.abs(h - prev)).toBeLessThan(0.05);
+      prev = h;
     }
   });
 
