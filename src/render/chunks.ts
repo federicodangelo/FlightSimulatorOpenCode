@@ -389,9 +389,9 @@ export class TerrainChunks {
       }
       return;
     }
-    // Cells inside the LOD0 radius bake synchronously on main so no hole can
+    // Cells inside the LOD_R0 radius bake synchronously on main so no hole can
     // starve under the player; everything else queues on the worker pool.
-    const inner2 = this.lodR0 * this.lodR0;
+    const inner2 = LOD_R0 * LOD_R0; //Original LOD_R0 radius, not scaled by view mult
     const far: { cx: number; cz: number }[] = [];
     for (const s of missing) {
       if (s.d2 <= inner2 && budget > 0) {
