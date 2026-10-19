@@ -26,7 +26,7 @@ TREES ON CHUNKS
       verts/tree, max 256 trees/chunk); identical hash, height band [10,430]
       and airport-clearance rules; distance cap moves to draw time
       (2600 * drawDistMult). Tests: counts/bounds, determinism, gen-sensitivity.
-  [ ] Renderer: chunk payload gains trees {vbo,nVerts} baked in build() next to
+  [x] Renderer: chunk payload gains trees {vbo,nVerts} baked in build() next to
       the LODs, released with the chunk and on gen clear; drawTrees() binds
       each visible chunk's tree VBO on the main program gated by chunk-center
       d2 <= (2600*mult)^2; drop buildTrees from the frame path; stats updated.

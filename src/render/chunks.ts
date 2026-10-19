@@ -4,6 +4,7 @@ import { terrainColor } from '../core/terrain.ts';
 import type { Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
 import { aBoxVisible, CHUNK_CELLS, shadowFactor, TS, VIEW } from './mesh/common.ts';
+import { bakeTrees } from './mesh/terrain.ts';
 
 export const CHUNK_CELL = TS * CHUNK_CELLS;
 const LOD_COUNT = 3;
@@ -248,10 +249,16 @@ interface LodMesh {
   nTris: number;
 }
 
+export interface TreeMesh {
+  vbo: WebGLBuffer;
+  nVerts: number;
+}
+
 export interface Chunk {
   cx: number;
   cz: number;
   lods: LodMesh[];
+  trees: TreeMesh | null;
   minH: number;
   maxH: number;
 }
@@ -310,6 +317,7 @@ export class TerrainChunks {
       gl.deleteBuffer(l.vbo);
       gl.deleteBuffer(l.ibo);
     }
+    if (ch.trees) gl.deleteBuffer(ch.trees.vbo);
   }
 
   public update(cam: Vec3, world: World): void {
@@ -333,6 +341,7 @@ export class TerrainChunks {
         const built = this.build(e.cx, e.cz, world);
         this.release(e.value);
         e.value.lods = built.lods;
+        e.value.trees = built.trees;
         e.value.minH = built.minH;
         e.value.maxH = built.maxH;
         break;
@@ -363,7 +372,7 @@ export class TerrainChunks {
     cx: number,
     cz: number,
     world: World,
-  ): { lods: LodMesh[]; minH: number; maxH: number } {
+  ): { lods: LodMesh[]; trees: TreeMesh | null; minH: number; maxH: number } {
     const gl = this.gl;
     const baked = bakeChunk(
       cx * CHUNK_CELL,
@@ -381,6 +390,14 @@ export class TerrainChunks {
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.idx, gl.STATIC_DRAW);
       lods.push({ vbo, ibo, nVerts: b.nVerts, nTris: b.nTris });
     }
-    return { lods, minH: baked.minH, maxH: baked.maxH };
+    const tb = bakeTrees(cx * CHUNK_CELL, cz * CHUNK_CELL, this.terrain);
+    let trees: TreeMesh | null = null;
+    if (tb.nTrees > 0) {
+      const vbo = gl.createBuffer()!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, tb.verts, gl.STATIC_DRAW);
+      trees = { vbo, nVerts: tb.verts.length / 7 };
+    }
+    return { lods, trees, minH: baked.minH, maxH: baked.maxH };
   }
 }

@@ -37,7 +37,7 @@ import {
   buildRainDecks,
   buildStormDecks,
 } from './mesh/sprites.ts';
-import { buildTrees } from './mesh/terrain.ts';
+import { TREE_R } from './mesh/terrain.ts';
 import { ParticleSystem } from './particles.ts';
 import { FS_MAIN, FS_SPR, VS_MAIN, VS_SPR, VS_TERRAIN } from './shaders.ts';
 import { Sky } from './sky.ts';
@@ -304,8 +304,9 @@ export class Renderer implements MeshCtx {
     const od = this.opaqueData;
     const pl = frustumPlanes(view, proj);
     this.chunks.update(cam, world);
-    const terr = this.drawTerrain(this.chunks.visibleFor(cam, pl), view, proj);
-    o = buildTrees(this, plane, cam, this.terrain, od, o);
+    const tdraws = this.chunks.visibleFor(cam, pl);
+    const terr = this.drawTerrain(tdraws, view, proj);
+    const trees = this.drawTrees(tdraws, view, proj);
     o = buildAirports(this, this.terrain, cam, od, o);
     o = buildBirds(this, world, plane, time, od, o);
     o = buildRings(this, world, cam, time, od, o, false);
@@ -382,9 +383,9 @@ export class Renderer implements MeshCtx {
     if (wTris) calls++;
     if (b) calls++;
     calls += sprCalls;
-    this.statVerts = terr.verts + o / 7 + wVerts + b / 7 + sprVerts;
-    this.statTris = terr.tris + o / 21 + wTris + b / 21 + (sprVerts * 2) / 3;
-    this.statCalls = terr.calls + calls;
+    this.statVerts = terr.verts + trees.verts + o / 7 + wVerts + b / 7 + sprVerts;
+    this.statTris = terr.tris + trees.tris + o / 21 + wTris + b / 21 + (sprVerts * 2) / 3;
+    this.statCalls = terr.calls + trees.calls + calls;
   }
 
   private drawTerrain(
@@ -421,6 +422,49 @@ export class Renderer implements MeshCtx {
     gl.disableVertexAttribArray(t.aPos);
     gl.disableVertexAttribArray(t.aCol);
     gl.disableVertexAttribArray(t.aNor);
+    return out;
+  }
+
+  // Static per-chunk tree VBOs on the main program, gated by chunk-center
+  // distance so density drops off like the old per-tree 2600 m cap (now
+  // scaled with the draw distance setting).
+  private drawTrees(
+    draws: TerrainDraw[],
+    view: Float32Array,
+    proj: Float32Array,
+  ): { verts: number; tris: number; calls: number } {
+    const out = { verts: 0, tris: 0, calls: 0 };
+    if (!draws.length || !this.gl) return out;
+    const gl = this.gl;
+    const m = this.main;
+    const r = TREE_R * this.drawDistMult;
+    const r2 = r * r;
+    let started = false;
+    for (const d of draws) {
+      const t = d.chunk.trees;
+      if (!t || d.d2 > r2) continue;
+      if (!started) {
+        started = true;
+        gl.useProgram(m.prog);
+        gl.uniformMatrix4fv(m.uView, false, view);
+        gl.uniformMatrix4fv(m.uProj, false, proj);
+        gl.uniform3f(m.uFog, this.env.FOG[0], this.env.FOG[1], this.env.FOG[2]);
+        gl.uniform2f(m.uFogR, this.cam.fogStart, this.cam.fogSpan);
+        gl.enableVertexAttribArray(m.aPos);
+        gl.enableVertexAttribArray(m.aCol);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, t.vbo);
+      gl.vertexAttribPointer(m.aPos, 3, gl.FLOAT, false, 28, 0);
+      gl.vertexAttribPointer(m.aCol, 4, gl.FLOAT, false, 28, 12);
+      gl.drawArrays(gl.TRIANGLES, 0, t.nVerts);
+      out.verts += t.nVerts;
+      out.tris += t.nVerts / 3;
+      out.calls++;
+    }
+    if (started) {
+      gl.disableVertexAttribArray(m.aPos);
+      gl.disableVertexAttribArray(m.aCol);
+    }
     return out;
   }
 

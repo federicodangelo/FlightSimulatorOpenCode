@@ -17,7 +17,6 @@ import {
 } from '../src/render/mesh/plane-mesh.ts';
 import { buildRain } from '../src/render/mesh/rain.ts';
 import { buildRings } from '../src/render/mesh/rings.ts';
-import { buildTrees } from '../src/render/mesh/terrain.ts';
 import { allFinite, FakeCtx, flat, lcg, makeWorld } from './renderhelpers.ts';
 
 describe('makePlaneMesh', () => {
@@ -115,22 +114,6 @@ describe('buildDebris', () => {
     const o1 = buildDebris(ctx, ds.list, d1, 0);
     const o2 = buildDebris(ctx, ds.list, d2, 0);
     expect(o1).toBeGreaterThan(0);
-    expect(o1).toBe(o2);
-    expect(allFinite(d1, o1)).toBe(true);
-  });
-});
-
-describe('buildTrees', () => {
-  test('tree output is deterministic for a seeded terrain', () => {
-    const ctx = new FakeCtx();
-    const terrain = new TerrainFieldFbm(lcg(3));
-    const plane = new Plane((x, z) => terrain.height(x, z));
-    const cam: Vec3 = [plane.x, plane.y, plane.z];
-    const d1 = new Float32Array(150000);
-    const d2 = new Float32Array(150000);
-    const o1 = buildTrees(ctx, plane, cam, terrain, d1, 0);
-    const o2 = buildTrees(ctx, plane, cam, terrain, d2, 0);
-    expect(o1 % 7).toBe(0);
     expect(o1).toBe(o2);
     expect(allFinite(d1, o1)).toBe(true);
   });
