@@ -94,6 +94,21 @@ export interface Storm {
   deck: Cloud;
 }
 
+export interface WeatherCell {
+  key: number;
+  cx: number;
+  cz: number;
+  cloud: number;
+  rain: number;
+  storm: number;
+  fog: number;
+  turb: number;
+  phase: number;
+  feature: RainZone | Storm | FogBank | null;
+  fade: number;
+  dying: boolean;
+}
+
 export interface Flock {
   x: number;
   z: number;

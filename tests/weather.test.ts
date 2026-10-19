@@ -419,3 +419,84 @@ describe('Weather.humidity', () => {
     expect(weather.humidity(x, zn.z, 2000)).toBeGreaterThan(weather.humidity(x, zn.z, 500));
   });
 });
+
+function lcg(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+describe('Weather cells', () => {
+  test('ring around the plane is bounded and scalars stay in [0, 1]', () => {
+    const { plane, weather } = make();
+    for (let i = 0; i < 120; i++) weather.update(1 / 60, plane);
+    expect(weather.cells.size).toBeGreaterThan(0);
+    expect(weather.cells.size).toBeLessThanOrEqual(121);
+    const pcx = Math.floor(plane.x / Weather.CELL);
+    const pcz = Math.floor(plane.z / Weather.CELL);
+    for (const c of weather.cells.values()) {
+      const gx = Math.round(c.cx / Weather.CELL);
+      const gz = Math.round(c.cz / Weather.CELL);
+      expect(Math.max(Math.abs(gx - pcx), Math.abs(gz - pcz))).toBeLessThanOrEqual(7);
+      for (const v of [c.cloud, c.rain, c.storm, c.fog, c.turb]) {
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThanOrEqual(1);
+      }
+      expect(c.phase).toBeGreaterThanOrEqual(0);
+      expect(c.phase).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('cells far from the plane are dropped', () => {
+    const { plane, weather } = make();
+    weather.update(1 / 60, plane);
+    expect(weather.cells.size).toBeGreaterThan(0);
+    plane.x = 9000;
+    plane.z = 9000;
+    for (let i = 0; i < 10; i++) weather.update(1 / 60, plane);
+    const pcx = Math.floor(plane.x / Weather.CELL);
+    const pcz = Math.floor(plane.z / Weather.CELL);
+    for (const c of weather.cells.values()) {
+      const gx = Math.round(c.cx / Weather.CELL);
+      const gz = Math.round(c.cz / Weather.CELL);
+      expect(Math.max(Math.abs(gx - pcx), Math.abs(gz - pcz))).toBeLessThanOrEqual(7);
+    }
+  });
+
+  test('same seed and same steps give identical cell scalars', () => {
+    const a = new Weather(flat, lcg(5));
+    const b = new Weather(flat, lcg(5));
+    const pa = new Plane(flat);
+    const pb = new Plane(flat);
+    for (let i = 0; i < 240; i++) {
+      a.update(1 / 60, pa);
+      b.update(1 / 60, pb);
+    }
+    expect(a.cells.size).toBe(b.cells.size);
+    for (const [k, ca] of a.cells) {
+      const cb = b.cells.get(k);
+      expect(cb).toBeDefined();
+      expect(ca.cloud).toBe(cb.cloud);
+      expect(ca.rain).toBe(cb.rain);
+      expect(ca.storm).toBe(cb.storm);
+      expect(ca.fog).toBe(cb.fog);
+      expect(ca.turb).toBe(cb.turb);
+    }
+  });
+
+  test('field evolves over time', () => {
+    const { plane, weather } = make();
+    weather.update(1 / 60, plane);
+    const snap = new Map<number, number>();
+    for (const [k, c] of weather.cells) snap.set(k, c.cloud + c.rain + c.storm + c.fog + c.turb);
+    for (let i = 0; i < 36000; i++) weather.update(1 / 60, plane);
+    let diffs = 0;
+    for (const [k, v] of snap) {
+      const c = weather.cells.get(k);
+      if (c && c.cloud + c.rain + c.storm + c.fog + c.turb !== v) diffs++;
+    }
+    expect(diffs).toBeGreaterThan(0);
+  });
+});

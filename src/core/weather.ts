@@ -1,8 +1,21 @@
+import { clamp, fbm3, hash } from './noise.ts';
 import type { Plane } from './plane.ts';
-import type { Cloud, CloudPuff, Flock, FogBank, RainDrop, RainZone, Storm, Vec2 } from './types.ts';
+import type {
+  Cloud,
+  CloudPuff,
+  Flock,
+  FogBank,
+  RainDrop,
+  RainZone,
+  Storm,
+  Vec2,
+  WeatherCell,
+} from './types.ts';
 
 export class Weather {
+  static CELL = 1024;
   height: (x: number, z: number) => number;
+  rand: () => number;
   clouds: Cloud[] = [];
   shadowCircles: Float32Array = new Float32Array(0);
   shadowCells: Map<number, number[]> = new Map();
@@ -10,81 +23,84 @@ export class Weather {
   zones: RainZone[] = [];
   fogs: FogBank[] = [];
   storms: Storm[] = [];
+  cells: Map<number, WeatherCell> = new Map();
   windDir = 0;
   windSpd = 0;
   t = 0;
+  private evalTick = 0;
 
-  constructor(height: (x: number, z: number) => number) {
+  constructor(height: (x: number, z: number) => number, rand: () => number = Math.random) {
     this.height = height;
-    this.windDir = Math.random() * Math.PI * 2;
-    this.windSpd = 2 + Math.random() * 10;
+    this.rand = rand;
+    this.windDir = this.rand() * Math.PI * 2;
+    this.windSpd = 2 + this.rand() * 10;
     for (let i = 0; i < 70; i++) {
-      const x = (Math.random() * 2 - 1) * 3200;
-      const z = (Math.random() * 2 - 1) * 3200;
-      const y = 800 + Math.random() * 600;
+      const x = (this.rand() * 2 - 1) * 3200;
+      const z = (this.rand() * 2 - 1) * 3200;
+      const y = 800 + this.rand() * 600;
       const puffs: CloudPuff[] = [];
-      const n = 3 + Math.floor(Math.random() * 3);
+      const n = 3 + Math.floor(this.rand() * 3);
       for (let j = 0; j < n; j++) {
         puffs.push({
-          dx: (Math.random() * 2 - 1) * 250,
-          dy: (Math.random() * 2 - 1) * 40,
-          dz: (Math.random() * 2 - 1) * 250,
-          r: 120 + Math.random() * 140,
+          dx: (this.rand() * 2 - 1) * 250,
+          dy: (this.rand() * 2 - 1) * 40,
+          dz: (this.rand() * 2 - 1) * 250,
+          r: 120 + this.rand() * 140,
         });
       }
       this.clouds.push({ x, y, z, puffs });
     }
     for (let i = 0; i < 4; i++) {
-      const n = 7 + Math.floor(Math.random() * 6);
+      const n = 7 + Math.floor(this.rand() * 6);
       const ph: number[] = [];
-      for (let j = 0; j < n; j++) ph.push(Math.random() * Math.PI * 2);
+      for (let j = 0; j < n; j++) ph.push(this.rand() * Math.PI * 2);
       this.flocks.push({
-        x: (Math.random() * 2 - 1) * 2800,
-        z: (Math.random() * 2 - 1) * 2800,
-        y: 250 + Math.random() * 650,
-        a: Math.random() * Math.PI * 2,
-        spd: 14 + Math.random() * 10,
+        x: (this.rand() * 2 - 1) * 2800,
+        z: (this.rand() * 2 - 1) * 2800,
+        y: 250 + this.rand() * 650,
+        a: this.rand() * Math.PI * 2,
+        spd: 14 + this.rand() * 10,
         n,
         ph,
       });
     }
     for (let i = 0; i < 2; i++) {
-      const zr = 2000 + Math.random() * 1500;
+      const zr = 2000 + this.rand() * 1500;
       const [zx, zz] = this.findSpawn(0, 0, zr, zr + 1500, zr + 3000);
       const fogFrom = this.fogs.length;
-      const nf = 8 + Math.floor(Math.random() * 5);
+      const nf = 8 + Math.floor(this.rand() * 5);
       for (let j = 0; j < nf; j++) {
-        const a = Math.random() * Math.PI * 2,
-          d = Math.random() * zr * 0.8;
+        const a = this.rand() * Math.PI * 2,
+          d = this.rand() * zr * 0.8;
         const fx = zx + Math.cos(a) * d,
           fz = zz + Math.sin(a) * d;
         this.fogs.push({
           x: fx,
-          y: Math.max(this.height(fx, fz), 0) + 60 + Math.random() * 260,
+          y: Math.max(this.height(fx, fz), 0) + 60 + this.rand() * 260,
           z: fz,
-          r: 400 + Math.random() * 500,
+          r: 400 + this.rand() * 500,
         });
       }
       const deck = this.makeDeck(
         zx,
         zz,
-        1300 + Math.random() * 400,
-        6 + Math.floor(Math.random() * 3),
-        220 + Math.random() * 180,
+        1300 + this.rand() * 400,
+        6 + Math.floor(this.rand() * 3),
+        220 + this.rand() * 180,
         zr * 0.55,
       );
       this.zones.push({ x: zx, z: zz, r: zr, fogFrom, fogCount: nf, drops: [], deck });
     }
     for (let i = 0; i < 2; i++) {
-      const r = 2500 + Math.random() * 2000;
-      const core = 800 + Math.random() * 700;
+      const r = 2500 + this.rand() * 2000;
+      const core = 800 + this.rand() * 700;
       const [sx, sz] = this.findSpawn(0, 0, r, r + 2000, r + 4000);
       const deck = this.makeDeck(
         sx,
         sz,
-        1700 + Math.random() * 400,
-        8 + Math.floor(Math.random() * 4),
-        300 + Math.random() * 250,
+        1700 + this.rand() * 400,
+        8 + Math.floor(this.rand() * 4),
+        300 + this.rand() * 250,
         core * 0.75,
       );
       this.storms.push({ x: sx, z: sz, r, core, drops: [], deck });
@@ -103,13 +119,13 @@ export class Weather {
   ): Cloud {
     const puffs: CloudPuff[] = [];
     for (let j = 0; j < n; j++) {
-      const a = Math.random() * Math.PI * 2,
-        d = Math.sqrt(Math.random()) * spread;
+      const a = this.rand() * Math.PI * 2,
+        d = Math.sqrt(this.rand()) * spread;
       puffs.push({
         dx: Math.cos(a) * d,
-        dy: (Math.random() * 2 - 1) * 40,
+        dy: (this.rand() * 2 - 1) * 40,
         dz: Math.sin(a) * d,
-        r: puffR * (0.7 + Math.random() * 0.6),
+        r: puffR * (0.7 + this.rand() * 0.6),
       });
     }
     return { x, y, z, puffs };
@@ -149,9 +165,9 @@ export class Weather {
       return false;
     };
     for (let ai = 0; ai < 72; ai++) {
-      const a = ((ai + Math.random() * 0.5) / 72) * Math.PI * 2;
+      const a = ((ai + this.rand() * 0.5) / 72) * Math.PI * 2;
       for (let di = 0; di < 4; di++) {
-        const d = dMin + ((di + Math.random()) / 4) * (dMax - dMin);
+        const d = dMin + ((di + this.rand()) / 4) * (dMax - dMin);
         if (consider(cx + Math.cos(a) * d, cz + Math.sin(a) * d)) return best;
       }
     }
@@ -269,6 +285,65 @@ export class Weather {
     return Math.min(1, Math.max(0, h));
   }
 
+  static cellKey(x: number, z: number): number {
+    return Math.floor(x / Weather.CELL) * 8192 + Math.floor(z / Weather.CELL);
+  }
+
+  private evalCell(cell: WeatherCell): void {
+    const [wx, wz] = this.windVec();
+    const px = cell.cx - wx * this.t * 0.3;
+    const pz = cell.cz - wz * this.t * 0.3;
+    const macro = fbm3(px * 0.00012, pz * 0.00012, this.t * 0.0004, 3);
+    const meso = fbm3(px * 0.0006, pz * 0.0006, this.t * 0.002, 4);
+    const micro = fbm3(px * 0.0025, pz * 0.0025, this.t * 0.006, 3);
+    const activity = clamp(macro * 1.35 - 0.35, 0, 1) * (0.45 + 0.55 * meso);
+    cell.cloud = clamp(activity * 1.25 + micro * 0.25 - 0.15, 0, 1);
+    cell.rain = clamp((activity - 0.55) * 2.6, 0, 1);
+    cell.storm = clamp((meso - 0.62) * 3.2 * clamp(macro * 1.4 - 0.2, 0, 1), 0, 1);
+    cell.fog = clamp((0.42 - macro) * 1.8, 0, 1) * clamp(0.7 - activity, 0, 1);
+    cell.turb = clamp((activity - 0.5) * 1.6 + cell.storm * 0.5, 0, 1);
+  }
+
+  private updateCells(plane: Plane): void {
+    this.evalTick++;
+    const pcx = Math.floor(plane.x / Weather.CELL);
+    const pcz = Math.floor(plane.z / Weather.CELL);
+    for (let dz = -5; dz <= 5; dz++) {
+      for (let dx = -5; dx <= 5; dx++) {
+        const gx = pcx + dx,
+          gz = pcz + dz;
+        const key = gx * 8192 + gz;
+        if (this.cells.has(key)) continue;
+        const cell: WeatherCell = {
+          key,
+          cx: gx * Weather.CELL,
+          cz: gz * Weather.CELL,
+          cloud: 0,
+          rain: 0,
+          storm: 0,
+          fog: 0,
+          turb: 0,
+          phase: hash(gx, gz),
+          feature: null,
+          fade: 0,
+          dying: false,
+        };
+        this.cells.set(key, cell);
+        this.evalCell(cell);
+      }
+    }
+    const slot = ((this.evalTick % 30) + 30) % 30;
+    for (const [key, cell] of this.cells) {
+      const gx = Math.round(cell.cx / Weather.CELL);
+      const gz = Math.round(cell.cz / Weather.CELL);
+      if (Math.max(Math.abs(gx - pcx), Math.abs(gz - pcz)) > 7) {
+        this.cells.delete(key);
+        continue;
+      }
+      if (((key % 30) + 30) % 30 === slot) this.evalCell(cell);
+    }
+  }
+
   private buildShadows(): void {
     const circ: number[] = [];
     for (const c of this.clouds)
@@ -292,6 +367,7 @@ export class Weather {
 
   update(dt: number, plane: Plane): void {
     this.t += dt;
+    this.updateCells(plane);
     const [wx, wz] = this.windVec();
     for (const c of this.clouds) {
       c.x += wx * dt;
@@ -361,12 +437,12 @@ export class Weather {
       const fx = f.x - plane.x,
         fz = f.z - plane.z;
       if (fx * fx + fz * fz > 4500 * 4500) {
-        const a2 = Math.random() * Math.PI * 2,
-          d2 = 1500 + Math.random() * 1200;
+        const a2 = this.rand() * Math.PI * 2,
+          d2 = 1500 + this.rand() * 1200;
         f.x = plane.x + Math.cos(a2) * d2;
         f.z = plane.z + Math.sin(a2) * d2;
-        f.y = Math.max(this.height(f.x, f.z), 0) + 150 + Math.random() * 500;
-        f.a = Math.atan2(plane.z - f.z, plane.x - f.x) + (Math.random() - 0.5) * 1.2;
+        f.y = Math.max(this.height(f.x, f.z), 0) + 150 + this.rand() * 500;
+        f.a = Math.atan2(plane.z - f.z, plane.x - f.x) + (this.rand() - 0.5) * 1.2;
       }
     }
   }
@@ -397,8 +473,8 @@ export class Weather {
       const zx = d.x - cx,
         zz = d.z - cz;
       if (d.spd === 0 || zx * zx + zz * zz > outR || d.y < this.height(d.x, d.z)) {
-        const a = Math.random() * Math.PI * 2,
-          rr = Math.sqrt(Math.random()) * box;
+        const a = this.rand() * Math.PI * 2,
+          rr = Math.sqrt(this.rand()) * box;
         let px = plane.x + Math.cos(a) * rr,
           pz = plane.z + Math.sin(a) * rr;
         const dxc = px - cx,
@@ -410,8 +486,8 @@ export class Weather {
         }
         d.x = px;
         d.z = pz;
-        d.y = plane.y + 70 - Math.random() * 130;
-        d.spd = spdMin + Math.random() * (spdMax - spdMin);
+        d.y = plane.y + 70 - this.rand() * 130;
+        d.spd = spdMin + this.rand() * (spdMax - spdMin);
       }
     }
   }
