@@ -88,6 +88,16 @@ describe('GroundHandling touchdown', () => {
     p.vy = -1;
     expect(g.update(p, 0.02, rwy)?.type).toBe('crash');
   });
+
+  test('gear-up contact on the runway crashes', () => {
+    const g = new GroundHandling();
+    const p = new Plane(flat);
+    onRwy(p, 60);
+    p.vy = -1;
+    p.gear = 0;
+    expect(g.update(p, 0.02, rwy)?.type).toBe('crash');
+    expect(g.phase).toBe('crashed');
+  });
 });
 
 describe('GroundHandling on ground', () => {
@@ -138,6 +148,14 @@ describe('GroundHandling on ground', () => {
     p.R = rotateVec(p.R, 0, 0, 0.6, 1);
     p.axes();
     expect(g.update(p, 0.02, rwy)?.type).toBe('crash');
+  });
+
+  test('retracting the gear on the ground crashes', () => {
+    const [g, p] = landed();
+    p.gear = 0;
+    const ev = g.update(p, 0.02, rwy);
+    expect(ev?.type).toBe('crash');
+    expect(g.phase).toBe('crashed');
   });
 
   test('crashed phase is terminal', () => {

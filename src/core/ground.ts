@@ -21,6 +21,7 @@ export const LIFTOFF = 52;
 export const BLOWOVER = 85;
 export const ARRIVE_H = 5;
 export const STRIP_MARGIN_M = 6;
+export const GEAR_CONTACT_MIN = 0.5;
 const TAIL_STRIKE_SINK = 1.5;
 const BOUNCE_RESTITUTION = 0.35;
 const STRUT_GAIN = 0.05;
@@ -52,7 +53,14 @@ export class GroundHandling {
       const speed = plane.v;
       const onStrip = airports.some((a) => onRunway(a, plane.x, plane.z, STRIP_MARGIN_M));
       const tailStrike = plane.pitch > TAIL_STRIKE_PITCH && sink > TAIL_STRIKE_SINK;
-      if (!onStrip || sink > CRASH_SINK || Math.abs(plane.roll) > CRASH_BANK || tailStrike) {
+      const gearDown = plane.gear > GEAR_CONTACT_MIN;
+      if (
+        !onStrip ||
+        !gearDown ||
+        sink > CRASH_SINK ||
+        Math.abs(plane.roll) > CRASH_BANK ||
+        tailStrike
+      ) {
         this.phase = 'crashed';
         return { type: 'crash', sink, speed, arrived: false };
       }
@@ -78,6 +86,10 @@ export class GroundHandling {
       return { type: 'liftoff', sink: 0, speed: plane.v, arrived: false };
     }
     if (Math.abs(plane.roll) > GROUND_BANK) {
+      this.phase = 'crashed';
+      return { type: 'crash', sink: 0, speed: plane.v, arrived: false };
+    }
+    if (plane.gear < GEAR_CONTACT_MIN) {
       this.phase = 'crashed';
       return { type: 'crash', sink: 0, speed: plane.v, arrived: false };
     }
