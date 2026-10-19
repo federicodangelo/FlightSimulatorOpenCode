@@ -4,7 +4,7 @@
 // against the current gen and the pending set, so stale-world or evicted
 // results never reach the GL upload path.
 import type { TerrainState } from '../core/terrain.ts';
-import type { BakedChunk } from './chunks.ts';
+import type { BakedChunk, ChunkCoord } from './chunks.ts';
 import { CHUNK_CELLS, TS } from './mesh/common.ts';
 import type { BakedTrees } from './mesh/terrain.ts';
 
@@ -84,7 +84,7 @@ export class ChunkScheduler {
   private shadowAt: (x: number, z: number) => number;
   private onBaked: (cx: number, cz: number, baked: BakedChunk, trees: BakedTrees) => void;
   private gen = 0;
-  private queue: { cx: number; cz: number }[] = [];
+  private queue: ChunkCoord[] = [];
   private pending = new Map<number, number>();
   private inflight: number[];
 
@@ -125,7 +125,7 @@ export class ChunkScheduler {
   }
 
   // Missing cells arrive near->far from ChunkStore.sync; FIFO keeps that order.
-  public enqueue(missing: Iterable<{ cx: number; cz: number }>): void {
+  public enqueue(missing: ChunkCoord[]): void {
     for (const s of missing) {
       const k = ChunkScheduler.key(s.cx, s.cz);
       if (this.pending.has(k)) continue;
@@ -160,7 +160,7 @@ export class ChunkScheduler {
           best = i;
       }
       if (best < 0) return;
-      const j = this.queue.shift() as { cx: number; cz: number };
+      const j = this.queue.shift() as ChunkCoord;
       const k = ChunkScheduler.key(j.cx, j.cz);
       if (this.pending.get(k) !== this.gen) continue;
       this.inflight[best]++;

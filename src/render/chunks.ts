@@ -30,6 +30,11 @@ export interface BakedChunk {
   maxH: number;
 }
 
+export interface ChunkCoord {
+  cx: number;
+  cz: number;
+}
+
 // Pure (no WebGL): bakes one chunk's 3 LOD meshes on the shared world lattice.
 // Height samples extend one cell beyond the chunk (halo) so border-vertex
 // normals use the same central differences as the neighbor chunk; without the
@@ -171,11 +176,13 @@ export function bakeChunk(
   return { lods, minH, maxH };
 }
 
-export interface ChunkSlot {
-  cx: number;
-  cz: number;
+export type ChunkSlot = ChunkCoord & {
   d2: number;
-}
+};
+
+export type ChunkStoreEntry<V> = ChunkCoord & {
+  value: V;
+};
 
 // Pure (no WebGL) residency core for world-fixed per-chunk caches: signed key
 // packing, wanted-cell disk around a camera, eviction and the near->far
@@ -183,7 +190,7 @@ export interface ChunkSlot {
 // keeps its own lattice but the same key packing.
 export class ChunkStore<V> {
   private cell: number;
-  private map = new Map<number, { cx: number; cz: number; value: V }>();
+  private map = new Map<number, ChunkStoreEntry<V>>();
 
   constructor(cell: number) {
     this.cell = cell;
@@ -205,7 +212,7 @@ export class ChunkStore<V> {
     this.map.set(ChunkStore.key(cx, cz), { cx, cz, value });
   }
 
-  public entries(): IterableIterator<{ cx: number; cz: number; value: V }> {
+  public entries(): IterableIterator<ChunkStoreEntry<V>> {
     return this.map.values();
   }
 
@@ -392,7 +399,7 @@ export class TerrainChunks {
     // Cells inside the LOD_R0 radius bake synchronously on main so no hole can
     // starve under the player; everything else queues on the worker pool.
     const inner2 = LOD_R0 * LOD_R0; //Original LOD_R0 radius, not scaled by view mult
-    const far: { cx: number; cz: number }[] = [];
+    const far: ChunkCoord[] = [];
     for (const s of missing) {
       if (s.d2 <= inner2 && budget > 0) {
         const raw = this.bakeMain(s.cx, s.cz, world);

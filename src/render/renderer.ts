@@ -139,7 +139,7 @@ export class Renderer implements MeshCtx {
     this.sky = new Sky(gl);
     this.water = new Water(gl);
     const nCores = navigator.hardwareConcurrency ?? 4;
-    const pool = createChunkPool(Math.max(1, Math.min(3, nCores - 1)));
+    const pool = createChunkPool(Math.max(1, Math.min(2, nCores - 1)));
     this.chunks = new TerrainChunks(gl, this.terrain, pool);
   }
 
