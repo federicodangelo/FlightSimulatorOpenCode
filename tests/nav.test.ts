@@ -74,11 +74,17 @@ describe('navReadout ILS', () => {
   const a = flatAirport();
 
   test('on the glideslope ahead of the threshold reads zero deviation', () => {
-    const gsAlt = 1000 * Math.tan((3 * Math.PI) / 180);
+    const gsAlt = (1000 + 340) * Math.tan((3 * Math.PI) / 180);
     const r = navReadout(a, 0, gsAlt, -1500, 0);
     expect(r.onIls).toBe(true);
     expect(r.loc).toBeCloseTo(0, 9);
     expect(r.gs).toBeCloseTo(0, 6);
+  });
+
+  test('the glideslope crosses the threshold above ground level', () => {
+    const r = navReadout(a, 0, 340 * Math.tan((3 * Math.PI) / 180), -500, 0);
+    expect(r.gs).toBeCloseTo(0, 6);
+    expect(340 * Math.tan((3 * Math.PI) / 180)).toBeGreaterThan(10);
   });
 
   test('lateral offset saturates the localizer', () => {
