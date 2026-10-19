@@ -4,49 +4,6 @@ SKYDRIFT ROADMAP
 Completed work lives in git history (plan.txt at the parent of each feature
 commit holds the full design notes). Only pending ideas belong here.
 
-CHUNKS IN WORKERS
------------------
-  bakeChunk/bakeTrees cost ~1-3 ms per chunk (460+ height samples plus trees);
-  the boot budget of 12 makes the worst hitch and far bakes + shadow rebakes
-  are pure background work. Chunk building moves to webworkers EXCEPT cells
-  near the player, which keep baking synchronously on main so no holes can
-  starve under the player. Workers need no live world state: transfer the
-  terrain replica {gen, seed, hscale, airports} on boot/reseed (noise is
-  imul-integer based, so worker heights are bit-identical - no border seams),
-  and pre-sample shadowFactor at the exact bake grid points (17*17 = 289
-  floats per chunk on the finest vertex grid; the coarser LOD grids are an
-  exact sublattice of it). GL upload stays on main; ChunkStore stays as-is;
-  missing cells split into near
-  (synchronous main bake) and far (worker pool FIFO), with pending-set
-  tracking and gen/eviction staleness drops so late results are discarded.
-
-  Packaging (verified by spike, Bun 1.4.3): bun build leaves new Worker(
-  new URL(...)) unrewritten and the dev server only serves its hashed page
-  graph, so URL-referenced worker files 404 in BOTH modes. Working pipeline:
-  worker entry (TS) -> "bun build --target browser --format iife" -> text
-  embedded via 'with { type: "text" }' import -> blob-URL classic worker.
-  Generated text lives outside src (tsconfig allowJs+include src) in a
-  gitignored gen/, biome only lints **/*.ts so it stays lint-clean.
-
-  [x] Build: worker packaging pipeline - scripts/build:worker (iife bundle to
-      gen/), gitignore gen/, declare-module shim for the text import, minimal
-      src/render/chunk.worker.ts echo entry, scripts/dev.ts running the worker
-      --watch build next to bun --hot index.html, build script chains worker
-      build before index.html build; verify worker boots in browser dev+prod.
-  [x] Chunks: pure job protocol (ChunkJob/ChunkResult, terrain state, shadow
-      sample arrays) + scheduler core - near/far split, pending set, gen tag,
-      discard on stale gen or evicted cell - tested with a mock worker port.
-  [x] Worker: implement chunk.worker.ts (bakeChunk + bakeTrees from the
-      transferred terrain state and shadow lookups); integration test that
-      runs the real entry through a bun-runtime Worker and asserts results are
-      byte-identical to main-thread bakeChunk/bakeTrees (cross-thread parity).
-  [x] Renderer: wire the pool into TerrainChunks/Game - near cells (d2 <=
-      innerR^2, scales with view mult) bake synchronously on main, far cells
-      and shadow rebakes dispatch to the pool, arrived results upload through
-      the existing GL buffer path; terrain reseed broadcasts new state.
-  [x] Browser verify: no holes near player at boot, fast flight, reseed
-      mid-flight, draw stats unchanged; drop budgets to worker-friendly caps.
-
 BACKLOG
 -------
   (none)
