@@ -27,6 +27,11 @@ export function drawStats(ctx: CanvasRenderingContext2D, game: Game) {
     r.W - 16,
     114,
   );
+  ctx.fillText(
+    `chunks ${r.statChunkRes}  jobs ${r.statChunkQueued}q ${r.statChunkInFlight}if  workers ${r.statWorkers}`,
+    r.W - 16,
+    132,
+  );
   ctx.restore();
 }
 

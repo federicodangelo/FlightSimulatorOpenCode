@@ -77,10 +77,20 @@ export class Renderer implements MeshCtx {
   public statVerts = 0;
   public statTris = 0;
   public statCalls = 0;
+  public statWorkers = 0;
   public drawDistMult = 1;
   public lodOn = true;
   public waterHigh = true;
 
+  public get statChunkRes(): number {
+    return this.gl ? this.chunks.resident : 0;
+  }
+  public get statChunkQueued(): number {
+    return this.gl ? this.chunks.jobsQueued : 0;
+  }
+  public get statChunkInFlight(): number {
+    return this.gl ? this.chunks.jobsInFlight : 0;
+  }
   public get camPos(): Vec3 | null {
     return this.cam.pos;
   }
@@ -140,6 +150,7 @@ export class Renderer implements MeshCtx {
     this.water = new Water(gl);
     const nCores = navigator.hardwareConcurrency ?? 4;
     const pool = createChunkPool(Math.max(1, Math.min(2, nCores - 1)));
+    this.statWorkers = pool.ports.length;
     this.chunks = new TerrainChunks(gl, this.terrain, pool);
   }
 

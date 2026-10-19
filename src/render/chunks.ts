@@ -342,6 +342,16 @@ export class TerrainChunks {
     this.useLod = on;
   }
 
+  public get resident(): number {
+    return this.store.size;
+  }
+  public get jobsQueued(): number {
+    return this.scheduler ? this.scheduler.queued : 0;
+  }
+  public get jobsInFlight(): number {
+    return this.scheduler ? this.scheduler.inFlight : 0;
+  }
+
   private lodOf(d: number): number {
     if (!this.useLod) return 0;
     return d < this.lodR0 ? 0 : d < this.lodR1 ? 1 : 2;
