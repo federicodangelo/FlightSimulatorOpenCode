@@ -36,7 +36,7 @@ CHUNKS IN WORKERS
   [x] Chunks: pure job protocol (ChunkJob/ChunkResult, terrain state, shadow
       sample arrays) + scheduler core - near/far split, pending set, gen tag,
       discard on stale gen or evicted cell - tested with a mock worker port.
-  [ ] Worker: implement chunk.worker.ts (bakeChunk + bakeTrees from the
+  [x] Worker: implement chunk.worker.ts (bakeChunk + bakeTrees from the
       transferred terrain state and shadow lookups); integration test that
       runs the real entry through a bun-runtime Worker and asserts results are
       byte-identical to main-thread bakeChunk/bakeTrees (cross-thread parity).

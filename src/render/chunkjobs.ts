@@ -18,7 +18,9 @@ export interface ChunkJob {
   gen: number;
   cx: number;
   cz: number;
-  shadows: Float32Array;
+  // Float64: shadowAt returns doubles and multiplies vertex colors, so a
+  // float32 grid would break byte-identical parity with a main-thread bake.
+  shadows: Float64Array;
 }
 
 export interface ChunkResult {
@@ -44,8 +46,8 @@ export function bakeShadowSamples(
   x0: number,
   z0: number,
   shadowAt: (x: number, z: number) => number,
-): Float32Array {
-  const out = new Float32Array(SHADOW_SAMPLES);
+): Float64Array {
+  const out = new Float64Array(SHADOW_SAMPLES);
   let o = 0;
   for (let a = 0; a < SHADOW_SIDE; a++) {
     const x = x0 + a * TS;
@@ -59,7 +61,7 @@ export function bakeShadowSamples(
 export function makeShadowSampler(
   x0: number,
   z0: number,
-  shadows: Float32Array,
+  shadows: Float64Array,
 ): (x: number, z: number) => number {
   return (x: number, z: number): number => {
     const a = Math.round((x - x0) / TS);
