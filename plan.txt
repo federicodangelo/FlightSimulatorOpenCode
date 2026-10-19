@@ -18,7 +18,7 @@ TREES ON CHUNKS
   drawn from per-chunk STATIC VBOs through the main program (same as today's
   opaque pass, flat colors, fog handled by FS_MAIN).
 
-  [ ] Chunks: extract pure ChunkStore (key packing, wanted disk around camera,
+  [x] Chunks: extract pure ChunkStore (key packing, wanted disk around camera,
       evict callback, missing sorted near->far) from TerrainChunks.update;
       tests for keys, wanted disk, eviction, no-missing resync.
   [ ] Mesh: pure bakeTrees(x0, z0, terrain) in mesh/terrain.ts replacing

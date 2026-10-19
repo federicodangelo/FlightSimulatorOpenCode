@@ -167,6 +167,80 @@ export function bakeChunk(
   return { lods, minH, maxH };
 }
 
+export interface ChunkSlot {
+  cx: number;
+  cz: number;
+  d2: number;
+}
+
+// Pure (no WebGL) residency core for world-fixed per-chunk caches: signed key
+// packing, wanted-cell disk around a camera, eviction and the near->far
+// missing queue. Terrain chunks (and their tree payloads) use this; water
+// keeps its own lattice but the same key packing.
+export class ChunkStore<V> {
+  private cell: number;
+  private map = new Map<number, { cx: number; cz: number; value: V }>();
+
+  constructor(cell: number) {
+    this.cell = cell;
+  }
+
+  public static key(cx: number, cz: number): number {
+    return (cx + 512) * 1024 + (cz + 512);
+  }
+
+  public get size(): number {
+    return this.map.size;
+  }
+
+  public get(cx: number, cz: number): V | undefined {
+    return this.map.get(ChunkStore.key(cx, cz))?.value;
+  }
+
+  public set(cx: number, cz: number, value: V): void {
+    this.map.set(ChunkStore.key(cx, cz), { cx, cz, value });
+  }
+
+  public entries(): IterableIterator<{ cx: number; cz: number; value: V }> {
+    return this.map.values();
+  }
+
+  public clear(): void {
+    this.map.clear();
+  }
+
+  // Cells wanted within resR of the camera but not resident, sorted near->far;
+  // resident cells outside the disk are dropped and passed to onEvict (GL
+  // buffer release lives with the value owner).
+  public sync(camX: number, camZ: number, resR: number, onEvict: (value: V) => void): ChunkSlot[] {
+    const cell = this.cell;
+    const span = Math.ceil(resR / cell);
+    const ccx = Math.floor(camX / cell);
+    const ccz = Math.floor(camZ / cell);
+    const want = new Set<number>();
+    const missing: ChunkSlot[] = [];
+    for (let cx = ccx - span; cx <= ccx + span; cx++) {
+      for (let cz = ccz - span; cz <= ccz + span; cz++) {
+        const dx = (cx + 0.5) * cell - camX;
+        const dz = (cz + 0.5) * cell - camZ;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > resR * resR) continue;
+        const k = ChunkStore.key(cx, cz);
+        want.add(k);
+        if (!this.map.has(k)) missing.push({ cx, cz, d2 });
+      }
+    }
+    for (const [k, e] of this.map) {
+      if (!want.has(k)) {
+        onEvict(e.value);
+        this.map.delete(k);
+      }
+    }
+    missing.sort((a, b) => a.d2 - b.d2);
+    return missing;
+  }
+}
+
 interface LodMesh {
   vbo: WebGLBuffer;
   ibo: WebGLBuffer;
@@ -191,7 +265,7 @@ export interface TerrainDraw {
 export class TerrainChunks {
   private gl: WebGLRenderingContext;
   private terrain: TerrainField;
-  private map = new Map<number, Chunk>();
+  private store = new ChunkStore<Chunk>(CHUNK_CELL);
   private gen: number;
   private rebake = 0;
   private lodR0 = LOD_R0;
@@ -205,10 +279,6 @@ export class TerrainChunks {
     this.gl = gl;
     this.terrain = terrain;
     this.gen = terrain.gen;
-  }
-
-  private static key(cx: number, cz: number): number {
-    return (cx + 512) * 1024 + (cz + 512);
   }
 
   public setViewScale(mult: number): void {
@@ -229,8 +299,8 @@ export class TerrainChunks {
   }
 
   public clear(): void {
-    for (const ch of this.map.values()) this.release(ch);
-    this.map.clear();
+    for (const e of this.store.entries()) this.release(e.value);
+    this.store.clear();
     this.rebake = 0;
   }
 
@@ -247,46 +317,24 @@ export class TerrainChunks {
       this.clear();
       this.gen = this.terrain.gen;
     }
-    const span = Math.ceil(this.resR / CHUNK_CELL);
-    const ccx = Math.floor(cam[0] / CHUNK_CELL);
-    const ccz = Math.floor(cam[2] / CHUNK_CELL);
-    const want = new Set<number>();
-    const missing: { cx: number; cz: number; d2: number }[] = [];
-    for (let cx = ccx - span; cx <= ccx + span; cx++) {
-      for (let cz = ccz - span; cz <= ccz + span; cz++) {
-        const dx = (cx + 0.5) * CHUNK_CELL - cam[0];
-        const dz = (cz + 0.5) * CHUNK_CELL - cam[2];
-        const d2 = dx * dx + dz * dz;
-        if (d2 > this.resR * this.resR) continue;
-        const k = TerrainChunks.key(cx, cz);
-        want.add(k);
-        if (!this.map.has(k)) missing.push({ cx, cz, d2 });
-      }
-    }
-    for (const [k, ch] of this.map) {
-      if (!want.has(k)) {
-        this.release(ch);
-        this.map.delete(k);
-      }
-    }
-    missing.sort((a, b) => a.d2 - b.d2);
-    let budget = this.map.size === 0 ? this.bootBudget : this.bakeBudget;
+    const missing = this.store.sync(cam[0], cam[2], this.resR, (ch) => this.release(ch));
+    let budget = this.store.size === 0 ? this.bootBudget : this.bakeBudget;
     while (missing.length > 0 && budget > 0) {
-      const r = missing.shift() as { cx: number; cz: number; d2: number };
+      const r = missing.shift() as ChunkSlot;
       const built = this.build(r.cx, r.cz, world);
-      this.map.set(TerrainChunks.key(r.cx, r.cz), { cx: r.cx, cz: r.cz, ...built });
+      this.store.set(r.cx, r.cz, { cx: r.cx, cz: r.cz, ...built });
       budget--;
     }
-    if (this.map.size > 0 && budget > 0) {
-      this.rebake = (this.rebake + 1) % this.map.size;
+    if (this.store.size > 0 && budget > 0) {
+      this.rebake = (this.rebake + 1) % this.store.size;
       let i = 0;
-      for (const ch of this.map.values()) {
+      for (const e of this.store.entries()) {
         if (i++ !== this.rebake) continue;
-        const built = this.build(ch.cx, ch.cz, world);
-        this.release(ch);
-        ch.lods = built.lods;
-        ch.minH = built.minH;
-        ch.maxH = built.maxH;
+        const built = this.build(e.cx, e.cz, world);
+        this.release(e.value);
+        e.value.lods = built.lods;
+        e.value.minH = built.minH;
+        e.value.maxH = built.maxH;
         break;
       }
     }
@@ -294,7 +342,8 @@ export class TerrainChunks {
 
   public visibleFor(cam: Vec3, pl: Float32Array): TerrainDraw[] {
     const out: TerrainDraw[] = [];
-    for (const ch of this.map.values()) {
+    for (const e of this.store.entries()) {
+      const ch = e.value;
       const x0 = ch.cx * CHUNK_CELL;
       const z0 = ch.cz * CHUNK_CELL;
       const dx = x0 + CHUNK_CELL / 2 - cam[0];
