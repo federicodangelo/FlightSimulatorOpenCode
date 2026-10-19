@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { TerrainField, TerrainFieldFbm } from '../src/core/terrain.ts';
+import { TerrainField, TerrainFieldFbm, type TerrainState } from '../src/core/terrain.ts';
 import { CHUNK_CELL } from '../src/render/chunks.ts';
 import { bakeTrees } from '../src/render/mesh/terrain.ts';
 import { lcg } from './renderhelpers.ts';
@@ -29,6 +29,16 @@ class FlatField extends TerrainField {
 
   public treeSeed(): number {
     return this.seed;
+  }
+
+  public bakeState(): TerrainState {
+    return {
+      gen: this.gen,
+      seed: this.seed,
+      hscale: 1,
+      treeSeed: this.seed,
+      airports: this.airports,
+    };
   }
 }
 

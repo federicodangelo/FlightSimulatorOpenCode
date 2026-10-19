@@ -13,9 +13,10 @@ CHUNKS IN WORKERS
   starve under the player. Workers need no live world state: transfer the
   terrain replica {gen, seed, hscale, airports} on boot/reseed (noise is
   imul-integer based, so worker heights are bit-identical - no border seams),
-  and pre-sample shadowFactor at the exact bake grid points (18*18 + 10*10 +
-  6*6 = 460 floats per chunk) instead of mirroring the weather sim. GL upload
-  stays on main; ChunkStore stays as-is; missing cells split into near
+  and pre-sample shadowFactor at the exact bake grid points (17*17 = 289
+  floats per chunk on the finest vertex grid; the coarser LOD grids are an
+  exact sublattice of it). GL upload stays on main; ChunkStore stays as-is;
+  missing cells split into near
   (synchronous main bake) and far (worker pool FIFO), with pending-set
   tracking and gen/eviction staleness drops so late results are discarded.
 
@@ -32,7 +33,7 @@ CHUNKS IN WORKERS
       src/render/chunk.worker.ts echo entry, scripts/dev.ts running the worker
       --watch build next to bun --hot index.html, build script chains worker
       build before index.html build; verify worker boots in browser dev+prod.
-  [ ] Chunks: pure job protocol (ChunkJob/ChunkResult, terrain state, shadow
+  [x] Chunks: pure job protocol (ChunkJob/ChunkResult, terrain state, shadow
       sample arrays) + scheduler core - near/far split, pending set, gen tag,
       discard on stale gen or evicted cell - tested with a mock worker port.
   [ ] Worker: implement chunk.worker.ts (bakeChunk + bakeTrees from the

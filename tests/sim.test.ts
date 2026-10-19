@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { LIFTOFF, RIDE_H } from '../src/core/ground.ts';
 import { Simulation } from '../src/core/sim.ts';
-import { TerrainField, TerrainFieldFbm } from '../src/core/terrain.ts';
+import { TerrainField, TerrainFieldFbm, type TerrainState } from '../src/core/terrain.ts';
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
@@ -81,6 +81,10 @@ class FlatTerrain extends TerrainField {
 
   treeSeed(): number {
     return 0;
+  }
+
+  bakeState(): TerrainState {
+    return { gen: this.gen, seed: 0, hscale: 1, treeSeed: 0, airports: this.airports };
   }
 }
 

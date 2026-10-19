@@ -38,6 +38,17 @@ export function waterShallow(): Vec3 {
   return [58, 132, 178];
 }
 
+// Plain-data snapshot of everything needed to rebuild a bit-identical height
+// replica off-thread (workers); noise is imul-integer based, so a replica
+// produces the exact same heights for the same (x, z).
+export interface TerrainState {
+  gen: number;
+  seed: number;
+  hscale: number;
+  treeSeed: number;
+  airports: Airport[];
+}
+
 export abstract class TerrainField {
   public airports: Airport[] = [];
   public gen = 0;
@@ -46,6 +57,7 @@ export abstract class TerrainField {
   public abstract height(x: number, z: number): number;
   public abstract reseed(rand?: () => number): void;
   public abstract treeSeed(): number;
+  public abstract bakeState(): TerrainState;
 }
 
 export class TerrainFieldFbm extends TerrainField {
@@ -87,5 +99,27 @@ export class TerrainFieldFbm extends TerrainField {
 
   public height(x: number, z: number): number {
     return flattenHeight(this.airports, x, z, this.heightRaw(x, z));
+  }
+
+  public bakeState(): TerrainState {
+    return {
+      gen: this.gen,
+      seed: this.seed,
+      hscale: this.hscale,
+      treeSeed: this.treeSeed(),
+      airports: this.airports,
+    };
+  }
+
+  // Rebuilds a worker-side replica: the throwaway constructor rand is
+  // deterministic and every stateful field is then overwritten verbatim, so
+  // heights and tree placement match the main-thread field bit-for-bit.
+  public static fromState(st: TerrainState): TerrainFieldFbm {
+    const f = new TerrainFieldFbm(() => 0.5);
+    f.seed = st.seed;
+    f.hscale = st.hscale;
+    f.airports = st.airports;
+    f.gen = st.gen;
+    return f;
   }
 }
