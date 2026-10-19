@@ -125,6 +125,32 @@ export function quadVisible(
   return true;
 }
 
+export function aBoxVisible(
+  pl: Float32Array,
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+): boolean {
+  for (let i = 0; i < 6; i++) {
+    const a = pl[i * 4],
+      b = pl[i * 4 + 1],
+      c = pl[i * 4 + 2],
+      d = pl[i * 4 + 3];
+    let allOut = true;
+    for (let cn = 0; cn < 8 && allOut; cn++) {
+      const x = cn & 1 ? x1 : x0,
+        y = cn & 2 ? y1 : y0,
+        z = cn & 4 ? z1 : z0;
+      if (a * x + b * y + c * z + d >= 0) allOut = false;
+    }
+    if (allOut) return false;
+  }
+  return true;
+}
+
 export interface MeshCtx {
   pushV(
     d: Float32Array,

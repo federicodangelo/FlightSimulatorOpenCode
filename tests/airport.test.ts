@@ -172,6 +172,15 @@ describe('TerrainFieldFbm airport integration', () => {
     const g = new TerrainFieldFbm(lcg(1234));
     expect(f.airports).toEqual(g.airports);
   });
+
+  test('gen starts at 0 and increments on every reseed', () => {
+    const f = new TerrainFieldFbm(lcg(9));
+    expect(f.gen).toBe(0);
+    f.reseed(lcg(1));
+    expect(f.gen).toBe(1);
+    f.reseed(lcg(2));
+    expect(f.gen).toBe(2);
+  });
 });
 
 describe('ring spawning avoids airports', () => {

@@ -40,6 +40,7 @@ export function waterShallow(): Vec3 {
 
 export abstract class TerrainField {
   public airports: Airport[] = [];
+  public gen = 0;
 
   public abstract heightRaw(x: number, z: number): number;
   public abstract height(x: number, z: number): number;
@@ -59,6 +60,7 @@ export class TerrainFieldFbm extends TerrainField {
   }
 
   public reseed(rand: () => number = Math.random): void {
+    this.gen++;
     this.seed = (rand() * 0x7fffffff) | 0;
     this.hscale = 0.9 + rand() * 0.3;
     this.airports = placeAirports((x, z) => this.heightRaw(x, z), rand);

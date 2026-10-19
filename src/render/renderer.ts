@@ -3,6 +3,7 @@ import type { Plane } from '../core/plane.ts';
 import type { TerrainField } from '../core/terrain.ts';
 import type { Vec2, Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
+import { TerrainChunks, type TerrainDraw } from './chunks.ts';
 import { DebrisSystem } from './debris.ts';
 import { Env } from './env.ts';
 import { type MainProg, makeMainProg, makeSprProg, makeTexture, type SprProg } from './gl.ts';
@@ -28,7 +29,7 @@ import {
   buildRainDecks,
   buildStormDecks,
 } from './mesh/sprites.ts';
-import { buildTerrain, buildTrees } from './mesh/terrain.ts';
+import { buildTrees } from './mesh/terrain.ts';
 import { ParticleSystem } from './particles.ts';
 import { FS_MAIN, FS_SPR, VS_MAIN, VS_SPR } from './shaders.ts';
 import { Sky } from './sky.ts';
@@ -56,14 +57,13 @@ export class Renderer implements MeshCtx {
   private spr!: SpritePass;
   private bufOpaque!: WebGLBuffer;
   private bufBlend!: WebGLBuffer;
-  private bufIdx!: WebGLBuffer;
   private opaqueData!: Float32Array;
   private blendData!: Float32Array;
-  private idxData!: Uint16Array;
   private texPuff!: WebGLTexture;
   private texFire!: WebGLTexture;
   private sky!: Sky;
   private water!: Water;
+  private chunks!: TerrainChunks;
   public statVerts = 0;
   public statTris = 0;
   public statCalls = 0;
@@ -116,16 +116,15 @@ export class Renderer implements MeshCtx {
 
     this.bufOpaque = gl.createBuffer()!;
     this.bufBlend = gl.createBuffer()!;
-    this.bufIdx = gl.createBuffer()!;
 
     this.opaqueData = new Float32Array(70000 * 7);
     this.blendData = new Float32Array(10000 * 7);
-    this.idxData = new Uint16Array(130000);
 
     this.texPuff = makeTexture(gl, makePuffSprites()[0]);
     this.texFire = makeTexture(gl, makeFireSprite());
     this.sky = new Sky(gl);
     this.water = new Water(gl);
+    this.chunks = new TerrainChunks(gl, this.terrain);
   }
 
   private resize() {
@@ -268,9 +267,8 @@ export class Renderer implements MeshCtx {
     let o = 0;
     const od = this.opaqueData;
     const pl = frustumPlanes(view, proj);
-    let k = 0;
-    [o, k] = buildTerrain(this, world, plane, this.terrain, pl, od, o, this.idxData, k);
-    const indexed = o / 7;
+    this.chunks.update(cam, world, this.env);
+    const terr = this.drawTerrain(this.chunks.visibleFor(cam, pl), view, proj);
     o = buildTrees(this, plane, cam, this.terrain, od, o);
     o = buildAirports(this, this.terrain, cam, od, o);
     o = buildBirds(this, world, plane, time, od, o);
@@ -286,9 +284,7 @@ export class Renderer implements MeshCtx {
     } else {
       o = buildDebris(this, this.debris.list, od, o);
     }
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufIdx);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.idxData.subarray(0, k), gl.STREAM_DRAW);
-    this.drawMain(view, proj, this.bufOpaque, od, o / 7, k, indexed);
+    this.drawMain(view, proj, this.bufOpaque, od, o / 7);
 
     const [wVerts, wTris] = this.water.draw(
       this,
@@ -312,7 +308,7 @@ export class Renderer implements MeshCtx {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    this.drawMain(view, proj, this.bufBlend, bd, b / 7, 0, 0);
+    this.drawMain(view, proj, this.bufBlend, bd, b / 7);
 
     this.ps.update(dt, this.wind);
     this.debris.update(dt, (x, z) => this.terrain.height(x, z));
@@ -344,14 +340,42 @@ export class Renderer implements MeshCtx {
 
     const sprVerts = sprFireEnd / 6;
     let calls = 0;
-    if (k) calls++;
-    if (o / 7 > indexed) calls++;
+    if (o) calls++;
     if (wTris) calls++;
     if (b) calls++;
     calls += sprCalls;
-    this.statVerts = o / 7 + wVerts + b / 7 + sprVerts;
-    this.statTris = k / 3 + (o / 7 - indexed) / 3 + wTris + b / 21 + (sprVerts * 2) / 3;
-    this.statCalls = calls;
+    this.statVerts = terr.verts + o / 7 + wVerts + b / 7 + sprVerts;
+    this.statTris = terr.tris + o / 21 + wTris + b / 21 + (sprVerts * 2) / 3;
+    this.statCalls = terr.calls + calls;
+  }
+
+  private drawTerrain(
+    draws: TerrainDraw[],
+    view: Float32Array,
+    proj: Float32Array,
+  ): { verts: number; tris: number; calls: number } {
+    const out = { verts: 0, tris: 0, calls: 0 };
+    if (!draws.length || !this.gl) return out;
+    const gl = this.gl;
+    const m = this.main;
+    gl.useProgram(m.prog);
+    gl.uniformMatrix4fv(m.uView, false, view);
+    gl.uniformMatrix4fv(m.uProj, false, proj);
+    gl.uniform3f(m.uFog, this.env.FOG[0], this.env.FOG[1], this.env.FOG[2]);
+    gl.enableVertexAttribArray(m.aPos);
+    gl.enableVertexAttribArray(m.aCol);
+    for (const d of draws) {
+      const l = d.chunk.lods[d.lod];
+      gl.bindBuffer(gl.ARRAY_BUFFER, l.vbo);
+      gl.vertexAttribPointer(m.aPos, 3, gl.FLOAT, false, 28, 0);
+      gl.vertexAttribPointer(m.aCol, 4, gl.FLOAT, false, 28, 12);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, l.ibo);
+      gl.drawElements(gl.TRIANGLES, l.nTris * 3, gl.UNSIGNED_SHORT, 0);
+      out.verts += l.nVerts;
+      out.tris += l.nTris;
+      out.calls++;
+    }
+    return out;
   }
 
   private drawMain(
@@ -360,10 +384,8 @@ export class Renderer implements MeshCtx {
     buf: WebGLBuffer,
     data: Float32Array,
     count: number,
-    idxCount: number,
-    indexedVerts: number,
   ) {
-    if (!count && !idxCount) return;
+    if (!count) return;
     const gl = this.gl!;
     gl.useProgram(this.main.prog);
     gl.uniformMatrix4fv(this.main.uView, false, view);
@@ -375,10 +397,6 @@ export class Renderer implements MeshCtx {
     gl.vertexAttribPointer(this.main.aPos, 3, gl.FLOAT, false, 28, 0);
     gl.enableVertexAttribArray(this.main.aCol);
     gl.vertexAttribPointer(this.main.aCol, 4, gl.FLOAT, false, 28, 12);
-    if (idxCount) {
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufIdx);
-      gl.drawElements(gl.TRIANGLES, idxCount, gl.UNSIGNED_SHORT, 0);
-    }
-    if (count > indexedVerts) gl.drawArrays(gl.TRIANGLES, indexedVerts, count - indexedVerts);
+    gl.drawArrays(gl.TRIANGLES, 0, count);
   }
 }

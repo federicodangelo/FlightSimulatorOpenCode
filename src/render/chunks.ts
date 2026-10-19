@@ -1,0 +1,265 @@
+import { dot, norm } from '../core/noise.ts';
+import type { TerrainField } from '../core/terrain.ts';
+import { terrainColor } from '../core/terrain.ts';
+import type { Vec3 } from '../core/types.ts';
+import type { World } from '../core/world.ts';
+import type { Env } from './env.ts';
+import { aBoxVisible, shadowFactor, TS, VIEW } from './mesh/common.ts';
+
+export const CHUNK_CELL = TS * 16;
+const LOD_COUNT = 3;
+const LOD_R = [1400, 3080, VIEW];
+const RES_R = VIEW + CHUNK_CELL;
+const BAKE_BUDGET = 2;
+const BOOT_BUDGET = 12;
+const H_PAD = 600;
+
+interface LodMesh {
+  vbo: WebGLBuffer;
+  ibo: WebGLBuffer;
+  nVerts: number;
+  nTris: number;
+}
+
+export interface Chunk {
+  cx: number;
+  cz: number;
+  lods: LodMesh[];
+  minH: number;
+  maxH: number;
+}
+
+export interface TerrainDraw {
+  chunk: Chunk;
+  lod: number;
+  d2: number;
+}
+
+export class TerrainChunks {
+  private gl: WebGLRenderingContext;
+  private terrain: TerrainField;
+  private map = new Map<number, Chunk>();
+  private gen: number;
+  private rebake = 0;
+
+  constructor(gl: WebGLRenderingContext, terrain: TerrainField) {
+    this.gl = gl;
+    this.terrain = terrain;
+    this.gen = terrain.gen;
+  }
+
+  private static key(cx: number, cz: number): number {
+    return (cx + 512) * 1024 + (cz + 512);
+  }
+
+  private static lodOf(d: number): number {
+    return d < LOD_R[0] ? 0 : d < LOD_R[1] ? 1 : 2;
+  }
+
+  public clear(): void {
+    for (const ch of this.map.values()) this.release(ch);
+    this.map.clear();
+    this.rebake = 0;
+  }
+
+  private release(ch: Chunk): void {
+    const gl = this.gl;
+    for (const l of ch.lods) {
+      gl.deleteBuffer(l.vbo);
+      gl.deleteBuffer(l.ibo);
+    }
+  }
+
+  public update(cam: Vec3, world: World, env: Env): void {
+    if (this.terrain.gen !== this.gen) {
+      this.clear();
+      this.gen = this.terrain.gen;
+    }
+    const span = Math.ceil(RES_R / CHUNK_CELL);
+    const ccx = Math.floor(cam[0] / CHUNK_CELL);
+    const ccz = Math.floor(cam[2] / CHUNK_CELL);
+    const want = new Set<number>();
+    const missing: { cx: number; cz: number; d2: number }[] = [];
+    for (let cx = ccx - span; cx <= ccx + span; cx++) {
+      for (let cz = ccz - span; cz <= ccz + span; cz++) {
+        const dx = (cx + 0.5) * CHUNK_CELL - cam[0];
+        const dz = (cz + 0.5) * CHUNK_CELL - cam[2];
+        const d2 = dx * dx + dz * dz;
+        if (d2 > RES_R * RES_R) continue;
+        const k = TerrainChunks.key(cx, cz);
+        want.add(k);
+        if (!this.map.has(k)) missing.push({ cx, cz, d2 });
+      }
+    }
+    for (const [k, ch] of this.map) {
+      if (!want.has(k)) {
+        this.release(ch);
+        this.map.delete(k);
+      }
+    }
+    missing.sort((a, b) => a.d2 - b.d2);
+    let budget = this.map.size === 0 ? BOOT_BUDGET : BAKE_BUDGET;
+    while (missing.length > 0 && budget > 0) {
+      const r = missing.shift() as { cx: number; cz: number; d2: number };
+      const built = this.build(r.cx, r.cz, world, env);
+      this.map.set(TerrainChunks.key(r.cx, r.cz), { cx: r.cx, cz: r.cz, ...built });
+      budget--;
+    }
+    if (this.map.size > 0 && budget > 0) {
+      this.rebake = (this.rebake + 1) % this.map.size;
+      let i = 0;
+      for (const ch of this.map.values()) {
+        if (i++ !== this.rebake) continue;
+        const built = this.build(ch.cx, ch.cz, world, env);
+        this.release(ch);
+        ch.lods = built.lods;
+        ch.minH = built.minH;
+        ch.maxH = built.maxH;
+        break;
+      }
+    }
+  }
+
+  public visibleFor(cam: Vec3, pl: Float32Array): TerrainDraw[] {
+    const out: TerrainDraw[] = [];
+    for (const ch of this.map.values()) {
+      const x0 = ch.cx * CHUNK_CELL;
+      const z0 = ch.cz * CHUNK_CELL;
+      const dx = x0 + CHUNK_CELL / 2 - cam[0];
+      const dz = z0 + CHUNK_CELL / 2 - cam[2];
+      const lod = TerrainChunks.lodOf(Math.hypot(dx, dz));
+      if (
+        !aBoxVisible(pl, x0, ch.minH - H_PAD, z0, x0 + CHUNK_CELL, ch.maxH + H_PAD, z0 + CHUNK_CELL)
+      )
+        continue;
+      out.push({ chunk: ch, lod, d2: dx * dx + dz * dz });
+    }
+    out.sort((a, b) => b.d2 - a.d2);
+    return out;
+  }
+
+  private build(
+    cx: number,
+    cz: number,
+    world: World,
+    env: Env,
+  ): { lods: LodMesh[]; minH: number; maxH: number } {
+    const gl = this.gl;
+    const x0 = cx * CHUNK_CELL;
+    const z0 = cz * CHUNK_CELL;
+    let minH = Infinity;
+    let maxH = -Infinity;
+    const lods: LodMesh[] = [];
+    for (let lod = 0; lod < LOD_COUNT; lod++) {
+      const n = 16 >> lod;
+      const step = TS << lod;
+      const s = n + 1;
+      const h = new Float32Array(s * s);
+      for (let a = 0; a < s; a++) {
+        for (let b = 0; b < s; b++) {
+          const hv = this.terrain.height(x0 + a * step, z0 + b * step);
+          h[a * s + b] = hv;
+          if (hv < minH) minH = hv;
+          if (hv > maxH) maxH = hv;
+        }
+      }
+      const nv = s * s + 4 * s;
+      const verts = new Float32Array(nv * 7);
+      let o = 0;
+      const push = (x: number, y: number, z: number, cr: number, cg: number, cb: number): void => {
+        verts[o++] = x;
+        verts[o++] = y;
+        verts[o++] = z;
+        verts[o++] = cr;
+        verts[o++] = cg;
+        verts[o++] = cb;
+        verts[o++] = 1;
+      };
+      const color = new Float32Array(s * s * 3);
+      for (let a = 0; a < s; a++) {
+        const aL = a > 0 ? a - 1 : 0;
+        const aR = a < s - 1 ? a + 1 : s - 1;
+        const dx = (aR - aL) * step * 0.5;
+        for (let b = 0; b < s; b++) {
+          const bB = b > 0 ? b - 1 : 0;
+          const bF = b < s - 1 ? b + 1 : s - 1;
+          const dz = (bF - bB) * step * 0.5;
+          const x = x0 + a * step;
+          const z = z0 + b * step;
+          const hv = h[a * s + b];
+          const nrm = norm([
+            -(h[aR * s + b] - h[aL * s + b]) / dx,
+            1,
+            -(h[a * s + bF] - h[a * s + bB]) / dz,
+          ]);
+          const shade = env.AMB + (1 - env.AMB) * Math.max(0, dot(nrm, env.L));
+          const col = terrainColor(hv, shade, x, z, 1 - nrm[1]);
+          const sh = shadowFactor(world, x, z) / 255;
+          const ci = (a * s + b) * 3;
+          color[ci] = col[0] * sh;
+          color[ci + 1] = col[1] * sh;
+          color[ci + 2] = col[2] * sh;
+          push(x, hv, z, color[ci], color[ci + 1], color[ci + 2]);
+        }
+      }
+      for (let e = 0; e < 4; e++) {
+        for (let i = 0; i < s; i++) {
+          const a = e === 0 ? 0 : e === 1 ? n : i;
+          const b = e === 2 ? 0 : e === 3 ? n : i;
+          const ci = (a * s + b) * 3;
+          push(
+            x0 + a * step,
+            h[a * s + b] - step,
+            z0 + b * step,
+            color[ci],
+            color[ci + 1],
+            color[ci + 2],
+          );
+        }
+      }
+      const idx = new Uint16Array(n * n * 6 + 4 * n * 6);
+      let k = 0;
+      for (let a = 0; a < n; a++) {
+        for (let b = 0; b < n; b++) {
+          const v00 = a * s + b;
+          const v10 = (a + 1) * s + b;
+          const v11 = (a + 1) * s + b + 1;
+          const v01 = a * s + b + 1;
+          idx[k++] = v00;
+          idx[k++] = v10;
+          idx[k++] = v11;
+          idx[k++] = v00;
+          idx[k++] = v11;
+          idx[k++] = v01;
+        }
+      }
+      const ring = s * s;
+      for (let e = 0; e < 4; e++) {
+        for (let i = 0; i < n; i++) {
+          const a0 = e === 0 ? 0 : e === 1 ? n : i;
+          const a1 = e === 0 ? 0 : e === 1 ? n : i + 1;
+          const b0 = e === 2 ? 0 : e === 3 ? n : i;
+          const b1 = e === 2 ? 0 : e === 3 ? n : i + 1;
+          const v0 = a0 * s + b0;
+          const v1 = a1 * s + b1;
+          const r0 = ring + e * s + i;
+          const r1 = ring + e * s + i + 1;
+          idx[k++] = v0;
+          idx[k++] = v1;
+          idx[k++] = r1;
+          idx[k++] = v0;
+          idx[k++] = r1;
+          idx[k++] = r0;
+        }
+      }
+      const vbo = gl.createBuffer()!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+      const ibo = gl.createBuffer()!;
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+      lods.push({ vbo, ibo, nVerts: nv, nTris: k / 3 });
+    }
+    return { lods, minH, maxH };
+  }
+}

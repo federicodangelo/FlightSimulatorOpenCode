@@ -100,12 +100,19 @@ Design
 
 Implementation order (one commit each, verify CI between each)
 --------------------------------------------------------------
-  [ ] 1. Chunks skeleton: chunks.ts (map, desired-set, budget, release),
+  [x] 1. Chunks skeleton: chunks.ts (map, desired-set, budget, release),
          aBoxVisible in common.ts, per-chunk static buffers + bake with the
          CURRENT baked-color format (shading frozen per bake), wire renderer
          to draw chunks instead of buildTerrain. Skirts included from the
          start (seams are obvious otherwise). Re-bake cadence round-robin for
          L0/L1 shadowFactor freshness.
+         DONE: single 1120 m cell lattice with 3 pre-baked LODs per chunk
+         (16/8/4 subdivisions) so LOD swaps are free and cannot overlap/hole;
+         lod picked by chunk-center distance vs LOD_R (hysteresis skipped —
+         swaps are just buffer swaps); terrain.reseed bumps TerrainField.gen
+         (core, tested) so chunks auto-invalidate on new worlds; boot bake is
+         12 chunks then 2/frame + 1 round-robin weather re-bake/frame;
+         idxData/bufIdx + drawMain indexed path removed early (tsc flagged).
   [ ] 2. Vertex relight: pack normals in vertex data, oct-decode + Lambert in
          vertex shader with env uniforms, stop baking sun shading in the
          builder. Verify day/night transitions (dusk/dawn HUD test flights).
