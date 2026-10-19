@@ -99,13 +99,13 @@ W.3 WEATHER: features spawn/despawn from cells
 ====================================================================
 W.4 WEATHER: field-driven queries (humidity, turbulence, wind)
 ====================================================================
-[ ] W.4.1 humidity(x, z, y): base = 0.15 + 0.85 * bilinear blend of
+[x] W.4.1 humidity(x, z, y): base = 0.15 + 0.85 * bilinear blend of
     cell rain/cloud scalars (interpolate between cell centers for
     smoothness) + existing feature bonus + altitude term (y > 1500).
     Contrails (fx.ts) become field-driven automatically.
-[ ] W.4.2 Turbulence in sim.ts:203-209: severity uses cell.turb
+[x] W.4.2 Turbulence in sim.ts:203-209: severity uses cell.turb
     instead of hardcoded 2.4/0.9 (storm core still multiplies up).
-[ ] W.4.3 Wind: keep global windDir/windSpd; steer with macro:
+[x] W.4.3 Wind: keep global windDir/windSpd; steer with macro:
     windDir = baseDir + (macro - 0.5)*0.8 (slowly evolving global
     direction). Optional gusts: finite-difference gradient of micro
     field for local direction perturbation fed to turbulence.
@@ -156,6 +156,14 @@ COMMIT / WORKFLOW NOTES
   imports from render/platform/ui.
 
 PROGRESS
+- W.4 done: humidity = 0.15 + 0.85*min(1, rainB*0.85 + cloudB*0.4) + altitude term + zone bonus
+  (now scaled by zn.fade), where rainB/cloudB are bilinear blends of cell scalars (fieldAt);
+  cellScalar falls back to on-the-fly evalCell for cells outside the ring (makeCell factory
+  extracted). sim.ts turbulence: storm k = (core 2.4 / else 0.9) * st.fade; outside storms,
+  field turb > 0.2 applies applyTurbulence scaled by tv*1.5 (turbAt bilinear blend). Wind:
+  windBase stored at ctor; when fieldEnabled, update() steers windDir = windBase +
+  (macro(plane) - 0.5)*0.8 (drift frame uses windBase to avoid feedback). Optional micro-
+  gradient gusts skipped. Tests: fieldAt border continuity, turbAt bounds, wind steering bound.
 - W.3 done: cells own ephemeral features. trySpawn (priority storm > rain > fog, one feature per
   cell + one Cloud per cell with round(cloud*6) puffs advecting/wrapping in-cell); checkDespawn
   hysteresis (storm < 0.54, rain < 0.47, fog < 0.52) sets dying; fade in 8 s / out 6 s on

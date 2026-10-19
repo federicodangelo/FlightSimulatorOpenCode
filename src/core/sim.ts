@@ -204,10 +204,18 @@ export class Simulation {
     if (st) {
       applyTurbulence(input, this.time * 2.3 + 700);
       const sd = Math.hypot(this.plane.x - st.x, this.plane.z - st.z);
-      const k = sd < st.core ? 2.4 : 0.9;
+      const k = (sd < st.core ? 2.4 : 0.9) * st.fade;
       input.turbPitch = (input.turbPitch ?? 0) * k;
       input.turbRoll = (input.turbRoll ?? 0) * k;
-    } else if (this.turbulence && !this.landed) applyTurbulence(input, this.time);
+    } else if (this.turbulence && !this.landed) {
+      const tv = this.world.weather.turbAt(this.plane.x, this.plane.z);
+      if (tv > 0.2) {
+        applyTurbulence(input, this.time);
+        const k = tv * 1.5;
+        input.turbPitch = (input.turbPitch ?? 0) * k;
+        input.turbRoll = (input.turbRoll ?? 0) * k;
+      }
+    }
     const wv = this.world.weather.windVec();
     this.plane.wind = [wv[0], 0, wv[1]];
     this.plane.update(dt, input);

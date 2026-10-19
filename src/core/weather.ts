@@ -26,6 +26,7 @@ export class Weather {
   cells: Map<number, WeatherCell> = new Map();
   fieldEnabled = true;
   windDir = 0;
+  windBase = 0;
   windSpd = 0;
   t = 0;
   private evalTick = 0;
@@ -34,6 +35,7 @@ export class Weather {
     this.height = height;
     this.rand = rand;
     this.windDir = this.rand() * Math.PI * 2;
+    this.windBase = this.windDir;
     this.windSpd = 2 + this.rand() * 10;
     for (let i = 0; i < 4; i++) {
       const n = 7 + Math.floor(this.rand() * 6);
@@ -95,14 +97,44 @@ export class Weather {
     return best;
   }
 
+  private cellScalar(
+    gx: number,
+    gz: number,
+    sel: 'cloud' | 'rain' | 'storm' | 'fog' | 'turb',
+  ): number {
+    const c = this.cells.get(gx * 8192 + gz);
+    if (c) return c[sel];
+    const tmp = this.makeCell(gx, gz);
+    this.evalCell(tmp);
+    return tmp[sel];
+  }
+
+  fieldAt(x: number, z: number, sel: 'cloud' | 'rain' | 'storm' | 'fog' | 'turb'): number {
+    const gx = Math.floor(x / Weather.CELL);
+    const gz = Math.floor(z / Weather.CELL);
+    const fx = x / Weather.CELL - gx;
+    const fz = z / Weather.CELL - gz;
+    const a = this.cellScalar(gx, gz, sel),
+      b = this.cellScalar(gx + 1, gz, sel);
+    const c = this.cellScalar(gx, gz + 1, sel),
+      d = this.cellScalar(gx + 1, gz + 1, sel);
+    return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
+  }
+
+  turbAt(x: number, z: number): number {
+    return this.fieldAt(x, z, 'turb');
+  }
+
   humidity(x: number, z: number, y: number): number {
-    let h = 0.35 + 0.3 * Math.sin(x * 0.00035) * Math.cos(z * 0.00035);
+    const rainB = this.fieldAt(x, z, 'rain');
+    const cloudB = this.fieldAt(x, z, 'cloud');
+    let h = 0.15 + 0.85 * Math.min(1, rainB * 0.85 + cloudB * 0.4);
     if (y > 1500) h += 0.25;
     for (const zn of this.zones) {
       const dx = x - zn.x,
         dz = z - zn.z;
       if (dx * dx + dz * dz < zn.r * zn.r) {
-        h += 0.4;
+        h += 0.4 * zn.fade;
         break;
       }
     }
@@ -111,6 +143,24 @@ export class Weather {
 
   static cellKey(x: number, z: number): number {
     return Math.floor(x / Weather.CELL) * 8192 + Math.floor(z / Weather.CELL);
+  }
+
+  private makeCell(gx: number, gz: number): WeatherCell {
+    return {
+      key: gx * 8192 + gz,
+      cx: gx * Weather.CELL,
+      cz: gz * Weather.CELL,
+      cloud: 0,
+      rain: 0,
+      storm: 0,
+      fog: 0,
+      turb: 0,
+      phase: hash(gx, gz),
+      feature: null,
+      cloudObj: null,
+      fade: 0,
+      dying: false,
+    };
   }
 
   private evalCell(cell: WeatherCell): void {
@@ -138,21 +188,7 @@ export class Weather {
           gz = pcz + dz;
         const key = gx * 8192 + gz;
         if (this.cells.has(key)) continue;
-        const cell: WeatherCell = {
-          key,
-          cx: gx * Weather.CELL,
-          cz: gz * Weather.CELL,
-          cloud: 0,
-          rain: 0,
-          storm: 0,
-          fog: 0,
-          turb: 0,
-          phase: hash(gx, gz),
-          feature: null,
-          cloudObj: null,
-          fade: 0,
-          dying: false,
-        };
+        const cell = this.makeCell(gx, gz);
         this.cells.set(key, cell);
         if (this.fieldEnabled) this.evalCell(cell);
         this.trySpawn(cell);
@@ -325,6 +361,14 @@ export class Weather {
 
   update(dt: number, plane: Plane): void {
     this.t += dt;
+    if (this.fieldEnabled) {
+      const bwx = Math.sin(this.windBase) * this.windSpd;
+      const bwz = Math.cos(this.windBase) * this.windSpd;
+      const px = plane.x - bwx * this.t * 0.3;
+      const pz = plane.z - bwz * this.t * 0.3;
+      const macro = fbm3(px * 0.00012, pz * 0.00012, this.t * 0.0004, 3);
+      this.windDir = this.windBase + (macro - 0.5) * 0.8;
+    }
     this.updateCells(plane.x, plane.z, dt);
     const [wx, wz] = this.windVec();
     this.buildShadows();

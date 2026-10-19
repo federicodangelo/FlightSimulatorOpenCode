@@ -463,6 +463,48 @@ describe('Weather cells (field)', () => {
   });
 });
 
+describe('Weather field queries', () => {
+  test('fieldAt is continuous across cell borders', () => {
+    const { plane, weather } = make();
+    step(weather, plane, 120);
+    for (const sel of ['cloud', 'rain', 'storm', 'fog', 'turb'] as const) {
+      for (let gx = -3; gx <= 3; gx++) {
+        for (let gz = -3; gz <= 3; gz++) {
+          const bx = gx * Weather.CELL;
+          const bz = gz * Weather.CELL;
+          expect(
+            Math.abs(weather.fieldAt(bx - 1, bz, sel) - weather.fieldAt(bx + 1, bz, sel)),
+          ).toBeLessThan(0.15);
+          expect(
+            Math.abs(weather.fieldAt(bx, bz - 1, sel) - weather.fieldAt(bx, bz + 1, sel)),
+          ).toBeLessThan(0.15);
+        }
+      }
+    }
+  });
+
+  test('turbAt stays in [0, 1]', () => {
+    const { plane, weather } = make();
+    step(weather, plane, 120);
+    for (let x = -4000; x <= 4000; x += 977) {
+      for (let z = -4000; z <= 4000; z += 613) {
+        const t = weather.turbAt(x, z);
+        expect(t).toBeGreaterThanOrEqual(0);
+        expect(t).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test('wind direction steers slowly with the macro field', () => {
+    const { plane, weather } = make();
+    const base = weather.windBase;
+    step(weather, plane, 6000);
+    const diff = weather.windDir - base;
+    expect(Math.abs(diff)).toBeLessThanOrEqual(0.4);
+    expect(Math.abs(diff)).toBeGreaterThan(0);
+  });
+});
+
 describe('Weather.humidity', () => {
   test('stays in [0, 1] over a sampled grid', () => {
     const { weather } = make();
