@@ -1,3 +1,52 @@
+DRAW DISTANCE & TERRAIN LOD SETTINGS
+====================================
+
+Goal
+----
+Settings menu entries:
+  - Draw Distance: 1x (current, 6000 m) / 2x / 3x / 4x
+  - Terrain LOD: On (current distance-annuli LOD) / Off (always lod 0)
+Persist both in skydrift_settings.
+
+Design
+------
+- VIEW = 6000 stays the base; the setting is a multiplier 1..4 applied at
+  runtime. Fog and far clip must scale with it or extra distance would be
+  invisible (fog maxes at ~8.3 km today).
+- Camera (core, testable): instance fields far/fogStart/fogSpan (defaults =
+  today's consts); setViewScale(mult) multiplies all three. fogT/buildProj
+  read the fields.
+- TerrainChunks: setViewScale(mult) -> resR = VIEW*mult + CHUNK_CELL, LOD
+  radii scale by mult too (same screen-space balance at every distance),
+  bake budgets scale linearly (boot 12m, 2m per frame). All 3 LODs stay
+  pre-baked per chunk; setLodEnabled(false) just pins lodOf -> 0 (instant
+  toggle, no re-bakes).
+- Shaders: FS_MAIN + water FS fog constants (1800/6500) become a uFogR vec2
+  uniform set per draw from the camera's scaled fog range.
+- Water: buildWater gains an explicit viewDist param (was VIEW); the Water
+  class sizes its vertex/index buffers for the current multiplier
+  (4x grid 195^2 = 38025 verts still < 65536 index limit).
+- Untouched on purpose: trees (2600 m cap), airports, rings, birds, sky,
+  foam fade (near-field effect).
+
+Implementation order (one commit each, verify CI between each)
+--------------------------------------------------------------
+  [x] 1. Camera: instance far/fogStart/fogSpan + setViewScale(mult);
+         fogT/buildProj use them; tests for fogT shift + proj far entry.
+  [ ] 2. Render parameterization: TerrainChunks.setViewScale/setLodEnabled,
+         Water viewDist param + sized buffers + uFogR, FS_MAIN uFogR,
+         gl.ts uFogR locations, Renderer.setDrawDistance/setLodEnabled;
+         water.test.ts passes viewDist=6000.
+  [ ] 3. Settings plumbing: Game.drawDist/lodOn + cycleDrawDist/toggleLod,
+         load/saveSettings, settings menu buttons (panel 12 -> 14 rows).
+
+Verification
+------------
+- CI chain + build; water/camera tests updated. Manual: 4x reveals distant
+  terrain (fog-scaled), lod-off looks sharp to the horizon (watch draw
+  calls/perf), 1x restores pop-in range; settings persist across reloads.
+
+
 TERRAIN CHUNKING PLAN
 =====================
 

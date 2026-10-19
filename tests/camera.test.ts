@@ -252,3 +252,33 @@ describe('Camera.fogT', () => {
     expect(c.fogT(99999)).toBe(0.92);
   });
 });
+
+describe('Camera.setViewScale', () => {
+  test('scale 1 keeps the base far clip and fog ramp', () => {
+    const c = new Camera();
+    c.setViewScale(1);
+    expect(c.far).toBe(12000);
+    expect(c.fogT(5050)).toBeCloseTo(0.5, 6);
+  });
+
+  test('scale 2 shifts the fog ramp and doubles the far clip', () => {
+    const c = new Camera();
+    c.resize(800, 600);
+    c.setViewScale(2);
+    expect(c.far).toBe(24000);
+    expect(c.fogT(3600)).toBe(0);
+    expect(c.fogT(10100)).toBeCloseTo(0.5, 6);
+    expect(c.fogT(99999)).toBe(0.92);
+    const proj = c.buildProj();
+    expect(proj[10]).toBeCloseTo((24000 + 2) / (2 - 24000), 6);
+  });
+
+  test('scale 4 ramp saturates before the far clip', () => {
+    const c = new Camera();
+    c.setViewScale(4);
+    expect(c.far).toBe(48000);
+    expect(c.fogT(7200)).toBe(0);
+    expect(c.fogT(4 * 8300)).toBe(0.92);
+    expect(c.fogT(50000)).toBe(0.92);
+  });
+});

@@ -50,6 +50,9 @@ export class Camera {
   public sy = 0;
   public shake = 0;
   public viewMode: ViewMode = 'chase';
+  public far = FAR_CLIP_M;
+  public fogStart = FOG_START_M;
+  public fogSpan = FOG_SPAN_M;
   public panYaw = 0;
   public panPitch = 0;
   public panTYaw = 0;
@@ -92,6 +95,12 @@ export class Camera {
     this.h = h;
     this.cx = w / 2;
     this.cy = h / 2;
+  }
+
+  public setViewScale(mult: number): void {
+    this.far = FAR_CLIP_M * mult;
+    this.fogStart = FOG_START_M * mult;
+    this.fogSpan = FOG_SPAN_M * mult;
   }
 
   public follow(plane: Plane, dt: number): void {
@@ -167,7 +176,7 @@ export class Camera {
   }
 
   public fogT(d: number): number {
-    const t = (d - FOG_START_M) / FOG_SPAN_M;
+    const t = (d - this.fogStart) / this.fogSpan;
     return t < 0 ? 0 : t > FOG_MAX_T ? FOG_MAX_T : t;
   }
 
@@ -200,7 +209,7 @@ export class Camera {
     const f = (2 * this.focal) / this.h,
       a = this.w / this.h,
       zn = NEAR_CLIP_M,
-      zf = FAR_CLIP_M;
+      zf = this.far;
     return new Float32Array([
       f / a,
       0,
