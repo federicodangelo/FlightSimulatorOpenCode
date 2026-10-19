@@ -308,7 +308,7 @@ export class Renderer implements MeshCtx {
     b = buildRings(this, world, cam, time, bd, b, true);
     if (!this.wrecked) b = buildPropDisc(this, plane, bd, b);
     b = buildRain(this, world, plane, bd, b);
-    b = buildRunwayLights(this, this.terrain, cam, bd, b);
+    b = buildRunwayLights(this, this.terrain, cam, bd, b, time);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
