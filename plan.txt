@@ -27,7 +27,7 @@ CHUNKS IN WORKERS
   Generated text lives outside src (tsconfig allowJs+include src) in a
   gitignored gen/, biome only lints **/*.ts so it stays lint-clean.
 
-  [ ] Build: worker packaging pipeline - scripts/build:worker (iife bundle to
+  [x] Build: worker packaging pipeline - scripts/build:worker (iife bundle to
       gen/), gitignore gen/, declare-module shim for the text import, minimal
       src/render/chunk.worker.ts echo entry, scripts/dev.ts running the worker
       --watch build next to bun --hot index.html, build script chains worker
