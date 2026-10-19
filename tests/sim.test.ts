@@ -390,4 +390,21 @@ describe('Simulation headless loop', () => {
     for (let i = 0; i <= n; i++) sim.cycleDirectTo(1);
     expect(sim.directTo).toBeNull();
   });
+
+  test('onWeatherFrame fires once per world.update with its exact args', () => {
+    const sim = flatSim();
+    const frames: [number, number, number][] = [];
+    sim.onWeatherFrame = (dt, x, z) => frames.push([dt, x, z]);
+    sim.step(1 / 60, {});
+    expect(frames.length).toBe(1);
+    expect(frames[0][0]).toBe(1 / 60);
+    expect(frames[0][1]).toBe(sim.plane.x);
+    expect(frames[0][2]).toBe(sim.plane.z);
+    frames.length = 0;
+    sim.menuStep(1 / 60);
+    expect(frames.length).toBe(1);
+    frames.length = 0;
+    sim.demoStep(1 / 60);
+    expect(frames.length).toBe(1);
+  });
 });

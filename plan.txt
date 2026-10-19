@@ -45,9 +45,17 @@ WEATHER MIRROR IN WORKERS (LOCKSTEP)
        sends state on first update + on gen change, mirrors every frame
        before enqueue/pump; update mock-port scheduler tests and the
        real-worker byte-parity test to stream a mirror sequence.
-  [ ] Game: create the worker pool before the first sim tick; replay every
-      weather.update() call site (playing/menu states) as mirror events;
-      reseed (new World) re-broadcasts weather state; browser verify.
+  [x] Game: Simulation.onWeatherFrame hook fires right after every
+       world.update() call site (step/menu/demo, fixed-timestep multi-steps
+       included) with the exact (dt, plane.x, plane.z) the weather saw - the
+       menu respawn reset and render-time interp pose can no longer skew the
+       mirror; Game wires the hook to Renderer.mirrorWeather ->
+       TerrainChunks.mirrorFrame (gen-change clear + state resend + mirror);
+       pool already boots in the Renderer constructor before the first sim
+       tick; HUD stats line shows a 'hf <n>' hashfail counter (worker latches
+       one per state, console.warn logs the port + hashes); sim test asserts
+       the hook covers all three call sites; browser verify: stats overlay
+       hf must stay absent through boot, flight, hitches, menu and reseed.
 
 BACKLOG
 -------

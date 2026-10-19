@@ -91,6 +91,12 @@ export class Renderer implements MeshCtx {
   public get statChunkInFlight(): number {
     return this.gl ? this.chunks.jobsInFlight : 0;
   }
+  public get statHashFails(): number {
+    return this.gl ? this.chunks.hashFails : 0;
+  }
+  public mirrorWeather(world: World, dt: number, x: number, z: number): void {
+    if (this.gl) this.chunks.mirrorFrame(world, dt, x, z);
+  }
   public get camPos(): Vec3 | null {
     return this.cam.pos;
   }
@@ -317,7 +323,7 @@ export class Renderer implements MeshCtx {
     let o = 0;
     const od = this.opaqueData;
     const pl = frustumPlanes(view, proj);
-    this.chunks.update(cam, world, dt, plane.x, plane.z);
+    this.chunks.update(cam, world);
     const tdraws = this.chunks.visibleFor(cam, pl);
     const terr = this.drawTerrain(tdraws, view, proj);
     const trees = this.drawTrees(tdraws, view, proj);

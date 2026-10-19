@@ -81,6 +81,11 @@ export class Game {
     this.renderer = new Renderer(mustGetEl('scene'), this.terrain);
     this.audio = new Audio();
     this.loadSettings();
+    // Weather lockstep: feed every world.update() call site (step/menu/demo,
+    // including fixed-timestep multi-steps) into the chunk workers' mirrors.
+    this.sim.onWeatherFrame = (dt, x, z) => {
+      this.renderer.mirrorWeather(this.world, dt, x, z);
+    };
 
     this.input.attach((k) => {
       if (this.bindAction) {
