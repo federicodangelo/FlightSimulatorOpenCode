@@ -1,23 +1,27 @@
-import { clamp, cross, dot, norm } from './noise.ts';
+import {
+  AOACRIT,
+  dragCoef,
+  dragForce,
+  groundEffect,
+  liftCoef,
+  liftForce,
+  thrustForce,
+} from './aero.ts';
+import { clamp, cross } from './noise.ts';
+import { alignAxes, integratePosition, integrateVelocity, rotateBody } from './rigidbody.ts';
 import type { InputState, Vec3 } from './types.ts';
 
-export const STALL = 43;
-export const AOACRIT = 0.24;
+export { AOACRIT, liftCoef, STALL } from './aero.ts';
+
 export const TRIM0 = 0;
 
 const G = 9.8;
-const K = 0.004;
-const CD0 = 0.03;
-const KI = 0.06;
-const TMAX = 6.5;
-const VMO = 140;
 const KSTAB = 2.6;
 const KDAMP = 0.6;
 const KKEEL = 0.09;
 const KWV = 0.35;
 const KRSIDE = 0.2;
 const KADV = 0.12;
-const GE_RANGE = 6;
 const VLO = 100;
 const FLAPVMO = 90;
 const TRIMRATE = 0.04;
@@ -25,16 +29,6 @@ const KIN = 5;
 const PMAX = 1.4;
 const QMAX = 2.2;
 const RMAX = 0.7;
-
-export function liftCoef(alpha: number, flap: number): number {
-  const cl0 = 0.3 + 0.55 * flap;
-  const clMax = 1.35 + 0.5 * flap;
-  const slope = (clMax - cl0) / AOACRIT;
-  const aa = Math.abs(alpha);
-  if (aa <= AOACRIT) return cl0 + slope * alpha;
-  const s = alpha < 0 ? -1 : 1;
-  return s * clMax * Math.max(0.3, 1 - (aa - AOACRIT) * 1.6);
-}
 
 export class Plane {
   x = 0;
@@ -140,25 +134,10 @@ export class Plane {
   }
 
   axes() {
-    this.F = norm(this.F);
-    const d = dot(this.F, this.R);
-    this.R = norm([
-      this.R[0] - this.F[0] * d,
-      this.R[1] - this.F[1] * d,
-      this.R[2] - this.F[2] * d,
-    ]);
-    this.U = cross(this.F, this.R);
+    alignAxes(this);
     this.pitch = Math.asin(clamp(this.F[1], -1, 1));
     this.roll = Math.atan2(-this.R[1], this.U[1]);
     this.yaw = Math.atan2(this.F[0], this.F[2]);
-  }
-
-  _rot(a: Vec3, wx: number, wy: number, wz: number, dt: number): Vec3 {
-    return [
-      a[0] + (wy * a[2] - wz * a[1]) * dt,
-      a[1] + (wz * a[0] - wx * a[2]) * dt,
-      a[2] + (wx * a[1] - wy * a[0]) * dt,
-    ];
   }
 
   update(dt: number, input: InputState) {
@@ -240,25 +219,29 @@ export class Plane {
     const wx = -this.pB * R[0] - this.qB * F[0] + this.rB * U[0];
     const wy = -this.pB * R[1] - this.qB * F[1] + this.rB * U[1] + turn;
     const wz = -this.pB * R[2] - this.qB * F[2] + this.rB * U[2];
-    this.F = this._rot(F, wx, wy, wz, dt);
-    this.R = this._rot(R, wx, wy, wz, dt);
+    rotateBody(this, wx, wy, wz, dt);
     this.axes();
 
     const cl = liftCoef(alpha, this.flap);
     const agl = this.y - Math.max(this.height(this.x, this.z), 0);
-    const ge = agl > 0 && agl < GE_RANGE ? 1 - agl / GE_RANGE : 0;
-    const lift = K * v * v * cl * (1 + 0.22 * ge);
-    const cd = CD0 + KI * (1 - 0.35 * ge) * cl * cl + 0.008 * this.gear + 0.015 * this.flap;
-    const drag = K * v * v * cd;
-    const thrust = this.throttle * TMAX * Math.max(0, 1 - v / VMO);
+    const ge = groundEffect(agl);
+    const lift = liftForce(v, cl, ge);
+    const cd = dragCoef(cl, ge, this.gear, this.flap);
+    const drag = dragForce(v, cd);
+    const thrust = thrustForce(this.throttle, v);
     const inv = v > 0.001 ? 1 / v : 0;
     const keel = -KKEEL * vr;
     const rside = onGround ? 0 : this.rud * KRSIDE * auth * v;
     this.gLoad = lift / G;
     this.peakG = Math.max(this.gLoad, this.peakG - 0.12 * dt);
-    this.vx += (F[0] * thrust - avx * inv * drag + U[0] * lift + R[0] * (keel + rside)) * dt;
-    this.vy += (F[1] * thrust - avy * inv * drag + U[1] * lift + R[1] * (keel + rside) - G) * dt;
-    this.vz += (F[2] * thrust - avz * inv * drag + U[2] * lift + R[2] * (keel + rside)) * dt;
+    const side = keel + rside;
+    integrateVelocity(
+      this,
+      F[0] * thrust - avx * inv * drag + U[0] * lift + R[0] * side,
+      F[1] * thrust - avy * inv * drag + U[1] * lift + R[1] * side - G,
+      F[2] * thrust - avz * inv * drag + U[2] * lift + R[2] * side,
+      dt,
+    );
     this.vy -= 0.02 * this.vy * dt;
     if (input.brake && onGround) {
       const bf = Math.min(1, 2.5 * dt);
@@ -268,9 +251,7 @@ export class Plane {
 
     this.propAngle += (8 + this.throttle * 55) * dt;
 
-    this.x += this.vx * dt;
-    this.y += this.vy * dt;
-    this.z += this.vz * dt;
+    integratePosition(this, dt);
   }
 
   isStalled() {

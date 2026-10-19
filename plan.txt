@@ -266,7 +266,16 @@ EXTRA INSTRUCTIONS
     1 - Math.exp(-rate*dt) in core/camera.ts (follow + head pan), making it
     frame-rate independent; tests/camera.test.ts asserts one 50 ms follow
     matches two 25 ms follows.
-[ ] 8.2 Split Plane into Aerodynamics + RigidBodies for reuse (glider?).
+[x] 8.2 Split Plane into Aerodynamics + RigidBodies for reuse (glider?).
+    DONE: core/aero.ts holds the aero model (liftCoef, dragCoef with induced
+    + gear/flap drag, groundEffect ramp, lift/drag/thrust force functions and
+    the K/CD0/KI/TMAX/VMO/GE_RANGE constants); core/rigidbody.ts holds the
+    RigidBody interface (position, velocity, F/R/U axes, body rates) with
+    rotateVec/rotateBody/alignAxes/integrateVelocity/integratePosition;
+    Plane now composes both (axes() delegates to alignAxes, update() calls
+    the aero force fns and rigid-body integrators) and re-exports
+    STALL/AOACRIT/liftCoef for existing importers. A glider variant would
+    reuse aero.ts + rigidbody.ts and swap the thrust term.
 [ ] 8.3 Unit tests for new aero model (tests/ dir exists).
 [ ] 8.4 Save/load of flight state (position, fuel, damage) — stretch.
 [x] 8.5 Headless simulation split (core/sim.ts)

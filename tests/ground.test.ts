@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { Airport } from '../src/core/airport.ts';
 import { BOUNCE_SINK, CRASH_SINK, GroundHandling, RIDE_H } from '../src/core/ground.ts';
 import { Plane } from '../src/core/plane.ts';
+import { rotateVec } from '../src/core/rigidbody.ts';
 
 function flatAirport(over: Partial<Airport> = {}): Airport {
   return {
@@ -65,7 +66,7 @@ describe('GroundHandling touchdown', () => {
     const p = new Plane(flat);
     onRwy(p, 60);
     p.vy = -1;
-    p.R = p._rot(p.R, 0, 0, 0.9, 1);
+    p.R = rotateVec(p.R, 0, 0, 0.9, 1);
     p.axes();
     expect(g.update(p, 0.02, rwy)?.type).toBe('crash');
   });
@@ -134,7 +135,7 @@ describe('GroundHandling on ground', () => {
 
   test('wing dipping on the ground crashes', () => {
     const [g, p] = landed();
-    p.R = p._rot(p.R, 0, 0, 0.6, 1);
+    p.R = rotateVec(p.R, 0, 0, 0.6, 1);
     p.axes();
     expect(g.update(p, 0.02, rwy)?.type).toBe('crash');
   });
