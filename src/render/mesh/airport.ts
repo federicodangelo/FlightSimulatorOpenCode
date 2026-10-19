@@ -6,6 +6,13 @@ import type { MeshCtx } from './common.ts';
 type P3 = [number, number, number];
 type C3 = [number, number, number];
 
+const DRAW_DIST_M = 4000;
+const PAD_LIFT = 0.02;
+const APRON_LIFT = 0.04;
+export const RWY_LIFT = 0.06;
+const MARK_LIFT = 0.1;
+const LIGHT_LIFT = 0.3;
+
 const PAD: C3 = [0.5, 0.48, 0.37];
 const CONCRETE: C3 = [0.5, 0.5, 0.52];
 const ASPHALT: C3 = [0.2, 0.2, 0.22];
@@ -85,7 +92,7 @@ export function buildAirports(
   o: number,
 ): number {
   for (const a of terrain.airports) {
-    if (Math.hypot(a.x - cam[0], a.z - cam[2]) > 4000) continue;
+    if (Math.hypot(a.x - cam[0], a.z - cam[2]) > DRAW_DIST_M) continue;
     o = buildAirport(ctx, a, d, o);
   }
   return o;
@@ -102,11 +109,11 @@ export function buildRunwayLights(
   if (dark < 0.03) return o;
   const aEdge = 0.35 + 0.55 * dark;
   for (const a of terrain.airports) {
-    if (Math.hypot(a.x - cam[0], a.z - cam[2]) > 4000) continue;
+    if (Math.hypot(a.x - cam[0], a.z - cam[2]) > DRAW_DIST_M) continue;
     const f = rwyFrame(a);
     const rp = (al: number, la: number): P3 => [
       a.x + f.ax * al + f.px * la,
-      a.padH + 0.3,
+      a.padH + LIGHT_LIFT,
       a.z + f.az * al + f.pz * la,
     ];
     const hw = a.wid / 2;
@@ -167,19 +174,19 @@ function buildAirport(ctx: MeshCtx, a: Airport, d: Float32Array, o: number): num
       ctx,
       d,
       o,
-      pt(0, 0, y0 + 0.02),
-      pt(Math.cos(a0) * a.padR, Math.sin(a0) * a.padR, y0 + 0.02),
-      pt(Math.cos(a1) * a.padR, Math.sin(a1) * a.padR, y0 + 0.02),
+      pt(0, 0, y0 + PAD_LIFT),
+      pt(Math.cos(a0) * a.padR, Math.sin(a0) * a.padR, y0 + PAD_LIFT),
+      pt(Math.cos(a1) * a.padR, Math.sin(a1) * a.padR, y0 + PAD_LIFT),
       PAD,
       gsh,
     );
   }
 
   const hw = a.wid / 2;
-  o = rect(-140, 140, hw + 8, hw + 108, y0 + 0.04, CONCRETE, gsh);
-  o = rect(-a.len / 2, a.len / 2, -hw, hw, y0 + 0.06, ASPHALT, gsh);
+  o = rect(-140, 140, hw + 8, hw + 108, y0 + APRON_LIFT, CONCRETE, gsh);
+  o = rect(-a.len / 2, a.len / 2, -hw, hw, y0 + RWY_LIFT, ASPHALT, gsh);
 
-  const my = y0 + 0.1;
+  const my = y0 + MARK_LIFT;
   const sw = (a.wid - 10) / 6;
   for (const e of [1, -1]) {
     const base = e * (a.len / 2 - 4);
@@ -334,7 +341,7 @@ function buildHangar(
 ): number {
   const ha = -80,
     hl = a.wid / 2 + 62;
-  const y0 = a.padH + 0.04,
+  const y0 = a.padH + APRON_LIFT,
     y1 = y0 + 12;
   const A0 = ha - 25,
     A1 = ha + 25,

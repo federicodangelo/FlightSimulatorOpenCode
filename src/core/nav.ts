@@ -13,7 +13,12 @@ export interface NavReadout {
   onIls: boolean;
 }
 
-const GS_TAN = Math.tan((3 * Math.PI) / 180);
+const GS_ANGLE_DEG = 3;
+const GS_TAN = Math.tan((GS_ANGLE_DEG * Math.PI) / 180);
+const ILS_RANGE_M = 12000;
+const ILS_LAT_MAX_M = 600;
+const LOC_FULL_SCALE_M = 150;
+const GS_DEV_M = 80;
 
 export function nearestAirport(airports: Airport[], x: number, z: number): Airport | null {
   let best: Airport | null = null;
@@ -39,8 +44,8 @@ export function navReadout(a: Airport, x: number, y: number, z: number, obs: num
   const cdi = toFrom ? Math.sin(d) : -Math.sin(d);
   const [along, lat] = rwyLocal(a, x, z);
   const before = -(along + a.len / 2);
-  const onIls = before > 0 && before < 12000 && Math.abs(lat) < 600;
-  const loc = Math.max(-1, Math.min(1, lat / 150));
-  const gs = Math.max(-1, Math.min(1, (y - a.padH - before * GS_TAN) / 80));
+  const onIls = before > 0 && before < ILS_RANGE_M && Math.abs(lat) < ILS_LAT_MAX_M;
+  const loc = Math.max(-1, Math.min(1, lat / LOC_FULL_SCALE_M));
+  const gs = Math.max(-1, Math.min(1, (y - a.padH - before * GS_TAN) / GS_DEV_M));
   return { code: a.code, dist, bearing, radial, obs, cdi, toFrom, loc, gs, onIls };
 }

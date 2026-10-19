@@ -25,6 +25,44 @@ export type SimEvent =
   | { type: 'vapor'; x: number; y: number; z: number }
   | { type: 'smoke'; x: number; y: number; z: number; vx: number; vy: number; vz: number };
 
+const XC_CLOCK0_S = 300;
+const RING_CLOCK0_S = 120;
+const RING_DL0_S = 45;
+const CP_RADIUS_M = 400;
+const CP_PTS = 500;
+const CP_TIME_BONUS_S = 30;
+const SPAWN_INSET_M = 30;
+const HELP_TIME_S = 8;
+const LAND_DISPLAY_S = 6;
+const SMOKE_INTERVAL_S = 0.3;
+const SMOKE_RANGE_M = 2200;
+const CHIMNEY_ALONG_M = -70;
+const CHIMNEY_LAT_M = 62;
+const CHIMNEY_TOP_M = 18;
+const SMOKE_RISE_VY = 2.2;
+const VSI_FPM = 196.85;
+const VSI_SMOOTH_RATE = 3;
+const VAPOR_TIP_OUT_M = 7.2;
+const VAPOR_TIP_UP_M = 0.75;
+const VAPOR_TIP_FWD_M = 0.9;
+const VAPOR_TAIL_BACK_M = 6.4;
+const VAPOR_TAIL_UP_M = -0.3;
+const STALL_BEEP_INTERVAL_S = 0.45;
+const STORM_ACTIVE = 0.5;
+const STORM_HEAVY = 0.75;
+const TURB_HEAVY_K = 2.4;
+const TURB_MILD_K = 0.9;
+const TURB_SCALE = 1.5;
+const TURB_MIN_V = 0.2;
+const TURB_STORM_TIME_SCALE = 2.3;
+const TURB_STORM_SEED = 700;
+const ROLL_DECEL0 = 0.6;
+const ROLL_DECEL_V = 0.015;
+const ROLL_LAT_DAMP = 8;
+const PATTERN_RADIUS_M = 3000;
+const MENU_GROUND_CLEAR_M = 3;
+const DEMO_MAX_S = 40;
+
 export class Simulation {
   public terrain: TerrainField;
   public plane: Plane;
@@ -44,7 +82,7 @@ export class Simulation {
   public lastLanding: LandingResult | null = null;
   public landTimer = 0;
   public landings = 0;
-  public helpTimer = 8;
+  public helpTimer = HELP_TIME_S;
   private stallTimer = 0;
   private smokeTimer = 0;
   private prevY: number | null = null;
@@ -54,7 +92,7 @@ export class Simulation {
   private time = 0;
   public fuelOn = true;
   public turbulence = false;
-  public ringClock = 120;
+  public ringClock = RING_CLOCK0_S;
   private pendingGear: number | null = null;
   private pendingFlap: number | null = null;
   private pendingTrimReset = false;
@@ -106,7 +144,7 @@ export class Simulation {
       return;
     }
     const a = aps[0];
-    const al = -a.len / 2 + 30;
+    const al = -a.len / 2 + SPAWN_INSET_M;
     this.plane.place(
       a.x + Math.sin(a.hdg) * al,
       a.padH + RIDE_H,
@@ -129,8 +167,8 @@ export class Simulation {
     this.crashed = false;
     this.over = false;
     this.xcLeg = mode === 'xc' && this.terrain.airports.length > 1 ? 1 : 0;
-    this.clock = mode === 'rings' ? this.ringClock : mode === 'xc' ? 300 : 0;
-    this.ringDl = mode === 'rings' ? this.world.rings.map(() => 45) : [];
+    this.clock = mode === 'rings' ? this.ringClock : mode === 'xc' ? XC_CLOCK0_S : 0;
+    this.ringDl = mode === 'rings' ? this.world.rings.map(() => RING_DL0_S) : [];
     this.lastLanding = null;
     this.landTimer = 0;
     this.landings = 0;
@@ -141,7 +179,7 @@ export class Simulation {
     this.fuel = new Fuel();
     this.prevY = null;
     this.vsi = 0;
-    this.helpTimer = 8;
+    this.helpTimer = HELP_TIME_S;
     this.stallTimer = 0;
     this.queue = [];
   }
@@ -202,16 +240,16 @@ export class Simulation {
     if (this.fuelOn && this.fuel.empty()) input.throttleHold = 0;
     const w = this.world.weather;
     const sv = this.landed || !w.fieldEnabled ? 0 : w.fieldAt(this.plane.x, this.plane.z, 'storm');
-    if (sv > 0.5) {
-      applyTurbulence(input, this.time * 2.3 + 700);
-      const k = (sv > 0.75 ? 2.4 : 0.9) * sv;
+    if (sv > STORM_ACTIVE) {
+      applyTurbulence(input, this.time * TURB_STORM_TIME_SCALE + TURB_STORM_SEED);
+      const k = (sv > STORM_HEAVY ? TURB_HEAVY_K : TURB_MILD_K) * sv;
       input.turbPitch = (input.turbPitch ?? 0) * k;
       input.turbRoll = (input.turbRoll ?? 0) * k;
     } else if (this.turbulence && !this.landed && w.fieldEnabled) {
       const tv = w.turbAt(this.plane.x, this.plane.z);
-      if (tv > 0.2) {
+      if (tv > TURB_MIN_V) {
         applyTurbulence(input, this.time);
-        const k = tv * 1.5;
+        const k = tv * TURB_SCALE;
         input.turbPitch = (input.turbPitch ?? 0) * k;
         input.turbRoll = (input.turbRoll ?? 0) * k;
       }
@@ -235,7 +273,7 @@ export class Simulation {
         if (this.ringDl[i] <= 0) {
           const r = this.world.rings[i];
           if (r) this.world.spawner.spawn(r, this.plane);
-          this.ringDl[i] = 45;
+          this.ringDl[i] = RING_DL0_S;
         }
       }
       this.clock -= dt;
@@ -253,11 +291,11 @@ export class Simulation {
         const aps = this.terrain.airports;
         if (aps.length > 0) {
           const cp = aps[this.xcLeg % aps.length];
-          if (Math.hypot(cp.x - this.plane.x, cp.z - this.plane.z) < 400) {
-            this.scoring.addBonus(500);
-            this.clock += 30;
+          if (Math.hypot(cp.x - this.plane.x, cp.z - this.plane.z) < CP_RADIUS_M) {
+            this.scoring.addBonus(CP_PTS);
+            this.clock += CP_TIME_BONUS_S;
             this.xcLeg++;
-            this.emit({ type: 'checkpoint', pts: 500 });
+            this.emit({ type: 'checkpoint', pts: CP_PTS });
           }
         }
       }
@@ -265,26 +303,26 @@ export class Simulation {
     this.scoring.update(dt);
     this.smokeTimer -= dt;
     if (this.smokeTimer <= 0) {
-      this.smokeTimer = 0.3;
+      this.smokeTimer = SMOKE_INTERVAL_S;
       for (const a of this.terrain.airports) {
-        if (Math.hypot(a.x - this.plane.x, a.z - this.plane.z) > 2200) continue;
+        if (Math.hypot(a.x - this.plane.x, a.z - this.plane.z) > SMOKE_RANGE_M) continue;
         const f = rwyFrame(a);
-        const al = -70;
-        const la = a.wid / 2 + 62;
+        const al = CHIMNEY_ALONG_M;
+        const la = a.wid / 2 + CHIMNEY_LAT_M;
         this.emit({
           type: 'smoke',
           x: a.x + f.ax * al + f.px * la,
-          y: a.padH + 18,
+          y: a.padH + CHIMNEY_TOP_M,
           z: a.z + f.az * al + f.pz * la,
           vx: wv[0],
-          vy: 2.2,
+          vy: SMOKE_RISE_VY,
           vz: wv[1],
         });
       }
     }
     if (this.prevY != null && dt > 0) {
-      const inst = this.landed ? 0 : ((this.plane.y - this.prevY) / dt) * 196.85;
-      this.vsi += (inst - this.vsi) * Math.min(1, 3 * dt);
+      const inst = this.landed ? 0 : ((this.plane.y - this.prevY) / dt) * VSI_FPM;
+      this.vsi += (inst - this.vsi) * Math.min(1, VSI_SMOOTH_RATE * dt);
     }
     this.prevY = this.plane.y;
     const hum = this.world.weather.humidity(this.plane.x, this.plane.z, this.plane.y);
@@ -294,9 +332,12 @@ export class Simulation {
       for (const s of [1, -1]) {
         this.emit({
           type: 'vapor',
-          x: p.x + p.R[0] * s * 7.2 + p.U[0] * 0.75 + p.F[0] * 0.9,
-          y: p.y + p.R[1] * s * 7.2 + p.U[1] * 0.75 + p.F[1] * 0.9,
-          z: p.z + p.R[2] * s * 7.2 + p.U[2] * 0.75 + p.F[2] * 0.9,
+          x:
+            p.x + p.R[0] * s * VAPOR_TIP_OUT_M + p.U[0] * VAPOR_TIP_UP_M + p.F[0] * VAPOR_TIP_FWD_M,
+          y:
+            p.y + p.R[1] * s * VAPOR_TIP_OUT_M + p.U[1] * VAPOR_TIP_UP_M + p.F[1] * VAPOR_TIP_FWD_M,
+          z:
+            p.z + p.R[2] * s * VAPOR_TIP_OUT_M + p.U[2] * VAPOR_TIP_UP_M + p.F[2] * VAPOR_TIP_FWD_M,
         });
       }
     }
@@ -304,16 +345,16 @@ export class Simulation {
       const p = this.plane;
       this.emit({
         type: 'vapor',
-        x: p.x - p.F[0] * 6.4 + p.U[0] * -0.3,
-        y: p.y - p.F[1] * 6.4 + p.U[1] * -0.3,
-        z: p.z - p.F[2] * 6.4 + p.U[2] * -0.3,
+        x: p.x - p.F[0] * VAPOR_TAIL_BACK_M + p.U[0] * VAPOR_TAIL_UP_M,
+        y: p.y - p.F[1] * VAPOR_TAIL_BACK_M + p.U[1] * VAPOR_TAIL_UP_M,
+        z: p.z - p.F[2] * VAPOR_TAIL_BACK_M + p.U[2] * VAPOR_TAIL_UP_M,
       });
     }
     if (this.plane.isStalled() && !this.landed) {
       this.stallTimer -= dt;
       if (this.stallTimer <= 0) {
         this.emit({ type: 'stallBeep' });
-        this.stallTimer = 0.45;
+        this.stallTimer = STALL_BEEP_INTERVAL_S;
       }
     } else {
       this.stallTimer = 0;
@@ -329,9 +370,9 @@ export class Simulation {
       const fwd = this.plane.vx * ux + this.plane.vz * uz;
       const lat = this.plane.vx * -uz + this.plane.vz * ux;
       const gs = Math.hypot(this.plane.vx, this.plane.vz);
-      const dec = Math.min(Math.abs(fwd), (0.6 + gs * 0.015) * dt);
+      const dec = Math.min(Math.abs(fwd), (ROLL_DECEL0 + gs * ROLL_DECEL_V) * dt);
       const newFwd = fwd - Math.sign(fwd) * dec;
-      const newLat = lat * Math.max(0, 1 - 8 * dt);
+      const newLat = lat * Math.max(0, 1 - ROLL_LAT_DAMP * dt);
       this.plane.vx = ux * newFwd - uz * newLat;
       this.plane.vz = uz * newFwd + ux * newLat;
     }
@@ -343,7 +384,7 @@ export class Simulation {
         const res = td ? gradeLanding(td) : null;
         if (res) {
           this.lastLanding = res;
-          this.landTimer = 6;
+          this.landTimer = LAND_DISPLAY_S;
           this.landings++;
           this.scoring.addBonus(res.pts);
           this.pattern.reset();
@@ -357,7 +398,7 @@ export class Simulation {
     }
     if (!this.crashed) {
       const na = nearestAirport(this.terrain.airports, this.plane.x, this.plane.z);
-      if (na && Math.hypot(na.x - this.plane.x, na.z - this.plane.z) < 3000) {
+      if (na && Math.hypot(na.x - this.plane.x, na.z - this.plane.z) < PATTERN_RADIUS_M) {
         const pp = this.pattern.update(na, this.plane.x, this.plane.z, this.plane.yaw);
         if (pp) {
           this.scoring.addBonus(pp);
@@ -398,13 +439,13 @@ export class Simulation {
     this.time += dt;
     this.plane.update(dt, demoInput(this.plane, this.world.rings));
     this.world.update(dt, this.plane);
-    if (this.plane.y < this.plane.groundHeight() + 3) this.plane.reset();
+    if (this.plane.y < this.plane.groundHeight() + MENU_GROUND_CLEAR_M) this.plane.reset();
   }
 
   public demoStep(dt: number): boolean {
     this.time += dt;
     this.plane.update(dt, demoInput(this.plane, this.world.rings));
     this.world.update(dt, this.plane);
-    return this.plane.y < this.plane.groundHeight() + 3 || this.time > 40;
+    return this.plane.y < this.plane.groundHeight() + MENU_GROUND_CLEAR_M || this.time > DEMO_MAX_S;
   }
 }

@@ -2,6 +2,13 @@ import { DEFAULT_KEYMAP, type KeyAction, type KeyMap } from './keymap.ts';
 import { clamp, fbm } from './noise.ts';
 import type { InputState } from './types.ts';
 
+const TRIGGER_PRESSED = 0.15;
+const BUTTON_PRESSED = 0.5;
+const TURB_PITCH_FREQ = 0.55;
+const TURB_ROLL_FREQ = 0.45;
+const TURB_PITCH_AMP = 0.8;
+const TURB_ROLL_AMP = 1.5;
+
 export function mapKeys(
   keys: Record<string, boolean>,
   invertY: boolean,
@@ -23,7 +30,9 @@ export function mapKeys(
   };
 }
 
-export function deadzone(v: number, dz = 0.12): number {
+export const DEFAULT_DEADZONE = 0.12;
+
+export function deadzone(v: number, dz = DEFAULT_DEADZONE): number {
   if (v > dz) return (v - dz) / (1 - dz);
   if (v < -dz) return (v + dz) / (1 - dz);
   return 0;
@@ -31,14 +40,14 @@ export function deadzone(v: number, dz = 0.12): number {
 
 export function mapGamepad(axes: number[], buttons: number[], invertY: boolean): InputState {
   return {
-    throttleUp: (buttons[7] ?? 0) > 0.15,
-    throttleDown: (buttons[6] ?? 0) > 0.15,
+    throttleUp: (buttons[7] ?? 0) > TRIGGER_PRESSED,
+    throttleDown: (buttons[6] ?? 0) > TRIGGER_PRESSED,
     pitch: (invertY ? 1 : -1) * deadzone(axes[1] ?? 0),
     roll: deadzone(axes[0] ?? 0),
     rudder: deadzone(axes[2] ?? 0),
-    trimUp: (buttons[5] ?? 0) > 0.5,
-    trimDown: (buttons[4] ?? 0) > 0.5,
-    brake: (buttons[3] ?? 0) > 0.5,
+    trimUp: (buttons[5] ?? 0) > BUTTON_PRESSED,
+    trimDown: (buttons[4] ?? 0) > BUTTON_PRESSED,
+    brake: (buttons[3] ?? 0) > BUTTON_PRESSED,
   };
 }
 
@@ -133,6 +142,6 @@ export function mapTouch(
 }
 
 export function applyTurbulence(inp: InputState, time: number): void {
-  inp.turbPitch = (fbm(time * 0.55 + 40, 12.3) - 0.5) * 0.8;
-  inp.turbRoll = (fbm(time * 0.45 + 90, 55.1) - 0.5) * 1.5;
+  inp.turbPitch = (fbm(time * TURB_PITCH_FREQ + 40, 12.3) - 0.5) * TURB_PITCH_AMP;
+  inp.turbRoll = (fbm(time * TURB_ROLL_FREQ + 90, 55.1) - 0.5) * TURB_ROLL_AMP;
 }

@@ -7,6 +7,7 @@ import {
   liftForce,
   thrustForce,
 } from './aero.ts';
+import { RIDE_H } from './ground.ts';
 import { clamp, cross } from './noise.ts';
 import { alignAxes, integratePosition, integrateVelocity, rotateBody } from './rigidbody.ts';
 import type { InputState, Vec3 } from './types.ts';
@@ -29,6 +30,38 @@ const KIN = 5;
 const PMAX = 1.4;
 const QMAX = 2.2;
 const RMAX = 0.7;
+const AUTOTHROTTLE_RATE = 2;
+const THROTTLE_RATE = 0.5;
+const AOA_MIN_V = 1;
+const VF_FLOOR = 0.5;
+const CTRL_RATE = 8;
+const TRIM_MIN = -0.12;
+const TRIM_MAX = 0.3;
+const GEAR_RATE = 0.7;
+const FLAP_RATE = 0.5;
+const BUFFET_ONSET = 0.02;
+const BUFFET_WINGROLL = 2.4;
+const BUFFET_NOSEPITCH = 3.2;
+const AUTH_DENOM = 4900;
+const AUTH_MIN = 0.15;
+const AUTH_MAX = 1.6;
+const STAB_DAMP = 0.1;
+const TURN_V_MIN = 25;
+const GROUND_STEER = 0.6;
+const GROUND_STEER_V = 25;
+const RUDDER_AUTH = 0.55;
+const PITCH_EFF = 1.15;
+const ROLL_EFF = 2.1;
+const VY_RELAX = 0.02;
+const PEAKG_DECAY = 0.12;
+const BRAKE_RATE = 2.5;
+const PROP_IDLE = 8;
+const PROP_MAX = 55;
+const SPAWN_ALT_M = 500;
+const SPAWN_PITCH = 0.04;
+const SPAWN_THROTTLE = 0.7;
+const SPAWN_V = 70;
+const STALL_HYST = 0.95;
 
 export class Plane {
   public x = 0;
@@ -74,12 +107,12 @@ export class Plane {
   public reset() {
     const h = Math.max(this.height(0, 0), 0);
     this.x = 0;
-    this.y = h + 500;
+    this.y = h + SPAWN_ALT_M;
     this.z = 0;
     this.yaw = 0;
-    this.pitch = 0.04;
+    this.pitch = SPAWN_PITCH;
     this.roll = 0;
-    this.throttle = 0.7;
+    this.throttle = SPAWN_THROTTLE;
     this.propAngle = 0;
     this.elev = 0;
     this.ail = 0;
@@ -93,10 +126,10 @@ export class Plane {
     this.peakG = 1;
     this.fuelFrac = 1;
     this.beta = 0;
-    this.F = [0, Math.sin(0.04), Math.cos(0.04)];
+    this.F = [0, Math.sin(SPAWN_PITCH), Math.cos(SPAWN_PITCH)];
     this.R = [1, 0, 0];
     this.U = cross(this.F, this.R);
-    this.v = 70;
+    this.v = SPAWN_V;
     this.vx = this.F[0] * this.v;
     this.vy = this.F[1] * this.v;
     this.vz = this.F[2] * this.v;
@@ -142,10 +175,10 @@ export class Plane {
 
   public update(dt: number, input: InputState) {
     if (input.throttleHold != null) {
-      this.throttle += (input.throttleHold - this.throttle) * Math.min(1, 2 * dt);
+      this.throttle += (input.throttleHold - this.throttle) * Math.min(1, AUTOTHROTTLE_RATE * dt);
     } else {
-      if (input.throttleUp) this.throttle += 0.5 * dt;
-      if (input.throttleDown) this.throttle -= 0.5 * dt;
+      if (input.throttleUp) this.throttle += THROTTLE_RATE * dt;
+      if (input.throttleDown) this.throttle -= THROTTLE_RATE * dt;
     }
     this.throttle = clamp(this.throttle, 0, 1);
 
@@ -160,53 +193,53 @@ export class Plane {
     const vf = avx * F[0] + avy * F[1] + avz * F[2];
     const vu = avx * U[0] + avy * U[1] + avz * U[2];
     const vr = avx * R[0] + avy * R[1] + avz * R[2];
-    const alpha = v > 1 ? Math.atan2(-vu, Math.max(vf, 0.5)) : 0;
-    const beta = v > 1 ? Math.asin(clamp(vr / v, -1, 1)) : 0;
+    const alpha = v > AOA_MIN_V ? Math.atan2(-vu, Math.max(vf, VF_FLOOR)) : 0;
+    const beta = v > AOA_MIN_V ? Math.asin(clamp(vr / v, -1, 1)) : 0;
     this.alpha = alpha;
     this.beta = beta;
 
-    const sk = Math.min(1, 8 * dt);
+    const sk = Math.min(1, CTRL_RATE * dt);
     this.elev += ((input.pitch || 0) - this.elev) * sk;
     this.ail += ((input.roll || 0) - this.ail) * sk;
     this.rud += ((input.rudder || 0) - this.rud) * sk;
     if (input.trimUp) this.trim += TRIMRATE * dt;
     if (input.trimDown) this.trim -= TRIMRATE * dt;
-    if (input.trimReset) this.trim = clamp(this.alpha, -0.12, 0.3);
-    this.trim = clamp(this.trim, -0.12, 0.3);
+    if (input.trimReset) this.trim = clamp(this.alpha, TRIM_MIN, TRIM_MAX);
+    this.trim = clamp(this.trim, TRIM_MIN, TRIM_MAX);
     if (input.gearSet != null && !(input.gearSet === 0 && v > VLO)) this.gearCmd = input.gearSet;
     if (input.flapSet != null) this.flapDetent = clamp(Math.round(input.flapSet), 0, 2);
     if (v > FLAPVMO) this.flapDetent = 0;
     const gearT = this.gearCmd;
     const flapT = this.flapDetent / 2;
-    this.gear += (gearT - this.gear) * Math.min(1, 0.7 * dt);
-    this.flap += (flapT - this.flap) * Math.min(1, 0.5 * dt);
+    this.gear += (gearT - this.gear) * Math.min(1, GEAR_RATE * dt);
+    this.flap += (flapT - this.flap) * Math.min(1, FLAP_RATE * dt);
 
     const aoaOver = Math.max(0, Math.abs(alpha) - AOACRIT);
-    const buffet = aoaOver > 0.02 ? aoaOver - 0.02 : 0;
-    const wingDrop = buffet > 0 ? -Math.sign(this.roll || 0.01) * buffet * 2.4 : 0;
-    const noseDrop = buffet > 0 ? -Math.sign(alpha) * buffet * 3.2 : 0;
+    const buffet = aoaOver > BUFFET_ONSET ? aoaOver - BUFFET_ONSET : 0;
+    const wingDrop = buffet > 0 ? -Math.sign(this.roll || 0.01) * buffet * BUFFET_WINGROLL : 0;
+    const noseDrop = buffet > 0 ? -Math.sign(alpha) * buffet * BUFFET_NOSEPITCH : 0;
 
     const gh = Math.max(this.height(this.x, this.z), 0);
-    const onGround = this.y <= gh + 0.9;
+    const onGround = this.y <= gh + RIDE_H;
     const gs = Math.hypot(this.vx, this.vz);
-    const auth = clamp((v * v) / 4900, onGround ? 0 : 0.15, 1.6);
+    const auth = clamp((v * v) / AUTH_DENOM, onGround ? 0 : AUTH_MIN, AUTH_MAX);
     const aRate = dt > 0 ? (alpha - this.alphaPrev) / dt : 0;
     this.alphaPrev = alpha;
-    const stab = KSTAB * (this.trim - alpha) * auth - KDAMP * aRate * auth * 0.1;
-    const turn = (9.8 * -R[1]) / Math.max(v, 25);
-    const steer = onGround ? this.rud * 0.6 * Math.min(1, gs / 25) : 0;
-    const rudd = onGround ? 0 : (input.rudder || 0) * 0.55;
+    const stab = KSTAB * (this.trim - alpha) * auth - KDAMP * aRate * auth * STAB_DAMP;
+    const turn = (G * -R[1]) / Math.max(v, TURN_V_MIN);
+    const steer = onGround ? this.rud * GROUND_STEER * Math.min(1, gs / GROUND_STEER_V) : 0;
+    const rudd = onGround ? 0 : (input.rudder || 0) * RUDDER_AUTH;
     const wv = onGround ? 0 : KWV * beta * auth;
     const adv = onGround ? 0 : -KADV * this.ail * auth;
 
     const sa = Math.sqrt(auth);
     const pCmd = clamp(
-      (input.pitch || 0) * 1.15 * auth + stab + (input.turbPitch || 0) + noseDrop,
+      (input.pitch || 0) * PITCH_EFF * auth + stab + (input.turbPitch || 0) + noseDrop,
       -PMAX * sa,
       PMAX * sa,
     );
     const qCmd = clamp(
-      (input.roll || 0) * 2.1 * auth + (input.turbRoll || 0) + wingDrop,
+      (input.roll || 0) * ROLL_EFF * auth + (input.turbRoll || 0) + wingDrop,
       -QMAX * sa,
       QMAX * sa,
     );
@@ -233,7 +266,7 @@ export class Plane {
     const keel = -KKEEL * vr;
     const rside = onGround ? 0 : this.rud * KRSIDE * auth * v;
     this.gLoad = lift / G;
-    this.peakG = Math.max(this.gLoad, this.peakG - 0.12 * dt);
+    this.peakG = Math.max(this.gLoad, this.peakG - PEAKG_DECAY * dt);
     const side = keel + rside;
     integrateVelocity(
       this,
@@ -242,20 +275,20 @@ export class Plane {
       F[2] * thrust - avz * inv * drag + U[2] * lift + R[2] * side,
       dt,
     );
-    this.vy -= 0.02 * this.vy * dt;
+    this.vy -= VY_RELAX * this.vy * dt;
     if (input.brake && onGround) {
-      const bf = Math.min(1, 2.5 * dt);
+      const bf = Math.min(1, BRAKE_RATE * dt);
       this.vx -= this.vx * bf;
       this.vz -= this.vz * bf;
     }
 
-    this.propAngle += (8 + this.throttle * 55) * dt;
+    this.propAngle += (PROP_IDLE + this.throttle * PROP_MAX) * dt;
 
     integratePosition(this, dt);
   }
 
   public isStalled() {
-    return this.alpha > AOACRIT * 0.95;
+    return this.alpha > AOACRIT * STALL_HYST;
   }
 
   public groundHeight() {

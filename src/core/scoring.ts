@@ -1,3 +1,6 @@
+const COMBO_WINDOW_S = 12;
+const COMBO_MAX = 9;
+
 export class Scoring {
   public score = 0;
   public combo = 0;
@@ -17,8 +20,8 @@ export class Scoring {
   }
 
   public addRing(pts: number): void {
-    this.comboTimer = 12;
-    this.combo = Math.min(this.combo + 1, 9);
+    this.comboTimer = COMBO_WINDOW_S;
+    this.combo = Math.min(this.combo + 1, COMBO_MAX);
     this.score += this.combo * pts;
   }
 

@@ -4,6 +4,29 @@ import type { Vec3 } from './types.ts';
 
 export type ViewMode = 'chase' | 'cockpit';
 
+const COCKPIT_YAW_LIMIT_RAD = 0.7;
+const PAN_PITCH_LIMIT_RAD = 0.4;
+const PAN_SPRINGBACK_RATE = 1.5;
+const PAN_FOLLOW_RATE = 14;
+const COCKPIT_FOCAL_H = 1.35;
+const CHASE_FOCAL_H = 1.12;
+const FOCAL_SPEED_REF = 120;
+const FOCAL_SPEED_SHRINK = 0.1;
+const COCKPIT_FWD_M = 1.0;
+const COCKPIT_UP_M = 0.9;
+const COCKPIT_PAN_SIDE = 0.05;
+const CHASE_BACK_M = 26;
+const CHASE_UP_M = 7;
+const CHASE_POS_FOLLOW_RATE = 10;
+const SHAKE_DECAY_RATE = 1.6;
+const SHAKE_MAX_PX = 16;
+const MIN_DRAW_DIST_M = 1;
+const FOG_START_M = 1800;
+const FOG_SPAN_M = 6500;
+const FOG_MAX_T = 0.92;
+const NEAR_CLIP_M = 2;
+const FAR_CLIP_M = 12000;
+
 function rotAxis(a: Vec3, k: Vec3, ang: number): Vec3 {
   const c = Math.cos(ang),
     s = Math.sin(ang);
@@ -39,10 +62,10 @@ export class Camera {
       while (this.panTYaw > Math.PI) this.panTYaw -= Math.PI * 2;
       while (this.panTYaw < -Math.PI) this.panTYaw += Math.PI * 2;
     } else {
-      this.panTYaw = clamp(this.panTYaw, -0.7, 0.7);
+      this.panTYaw = clamp(this.panTYaw, -COCKPIT_YAW_LIMIT_RAD, COCKPIT_YAW_LIMIT_RAD);
     }
     this.panTPitch += dpitch;
-    this.panTPitch = clamp(this.panTPitch, -0.4, 0.4);
+    this.panTPitch = clamp(this.panTPitch, -PAN_PITCH_LIMIT_RAD, PAN_PITCH_LIMIT_RAD);
   }
 
   public resetPan(): void {
@@ -52,11 +75,11 @@ export class Camera {
 
   public updatePan(dt: number): void {
     if (!this.panHold) {
-      const k = 1 - Math.exp(-1.5 * dt);
+      const k = 1 - Math.exp(-PAN_SPRINGBACK_RATE * dt);
       this.panTYaw -= this.panTYaw * k;
       this.panTPitch -= this.panTPitch * k;
     }
-    const s = 1 - Math.exp(-14 * dt);
+    const s = 1 - Math.exp(-PAN_FOLLOW_RATE * dt);
     let ey = this.panTYaw - this.panYaw;
     while (ey > Math.PI) ey -= Math.PI * 2;
     while (ey < -Math.PI) ey += Math.PI * 2;
@@ -83,25 +106,37 @@ export class Camera {
       this.F = rotAxis(this.F, this.R, -this.panPitch);
       this.U = rotAxis(this.U, this.R, -this.panPitch);
     }
-    this.focal = this.h * (cockpit ? 1.35 : 1.12 - (plane.v / 120) * 0.1);
+    this.focal =
+      this.h *
+      (cockpit
+        ? COCKPIT_FOCAL_H
+        : CHASE_FOCAL_H - (plane.v / FOCAL_SPEED_REF) * FOCAL_SPEED_SHRINK);
     let target: Vec3;
     if (cockpit) {
       target = [
-        plane.x + this.F[0] * 1.0 + this.U[0] * 0.9 + this.R[0] * this.panYaw * 0.05,
-        plane.y + this.F[1] * 1.0 + this.U[1] * 0.9 + this.R[1] * this.panYaw * 0.05,
-        plane.z + this.F[2] * 1.0 + this.U[2] * 0.9 + this.R[2] * this.panYaw * 0.05,
+        plane.x +
+          this.F[0] * COCKPIT_FWD_M +
+          this.U[0] * COCKPIT_UP_M +
+          this.R[0] * this.panYaw * COCKPIT_PAN_SIDE,
+        plane.y +
+          this.F[1] * COCKPIT_FWD_M +
+          this.U[1] * COCKPIT_UP_M +
+          this.R[1] * this.panYaw * COCKPIT_PAN_SIDE,
+        plane.z +
+          this.F[2] * COCKPIT_FWD_M +
+          this.U[2] * COCKPIT_UP_M +
+          this.R[2] * this.panYaw * COCKPIT_PAN_SIDE,
       ];
     } else {
       target = [
-        plane.x - this.F[0] * 26 + this.U[0] * 7,
-        plane.y - this.F[1] * 26 + this.U[1] * 7,
-        plane.z - this.F[2] * 26 + this.U[2] * 7,
+        plane.x - this.F[0] * CHASE_BACK_M + this.U[0] * CHASE_UP_M,
+        plane.y - this.F[1] * CHASE_BACK_M + this.U[1] * CHASE_UP_M,
+        plane.z - this.F[2] * CHASE_BACK_M + this.U[2] * CHASE_UP_M,
       ];
     }
     if (!this.pos || cockpit) this.pos = target;
     else {
-      const rate = 10;
-      const a = 1 - Math.exp(-rate * dt);
+      const a = 1 - Math.exp(-CHASE_POS_FOLLOW_RATE * dt);
       const cp = this.pos;
       for (let i = 0; i < 3; i++) cp[i] += (target[i] - cp[i]) * a;
     }
@@ -111,9 +146,9 @@ export class Camera {
     this.sx = 0;
     this.sy = 0;
     if (this.shake > 0) {
-      this.shake = Math.max(0, this.shake - dt * 1.6);
-      this.sx = (Math.random() * 2 - 1) * 16 * this.shake;
-      this.sy = (Math.random() * 2 - 1) * 16 * this.shake;
+      this.shake = Math.max(0, this.shake - dt * SHAKE_DECAY_RATE);
+      this.sx = (Math.random() * 2 - 1) * SHAKE_MAX_PX * this.shake;
+      this.sy = (Math.random() * 2 - 1) * SHAKE_MAX_PX * this.shake;
     }
   }
 
@@ -124,7 +159,7 @@ export class Camera {
       dy = p[1] - cam[1],
       dz = p[2] - cam[2];
     const zc = dx * this.F[0] + dy * this.F[1] + dz * this.F[2];
-    if (zc < 1) return null;
+    if (zc < MIN_DRAW_DIST_M) return null;
     const xc = dx * this.R[0] + dy * this.R[1] + dz * this.R[2];
     const yc = dx * this.U[0] + dy * this.U[1] + dz * this.U[2];
     const s = this.focal / zc;
@@ -132,8 +167,8 @@ export class Camera {
   }
 
   public fogT(d: number): number {
-    const t = (d - 1800) / 6500;
-    return t < 0 ? 0 : t > 0.92 ? 0.92 : t;
+    const t = (d - FOG_START_M) / FOG_SPAN_M;
+    return t < 0 ? 0 : t > FOG_MAX_T ? FOG_MAX_T : t;
   }
 
   public buildView(): Float32Array {
@@ -164,8 +199,8 @@ export class Camera {
   public buildProj(): Float32Array {
     const f = (2 * this.focal) / this.h,
       a = this.w / this.h,
-      zn = 2,
-      zf = 12000;
+      zn = NEAR_CLIP_M,
+      zf = FAR_CLIP_M;
     return new Float32Array([
       f / a,
       0,

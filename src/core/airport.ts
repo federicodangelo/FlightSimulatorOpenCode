@@ -25,6 +25,21 @@ export const RWY_WID = 40;
 export const PAD_R = 650;
 export const PAD_BLEND = 300;
 export const MIN_SPACING = 3000;
+const AIRPORT_COUNT_MIN = 2;
+const AIRPORT_COUNT_SPAN = 3;
+const SITE_TRIES = 240;
+const GOLDEN_ANGLE = 2.399963;
+const SITE_JITTER = 0.7;
+const NEAR_DIST_BASE_M = 250;
+const NEAR_RING_COUNT = 6;
+const NEAR_RING_STEP_M = 350;
+const FAR_DIST_BASE_M = 3000;
+const FAR_RING_COUNT = 8;
+const FAR_RING_STEP_M = 550;
+const SITE_ALT_MIN_M = 12;
+const SITE_ALT_MAX_M = 420;
+const SITE_SPREAD_MAX_M = 18;
+const SITE_SCORE_ACCEPT = 12;
 
 const smoothT = (t: number): number => t * t * (3 - 2 * t);
 
@@ -97,15 +112,17 @@ export function placeAirports(
   height: (x: number, z: number) => number,
   rand: () => number,
 ): Airport[] {
-  const count = 2 + Math.floor(rand() * 3);
+  const count = AIRPORT_COUNT_MIN + Math.floor(rand() * AIRPORT_COUNT_SPAN);
   const airports: Airport[] = [];
   for (let n = 0; n < count; n++) {
     const near = n === 0;
     let best: Airport | null = null;
     let bestScore = -1;
-    for (let i = 0; i < 240; i++) {
-      const ang = i * 2.399963 + rand() * 0.7;
-      const dist = near ? 250 + (i % 6) * 350 + rand() * 350 : 3000 + (i % 8) * 550 + rand() * 550;
+    for (let i = 0; i < SITE_TRIES; i++) {
+      const ang = i * GOLDEN_ANGLE + rand() * SITE_JITTER;
+      const dist = near
+        ? NEAR_DIST_BASE_M + (i % NEAR_RING_COUNT) * NEAR_RING_STEP_M + rand() * NEAR_RING_STEP_M
+        : FAR_DIST_BASE_M + (i % FAR_RING_COUNT) * FAR_RING_STEP_M + rand() * FAR_RING_STEP_M;
       const cx = Math.cos(ang) * dist,
         cz = Math.sin(ang) * dist;
       if (airports.some((a) => (cx - a.x) ** 2 + (cz - a.z) ** 2 < MIN_SPACING * MIN_SPACING))
@@ -114,7 +131,7 @@ export function placeAirports(
       const ax = Math.sin(hdg),
         az = Math.cos(hdg);
       const h0 = height(cx, cz);
-      if (h0 < 12 || h0 > 420) continue;
+      if (h0 < SITE_ALT_MIN_M || h0 > SITE_ALT_MAX_M) continue;
       let mn = h0,
         mx = h0;
       for (const [du, dv] of PROBES) {
@@ -123,12 +140,12 @@ export function placeAirports(
         if (h > mx) mx = h;
       }
       const spread = mx - mn;
-      if (spread > 18) continue;
-      if (18 - spread > bestScore) {
-        bestScore = 18 - spread;
+      if (spread > SITE_SPREAD_MAX_M) continue;
+      if (SITE_SPREAD_MAX_M - spread > bestScore) {
+        bestScore = SITE_SPREAD_MAX_M - spread;
         best = makeAirport(cx, cz, hdg, h0, rand);
       }
-      if (bestScore > 12) break;
+      if (bestScore > SITE_SCORE_ACCEPT) break;
     }
     if (best) airports.push(best);
   }

@@ -7,15 +7,25 @@ export const KI = 0.06;
 export const TMAX = 6.5;
 export const VMO = 140;
 export const GE_RANGE = 6;
+const CL0_BASE = 0.3;
+const CL0_FLAP_GAIN = 0.55;
+const CLMAX_BASE = 1.35;
+const CLMAX_FLAP_GAIN = 0.5;
+const POSTSTALL_FLOOR = 0.3;
+const POSTSTALL_SLOPE = 1.6;
+const GE_INDUCED_CUT = 0.35;
+const CD_GEAR = 0.008;
+const CD_FLAP = 0.015;
+const GE_LIFT_GAIN = 0.22;
 
 export function liftCoef(alpha: number, flap: number): number {
-  const cl0 = 0.3 + 0.55 * flap;
-  const clMax = 1.35 + 0.5 * flap;
+  const cl0 = CL0_BASE + CL0_FLAP_GAIN * flap;
+  const clMax = CLMAX_BASE + CLMAX_FLAP_GAIN * flap;
   const slope = (clMax - cl0) / AOACRIT;
   const aa = Math.abs(alpha);
   if (aa <= AOACRIT) return cl0 + slope * alpha;
   const s = alpha < 0 ? -1 : 1;
-  return s * clMax * Math.max(0.3, 1 - (aa - AOACRIT) * 1.6);
+  return s * clMax * Math.max(POSTSTALL_FLOOR, 1 - (aa - AOACRIT) * POSTSTALL_SLOPE);
 }
 
 export function groundEffect(agl: number): number {
@@ -23,11 +33,11 @@ export function groundEffect(agl: number): number {
 }
 
 export function dragCoef(cl: number, ge: number, gear: number, flap: number): number {
-  return CD0 + KI * (1 - 0.35 * ge) * cl * cl + 0.008 * gear + 0.015 * flap;
+  return CD0 + KI * (1 - GE_INDUCED_CUT * ge) * cl * cl + CD_GEAR * gear + CD_FLAP * flap;
 }
 
 export function liftForce(v: number, cl: number, ge: number): number {
-  return K * v * v * cl * (1 + 0.22 * ge);
+  return K * v * v * cl * (1 + GE_LIFT_GAIN * ge);
 }
 
 export function dragForce(v: number, cd: number): number {

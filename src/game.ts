@@ -28,6 +28,15 @@ function mustGetEl<T extends HTMLElement>(id: string): T {
 const DEMO_MODES: Mode[] = ['rings', 'free', 'landing', 'xc'];
 const FIXED_DT = 1 / 60;
 const MAX_STEPS = 5;
+const MOUSE_PAN_RATE = 0.0022;
+const DRAG_MOVED_PX = 3;
+const MAX_FRAME_DT_S = 0.05;
+const FPS_SMOOTH_RATE = 6;
+const BOUNCE_SHAKE = 0.4;
+const TOD_STAGES = 3;
+const VIS_STAGES = 3;
+const RING_CLOCK_LONG_S = 120;
+const RING_CLOCK_SHORT_S = 60;
 
 export class Game {
   public terrain = new TerrainFieldFbm();
@@ -128,10 +137,10 @@ export class Game {
     });
     window.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement === this.renderer.cv) {
-        this.renderer.cam.addPan(e.movementX * 0.0022, -e.movementY * 0.0022);
+        this.renderer.cam.addPan(e.movementX * MOUSE_PAN_RATE, -e.movementY * MOUSE_PAN_RATE);
       } else if (this.mDrag) {
-        if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3) this.mDragMoved = true;
-        this.renderer.cam.addPan(e.movementX * 0.0022, -e.movementY * 0.0022);
+        if (Math.abs(e.movementX) + Math.abs(e.movementY) > DRAG_MOVED_PX) this.mDragMoved = true;
+        this.renderer.cam.addPan(e.movementX * MOUSE_PAN_RATE, -e.movementY * MOUSE_PAN_RATE);
       }
     });
     this.touch.attach(this.renderer.cv, () => this.state === 'playing' && !this.settingsOpen);
@@ -275,10 +284,11 @@ export class Game {
         if (typeof s.muted === 'boolean') this.audio.setMuted(s.muted);
         if (typeof s.showStats === 'boolean') this.showStats = s.showStats;
         else if (typeof s.showFps === 'boolean') this.showStats = s.showFps;
-        if (typeof s.tod === 'number' && s.tod >= 0 && s.tod <= 2) this.tod = s.tod;
-        if (typeof s.vis === 'number' && s.vis >= 0 && s.vis <= 2) this.vis = s.vis;
+        if (typeof s.tod === 'number' && s.tod >= 0 && s.tod < TOD_STAGES) this.tod = s.tod;
+        if (typeof s.vis === 'number' && s.vis >= 0 && s.vis < VIS_STAGES) this.vis = s.vis;
         if (typeof s.fuelOn === 'boolean') this.sim.fuelOn = s.fuelOn;
-        if (s.ringClock === 60 || s.ringClock === 120) this.sim.ringClock = s.ringClock;
+        if (s.ringClock === RING_CLOCK_SHORT_S || s.ringClock === RING_CLOCK_LONG_S)
+          this.sim.ringClock = s.ringClock;
         if (typeof s.compassRotate === 'boolean') this.compassRotate = s.compassRotate;
         if (s.mode === 'free' || s.mode === 'rings' || s.mode === 'landing' || s.mode === 'xc')
           this.sim.mode = s.mode;
@@ -365,13 +375,13 @@ export class Game {
   }
 
   public cycleTod() {
-    this.tod = (this.tod + 1) % 3;
+    this.tod = (this.tod + 1) % TOD_STAGES;
     this.renderer.env.setTod(this.tod);
     this.saveSettings();
   }
 
   public cycleVis() {
-    this.vis = (this.vis + 1) % 3;
+    this.vis = (this.vis + 1) % VIS_STAGES;
     this.renderer.env.setVis(this.vis);
     this.saveSettings();
   }
@@ -382,7 +392,8 @@ export class Game {
   }
 
   public cycleRingClock() {
-    this.sim.ringClock = this.sim.ringClock === 120 ? 60 : 120;
+    this.sim.ringClock =
+      this.sim.ringClock === RING_CLOCK_LONG_S ? RING_CLOCK_SHORT_S : RING_CLOCK_LONG_S;
     this.saveSettings();
   }
 
@@ -563,7 +574,7 @@ export class Game {
       case 'liftoff':
         break;
       case 'bounce':
-        this.renderer.shake = Math.max(this.renderer.shake, 0.4);
+        this.renderer.shake = Math.max(this.renderer.shake, BOUNCE_SHAKE);
         break;
       case 'crash':
         this.audio.crash();
@@ -631,9 +642,9 @@ export class Game {
   private loop(t: number) {
     let dt = (t - this.lastT) / 1000;
     this.lastT = t;
-    if (dt > 0.05) dt = 0.05;
+    if (dt > MAX_FRAME_DT_S) dt = MAX_FRAME_DT_S;
     this.time += dt;
-    if (dt > 0) this.fps += (1 / dt - this.fps) * Math.min(1, 6 * dt);
+    if (dt > 0) this.fps += (1 / dt - this.fps) * Math.min(1, FPS_SMOOTH_RATE * dt);
 
     const gp = this.gamepad.poll(this.invertY);
     this.gpState = gp.state;

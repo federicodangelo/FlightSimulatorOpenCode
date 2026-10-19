@@ -1,4 +1,5 @@
 import { type Airport, onRunway, rwyLocal } from './airport.ts';
+import { CRASH_BANK, CRASH_SINK, STRIP_MARGIN_M } from './ground.ts';
 import type { Plane } from './plane.ts';
 
 export interface Touchdown {
@@ -32,10 +33,32 @@ export const LANDING_PTS: Record<Grade, number> = {
   F: 0,
 };
 
+const TOUCHDOWN_ALT_M = 3;
+const SPEED_FOUL_MS = 110;
+const OFFSET_FOUL_M = 24;
+const SPEED_SLUGGISH = 45;
+const SPEED_SOFT_MAX = 85;
+const SPEED_FIRM_MAX = 105;
+const SINK_SOFT = 2;
+const SINK_FIRM = 3.5;
+const SINK_HARD = 5;
+const OFFSET_TIGHT_M = 3;
+const OFFSET_FAIR_M = 8;
+const OFFSET_WIDE_M = 15;
+const BANK_CAREFUL = 0.12;
+const BANK_LOOSE = 0.3;
+const PEN_MINOR = 1;
+const PEN_MODERATE = 2;
+const PEN_MAJOR = 3;
+const PEN_SEVERE = 4;
+const GRADE_B_PEN = 2;
+const GRADE_C_PEN = 4;
+const GRADE_D_PEN = 6;
+
 export function detectTouchdown(plane: Plane, airports: Airport[]): Touchdown | null {
   for (const a of airports) {
-    if (!onRunway(a, plane.x, plane.z, 6)) continue;
-    if (plane.y - a.padH > 3) continue;
+    if (!onRunway(a, plane.x, plane.z, STRIP_MARGIN_M)) continue;
+    if (plane.y - a.padH > TOUCHDOWN_ALT_M) continue;
     const [along, offset] = rwyLocal(a, plane.x, plane.z);
     return {
       airport: a,
@@ -57,30 +80,57 @@ export function gradeLanding(t: Touchdown): LandingResult {
     along: t.along,
     bank: t.bank,
   };
-  if (t.sink > 6.5 || t.speed > 110 || Math.abs(t.bank) > 0.6 || Math.abs(t.offset) > 24)
+  if (
+    t.sink > CRASH_SINK ||
+    t.speed > SPEED_FOUL_MS ||
+    Math.abs(t.bank) > CRASH_BANK ||
+    Math.abs(t.offset) > OFFSET_FOUL_M
+  )
     return { grade: 'F', pts: 0, crash: true, ...base };
 
   let pen = 0;
-  if (t.speed < 45) pen += 2;
-  else if (t.speed > 105) pen += 4;
-  else if (t.speed > 85) pen += 2;
-  if (t.sink > 5) pen += 4;
-  else if (t.sink > 3.5) pen += 2;
-  else if (t.sink > 2) pen += 1;
+  if (t.speed < SPEED_SLUGGISH) pen += PEN_MODERATE;
+  else if (t.speed > SPEED_FIRM_MAX) pen += PEN_SEVERE;
+  else if (t.speed > SPEED_SOFT_MAX) pen += PEN_MODERATE;
+  if (t.sink > SINK_HARD) pen += PEN_SEVERE;
+  else if (t.sink > SINK_FIRM) pen += PEN_MODERATE;
+  else if (t.sink > SINK_SOFT) pen += PEN_MINOR;
   const ao = Math.abs(t.offset);
-  if (ao > 15) pen += 3;
-  else if (ao > 8) pen += 2;
-  else if (ao > 3) pen += 1;
+  if (ao > OFFSET_WIDE_M) pen += PEN_MAJOR;
+  else if (ao > OFFSET_FAIR_M) pen += PEN_MODERATE;
+  else if (ao > OFFSET_TIGHT_M) pen += PEN_MINOR;
   const aa = Math.abs(t.along);
-  if (aa > t.airport.len / 3) pen += 3;
-  else if (aa > t.airport.len / 6) pen += 1;
+  if (aa > t.airport.len / 3) pen += PEN_MAJOR;
+  else if (aa > t.airport.len / 6) pen += PEN_MINOR;
   const ab = Math.abs(t.bank);
-  if (ab > 0.3) pen += 2;
-  else if (ab > 0.12) pen += 1;
+  if (ab > BANK_LOOSE) pen += PEN_MODERATE;
+  else if (ab > BANK_CAREFUL) pen += PEN_MINOR;
 
-  const grade: Grade = pen === 0 ? 'A' : pen <= 2 ? 'B' : pen <= 4 ? 'C' : pen <= 6 ? 'D' : 'E';
+  const grade: Grade =
+    pen === 0
+      ? 'A'
+      : pen <= GRADE_B_PEN
+        ? 'B'
+        : pen <= GRADE_C_PEN
+          ? 'C'
+          : pen <= GRADE_D_PEN
+            ? 'D'
+            : 'E';
   return { grade, pts: LANDING_PTS[grade], crash: false, ...base };
 }
+
+const PATTERN_HEADING_TOL = 0.7;
+const LEG_LAT_MIN_M = 150;
+const BASE_LEG_LAT_MAX_M = 600;
+const CROSS_LEG_LAT_MAX_M = 800;
+const CROSS_LEG_ALONG_PAD_M = 400;
+const FINAL_HEADING_TOL = 0.45;
+const FINAL_LAT_MAX_M = 300;
+const FINAL_GAP_MIN_M = 200;
+const FINAL_GAP_MAX_M = 2600;
+const PTS_BASE_LEG = 50;
+const PTS_CROSS_LEG = 50;
+const PTS_FINAL = 150;
 
 export class PatternTracker {
   public leg = 0;
@@ -95,33 +145,33 @@ export class PatternTracker {
     const al = Math.abs(lat);
     if (
       this.leg === 0 &&
-      Math.abs(Math.abs(d) - Math.PI) < 0.7 &&
-      al > 150 &&
-      al < 600 &&
+      Math.abs(Math.abs(d) - Math.PI) < PATTERN_HEADING_TOL &&
+      al > LEG_LAT_MIN_M &&
+      al < BASE_LEG_LAT_MAX_M &&
       Math.abs(along) < a.len
     ) {
       this.leg = 1;
-      return 50;
+      return PTS_BASE_LEG;
     }
     if (
       this.leg === 1 &&
-      Math.abs(Math.abs(d) - Math.PI / 2) < 0.7 &&
-      al > 150 &&
-      al < 800 &&
-      Math.abs(along) < a.len / 2 + 400
+      Math.abs(Math.abs(d) - Math.PI / 2) < PATTERN_HEADING_TOL &&
+      al > LEG_LAT_MIN_M &&
+      al < CROSS_LEG_LAT_MAX_M &&
+      Math.abs(along) < a.len / 2 + CROSS_LEG_ALONG_PAD_M
     ) {
       this.leg = 2;
-      return 50;
+      return PTS_CROSS_LEG;
     }
     if (
       this.leg === 2 &&
-      Math.abs(d) < 0.45 &&
-      al < 300 &&
-      along < -a.len / 2 - 200 &&
-      along > -a.len / 2 - 2600
+      Math.abs(d) < FINAL_HEADING_TOL &&
+      al < FINAL_LAT_MAX_M &&
+      along < -a.len / 2 - FINAL_GAP_MIN_M &&
+      along > -a.len / 2 - FINAL_GAP_MAX_M
     ) {
       this.leg = 3;
-      return 150;
+      return PTS_FINAL;
     }
     return 0;
   }

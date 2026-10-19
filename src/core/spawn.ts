@@ -1,6 +1,31 @@
 import type { Plane } from './plane.ts';
 import type { Ring } from './types.ts';
 
+const RING_R_SMALL_M = 45;
+const RING_R_BIG_M = 70;
+const RING_ALT_BASE_M = 200;
+const RING_ALT_SPAN_M = 450;
+const TALL_ALT_BASE_M = 300;
+const TALL_ALT_SPAN_M = 300;
+const MOVER_AMP_BASE_M = 120;
+const MOVER_AMP_SPAN_M = 140;
+const MOVER_SPD_BASE = 0.5;
+const MOVER_SPD_SPAN = 0.6;
+const CHAIN_LEN = 3;
+const CHAIN_STEP_M = 550;
+const CHAIN_HEADING_JITTER = 0.35;
+const CHAIN_OFFSET_M = 210;
+const CHAIN_SMALL_CHANCE = 0.4;
+const CHANCE_CHAIN_START = 0.35;
+const CHAIN_START_DIST_BASE_M = 900;
+const CHAIN_START_DIST_SPAN_M = 600;
+const FREE_DIST_BASE_M = 700;
+const FREE_DIST_SPAN_M = 2000;
+const PLACE_TRIES = 6;
+const KIND1_CHANCE = 0.15;
+const KIND2_CHANCE = 0.27;
+const KIND3_CHANCE = 0.36;
+
 export class RingSpawner {
   private height: (x: number, z: number) => number;
   private avoid: ((x: number, z: number) => boolean) | null;
@@ -17,12 +42,13 @@ export class RingSpawner {
 
   private placeRing(r: Ring, kind: number) {
     r.kind = kind;
-    r.r = kind === 2 ? 45 : 70;
-    r.y = Math.max(this.height(r.x, r.z), 0) + 200 + Math.random() * 450;
-    if (kind === 3) r.y = Math.max(this.height(r.x, r.z), 0) + 300 + Math.random() * 300;
+    r.r = kind === 2 ? RING_R_SMALL_M : RING_R_BIG_M;
+    r.y = Math.max(this.height(r.x, r.z), 0) + RING_ALT_BASE_M + Math.random() * RING_ALT_SPAN_M;
+    if (kind === 3)
+      r.y = Math.max(this.height(r.x, r.z), 0) + TALL_ALT_BASE_M + Math.random() * TALL_ALT_SPAN_M;
     r.baseY = r.y;
-    r.amp = kind === 1 ? 120 + Math.random() * 140 : 0;
-    r.spd = 0.5 + Math.random() * 0.6;
+    r.amp = kind === 1 ? MOVER_AMP_BASE_M + Math.random() * MOVER_AMP_SPAN_M : 0;
+    r.spd = MOVER_SPD_BASE + Math.random() * MOVER_SPD_SPAN;
     r.ph = Math.random() * Math.PI * 2;
     r.flash = 0;
   }
@@ -30,27 +56,27 @@ export class RingSpawner {
   public spawn(r: Ring, plane: Plane) {
     if (this.chainLeft > 0) {
       this.chainLeft--;
-      this.chainA += (Math.random() - 0.5) * 0.35;
-      this.chainX += Math.cos(this.chainA) * 550;
-      this.chainZ += Math.sin(this.chainA) * 550;
+      this.chainA += (Math.random() - 0.5) * CHAIN_HEADING_JITTER;
+      this.chainX += Math.cos(this.chainA) * CHAIN_STEP_M;
+      this.chainZ += Math.sin(this.chainA) * CHAIN_STEP_M;
       this.chainSide *= -1;
-      r.x = this.chainX + Math.cos(this.chainA + Math.PI / 2) * 210 * this.chainSide;
-      r.z = this.chainZ + Math.sin(this.chainA + Math.PI / 2) * 210 * this.chainSide;
+      r.x = this.chainX + Math.cos(this.chainA + Math.PI / 2) * CHAIN_OFFSET_M * this.chainSide;
+      r.z = this.chainZ + Math.sin(this.chainA + Math.PI / 2) * CHAIN_OFFSET_M * this.chainSide;
       if (!this.avoid?.(r.x, r.z)) {
         r.nx = Math.cos(this.chainA);
         r.nz = Math.sin(this.chainA);
-        this.placeRing(r, Math.random() < 0.4 ? 2 : 0);
+        this.placeRing(r, Math.random() < CHAIN_SMALL_CHANCE ? 2 : 0);
         return;
       }
       this.chainLeft = 0;
     }
-    if (Math.random() < 0.35) {
+    if (Math.random() < CHANCE_CHAIN_START) {
       const a0 = Math.random() * Math.PI * 2;
-      const d0 = 900 + Math.random() * 600;
+      const d0 = CHAIN_START_DIST_BASE_M + Math.random() * CHAIN_START_DIST_SPAN_M;
       const cx = plane.x + Math.cos(a0) * d0,
         cz = plane.z + Math.sin(a0) * d0;
       if (!this.avoid?.(cx, cz)) {
-        this.chainLeft = 3;
+        this.chainLeft = CHAIN_LEN;
         this.chainA = a0;
         this.chainX = cx;
         this.chainZ = cz;
@@ -60,19 +86,19 @@ export class RingSpawner {
       }
     }
     let a = Math.random() * Math.PI * 2,
-      d = 700 + Math.random() * 2000;
-    for (let tries = 0; tries < 6; tries++) {
+      d = FREE_DIST_BASE_M + Math.random() * FREE_DIST_SPAN_M;
+    for (let tries = 0; tries < PLACE_TRIES; tries++) {
       r.x = plane.x + Math.cos(a) * d;
       r.z = plane.z + Math.sin(a) * d;
       if (!this.avoid?.(r.x, r.z)) break;
       a = Math.random() * Math.PI * 2;
-      d = 700 + Math.random() * 2000;
+      d = FREE_DIST_BASE_M + Math.random() * FREE_DIST_SPAN_M;
     }
     const na = Math.random() * Math.PI * 2;
     r.nx = Math.sin(na);
     r.nz = Math.cos(na);
     const roll = Math.random();
-    const kind = roll < 0.15 ? 1 : roll < 0.27 ? 2 : roll < 0.36 ? 3 : 0;
+    const kind = roll < KIND1_CHANCE ? 1 : roll < KIND2_CHANCE ? 2 : roll < KIND3_CHANCE ? 3 : 0;
     this.placeRing(r, kind);
   }
 }

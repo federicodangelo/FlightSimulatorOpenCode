@@ -1,6 +1,7 @@
 export const FUEL_CAP = 1200;
 export const FUEL_IDLE = 0.05;
 export const FUEL_MAX = 0.25;
+export const REFUEL_RATE = 5;
 
 export class Fuel {
   public cap: number;
@@ -16,7 +17,7 @@ export class Fuel {
   }
 
   public refuel(dt: number): void {
-    this.level = Math.min(this.cap, this.level + 5 * dt);
+    this.level = Math.min(this.cap, this.level + REFUEL_RATE * dt);
   }
 
   public percent(): number {

@@ -1,7 +1,22 @@
 import { cross, dot, norm } from '../../core/noise.ts';
 import type { Plane } from '../../core/plane.ts';
 import type { RGBA, Vec3 } from '../../core/types.ts';
+import { RWY_LIFT } from './airport.ts';
 import type { MeshCtx } from './common.ts';
+
+const GEAR_MIN_DEPLOY = 0.03;
+const GEAR_HUB_Y = -0.08;
+const GEAR_EXT_M = 0.45;
+const WHEEL_R_M = 0.3;
+const WHEEL_W_M = 0.13;
+const STRUT_HALF_W_M = 0.07;
+const STRUT_TOP_Y = -0.3;
+const STRUT_WHEEL_OVERLAP = 0.4;
+const SHADOW_LIFT = RWY_LIFT + 0.02;
+const SHADOW_FADE_ALT_M = 350;
+const SHADOW_ALPHA = 0.35;
+const SHADOW_RX_M = 12.6;
+const SHADOW_RZ_M = 6.3;
 
 export interface MeshTri {
   v: Vec3[];
@@ -226,9 +241,9 @@ export function buildPlane(
   }
   o = surf([0, 0.8, -4.9], [0, 3.1, -4.8], AFT, 0.9, plane.rud * 0.45, [216, 52, 52], d, o);
 
-  if (plane.gear > 0.03) {
+  if (plane.gear > GEAR_MIN_DEPLOY) {
     const g = plane.gear;
-    const wy = -0.08 - 0.45 * g;
+    const wy = GEAR_HUB_Y - GEAR_EXT_M * g;
     for (const [gx, gz] of [
       [0, 2.0],
       [1.7, 0.1],
@@ -240,10 +255,10 @@ export function buildPlane(
       ] as Vec3[]) {
         o = pushQuad(
           [
-            [gx - 0.07, -0.3, gz],
-            [gx + 0.07, -0.3, gz],
-            [gx + 0.07, wy + 0.4, gz],
-            [gx - 0.07, wy + 0.4, gz],
+            [gx - STRUT_HALF_W_M, STRUT_TOP_Y, gz],
+            [gx + STRUT_HALF_W_M, STRUT_TOP_Y, gz],
+            [gx + STRUT_HALF_W_M, wy + STRUT_WHEEL_OVERLAP, gz],
+            [gx - STRUT_HALF_W_M, wy + STRUT_WHEEL_OVERLAP, gz],
           ],
           nrm,
           [60, 62, 68],
@@ -251,8 +266,8 @@ export function buildPlane(
           o,
         );
       }
-      const wr = 0.3 * g,
-        ww = 0.13;
+      const wr = WHEEL_R_M * g,
+        ww = WHEEL_W_M;
       for (let i = 0; i < 6; i++) {
         const a0 = (i / 6) * Math.PI * 2,
           a1 = ((i + 1) / 6) * Math.PI * 2,
@@ -370,9 +385,9 @@ export function buildPropBlades(ctx: MeshCtx, plane: Plane, d: Float32Array, o: 
 export function buildShadow(ctx: MeshCtx, plane: Plane, d: Float32Array, o: number): number {
   const gh = Math.max(plane.groundHeight(), 0);
   const alt = plane.y - gh;
-  if (alt > 350) return o;
-  const alpha = 0.35 * (1 - alt / 350);
-  const cy = gh + 0.08;
+  if (alt > SHADOW_FADE_ALT_M) return o;
+  const alpha = SHADOW_ALPHA * (1 - alt / SHADOW_FADE_ALT_M);
+  const cy = gh + SHADOW_LIFT;
   for (let i = 0; i < 16; i++) {
     const a0 = (i / 16) * Math.PI * 2,
       a1 = ((i + 1) / 16) * Math.PI * 2;
@@ -380,9 +395,9 @@ export function buildShadow(ctx: MeshCtx, plane: Plane, d: Float32Array, o: numb
     o = ctx.pushV(
       d,
       o,
-      plane.x + Math.cos(a0) * 12.6,
+      plane.x + Math.cos(a0) * SHADOW_RX_M,
       cy,
-      plane.z + Math.sin(a0) * 6.3,
+      plane.z + Math.sin(a0) * SHADOW_RZ_M,
       0,
       0,
       0,
@@ -391,9 +406,9 @@ export function buildShadow(ctx: MeshCtx, plane: Plane, d: Float32Array, o: numb
     o = ctx.pushV(
       d,
       o,
-      plane.x + Math.cos(a1) * 12.6,
+      plane.x + Math.cos(a1) * SHADOW_RX_M,
       cy,
-      plane.z + Math.sin(a1) * 6.3,
+      plane.z + Math.sin(a1) * SHADOW_RZ_M,
       0,
       0,
       0,

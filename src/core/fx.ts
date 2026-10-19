@@ -1,5 +1,13 @@
 import type { Plane } from './plane.ts';
 
+const VAPOR_BANK_SIN = 0.5;
+const VAPOR_MIN_SPEED = 55;
+const VAPOR_EMIT_INTERVAL = 0.045;
+const TRAIL_MIN_SPEED = 95;
+const TRAIL_HUMIDITY_MIN = 0.55;
+const TRAIL_EMIT_INTERVAL = 0.06;
+const TRAIL_BASE_WEIGHT = 0.5;
+
 export interface FxEmitters {
   wings: boolean;
   tail: boolean;
@@ -12,16 +20,19 @@ export class FlightFx {
   public update(dt: number, plane: Plane, humidity: number): FxEmitters {
     let wings = false,
       tail = false;
-    if ((Math.abs(Math.sin(plane.roll)) > 0.5 && plane.v > 55) || plane.isStalled()) {
+    if (
+      (Math.abs(Math.sin(plane.roll)) > VAPOR_BANK_SIN && plane.v > VAPOR_MIN_SPEED) ||
+      plane.isStalled()
+    ) {
       this.vaporAcc += dt;
-      if (this.vaporAcc > 0.045) {
+      if (this.vaporAcc > VAPOR_EMIT_INTERVAL) {
         this.vaporAcc = 0;
         wings = true;
       }
     }
-    if (plane.v > 95 && humidity > 0.55) {
-      this.trailAcc += dt * (0.5 + humidity);
-      if (this.trailAcc > 0.06) {
+    if (plane.v > TRAIL_MIN_SPEED && humidity > TRAIL_HUMIDITY_MIN) {
+      this.trailAcc += dt * (TRAIL_BASE_WEIGHT + humidity);
+      if (this.trailAcc > TRAIL_EMIT_INTERVAL) {
         this.trailAcc = 0;
         tail = true;
       }

@@ -2,6 +2,78 @@ import { clamp, fbm3, hash } from './noise.ts';
 import type { Plane } from './plane.ts';
 import type { Cloud, CloudPuff, Flock, RainDrop, Vec2, WeatherCell } from './types.ts';
 
+const CELL_KEY_MULT = 8192;
+const FIELD_DRIFT = 0.3;
+const MACRO_SCALE = 0.00012;
+const MESO_SCALE = 0.0006;
+const MICRO_SCALE = 0.0025;
+const MACRO_T = 0.0004;
+const MESO_T = 0.002;
+const MICRO_T = 0.006;
+const WIND_WANDER_AMP = 0.8;
+const CELL_ADD_RANGE = 5;
+const CELL_CULL_RANGE = 7;
+const EVAL_SLOTS = 30;
+const FADE_IN_S = 8;
+const FADE_OUT_S = 6;
+const CLOUD_ON = 0.35;
+const CLOUD_OFF = 0.27;
+const RAIN_ON = 0.55;
+const RAIN_OFF = 0.47;
+const STORM_ON = 0.62;
+const STORM_OFF = 0.54;
+const FOG_ON = 0.6;
+const FOG_OFF = 0.52;
+const RAIN_SPAWN_MIN = 0.5;
+const STORM_SPAWN_MIN = 0.5;
+const CLOUD_DECK_BASE_M = 800;
+const CLOUD_DECK_SPAN_M = 600;
+const RAIN_DECK_BASE_M = 1300;
+const RAIN_DECK_SPAN_M = 400;
+const STORM_DECK_BASE_M = 1700;
+const STORM_DECK_SPAN_M = 400;
+const FOG_DECK_BASE_M = 60;
+const FOG_DECK_SPAN_M = 260;
+const DECK_SPREAD_FRAC = 0.55;
+const PUFF_SPREAD_FRAC = 0.9;
+const PUFF_DY_SPAN = 80;
+const PUFF_R_MIN = 120;
+const PUFF_R_SPAN = 140;
+const RAIN_COUNT_MAX = 200;
+const STORM_COUNT_MAX = 220;
+const RAIN_BOX_M = 340;
+const RAIN_SPEED_MIN = 60;
+const RAIN_SPEED_MAX = 92;
+const STORM_SPEED_MIN = 88;
+const STORM_SPEED_MAX = 128;
+const DROP_EXIT_MARGIN_M = 30;
+const DROP_CLAMP_MARGIN_M = 20;
+const DROP_SPAWN_ABOVE_M = 70;
+const DROP_SPAWN_SPAN_M = 130;
+const FLOCK_COUNT = 4;
+const FLOCK_SEED_RADIUS_M = 2800;
+const FLOCK_ALT_BASE_M = 250;
+const FLOCK_ALT_SPAN_M = 650;
+const FLOCK_SPEED_MIN = 14;
+const FLOCK_SPEED_SPAN = 10;
+const FLOCK_RECENTRE_M = 4500;
+const FLOCK_RESPAWN_MIN_M = 1500;
+const FLOCK_RESPAWN_SPAN_M = 1200;
+const FLOCK_GROUND_CLEAR_M = 150;
+const FLOCK_GROUND_SPAN_M = 500;
+const HUMIDITY_BASE = 0.15;
+const HUMIDITY_RANGE = 0.85;
+const HUMIDITY_ALT_M = 1500;
+const HUMIDITY_ALT_BONUS = 0.25;
+const HUM_RAIN_WEIGHT = 0.85;
+const HUM_CLOUD_WEIGHT = 0.4;
+const WIND_SPEED_MIN = 2;
+const WIND_SPEED_SPAN = 10;
+const FLOCK_TURN_SPREAD = 1.2;
+const FLOCK_WANDER_T = 0.4;
+const FLOCK_WANDER_X = 0.001;
+const FLOCK_WANDER_AMP = 0.25;
+
 export class Weather {
   public static readonly CELL = 1024;
   private height: (x: number, z: number) => number;
@@ -24,17 +96,17 @@ export class Weather {
     this.fieldSeed = (this.rand() * 0x7fffffff) | 0;
     this.windDir = this.rand() * Math.PI * 2;
     this.windBase = this.windDir;
-    this.windSpd = 2 + this.rand() * 10;
-    for (let i = 0; i < 4; i++) {
+    this.windSpd = WIND_SPEED_MIN + this.rand() * WIND_SPEED_SPAN;
+    for (let i = 0; i < FLOCK_COUNT; i++) {
       const n = 7 + Math.floor(this.rand() * 6);
       const ph: number[] = [];
       for (let j = 0; j < n; j++) ph.push(this.rand() * Math.PI * 2);
       this.flocks.push({
-        x: (this.rand() * 2 - 1) * 2800,
-        z: (this.rand() * 2 - 1) * 2800,
-        y: 250 + this.rand() * 650,
+        x: (this.rand() * 2 - 1) * FLOCK_SEED_RADIUS_M,
+        z: (this.rand() * 2 - 1) * FLOCK_SEED_RADIUS_M,
+        y: FLOCK_ALT_BASE_M + this.rand() * FLOCK_ALT_SPAN_M,
         a: this.rand() * Math.PI * 2,
-        spd: 14 + this.rand() * 10,
+        spd: FLOCK_SPEED_MIN + this.rand() * FLOCK_SPEED_SPAN,
         n,
         ph,
       });
@@ -76,7 +148,7 @@ export class Weather {
     gz: number,
     sel: 'cloud' | 'rain' | 'storm' | 'fog' | 'turb',
   ): number {
-    const c = this.cells.get(gx * 8192 + gz);
+    const c = this.cells.get(gx * CELL_KEY_MULT + gz);
     if (c) return c[sel];
     if (!this.fieldEnabled) return 0;
     const tmp = this.makeCell(gx, gz);
@@ -103,18 +175,20 @@ export class Weather {
   public humidity(x: number, z: number, y: number): number {
     const rainB = this.fieldAt(x, z, 'rain');
     const cloudB = this.fieldAt(x, z, 'cloud');
-    let h = 0.15 + 0.85 * Math.min(1, rainB * 0.85 + cloudB * 0.4);
-    if (y > 1500) h += 0.25;
+    let h =
+      HUMIDITY_BASE +
+      HUMIDITY_RANGE * Math.min(1, rainB * HUM_RAIN_WEIGHT + cloudB * HUM_CLOUD_WEIGHT);
+    if (y > HUMIDITY_ALT_M) h += HUMIDITY_ALT_BONUS;
     return Math.min(1, Math.max(0, h));
   }
 
   public static cellKey(x: number, z: number): number {
-    return Math.floor(x / Weather.CELL) * 8192 + Math.floor(z / Weather.CELL);
+    return Math.floor(x / Weather.CELL) * CELL_KEY_MULT + Math.floor(z / Weather.CELL);
   }
 
   private makeCell(gx: number, gz: number): WeatherCell {
     return {
-      key: gx * 8192 + gz,
+      key: gx * CELL_KEY_MULT + gz,
       cx: gx * Weather.CELL,
       cz: gz * Weather.CELL,
       cloud: 0,
@@ -137,11 +211,11 @@ export class Weather {
 
   private evalCell(cell: WeatherCell): void {
     const [wx, wz] = this.windVec();
-    const px = cell.cx - wx * this.t * 0.3;
-    const pz = cell.cz - wz * this.t * 0.3;
-    const macro = fbm3(px * 0.00012, pz * 0.00012, this.t * 0.0004, 3, this.fieldSeed);
-    const meso = fbm3(px * 0.0006, pz * 0.0006, this.t * 0.002, 4, this.fieldSeed);
-    const micro = fbm3(px * 0.0025, pz * 0.0025, this.t * 0.006, 3, this.fieldSeed);
+    const px = cell.cx - wx * this.t * FIELD_DRIFT;
+    const pz = cell.cz - wz * this.t * FIELD_DRIFT;
+    const macro = fbm3(px * MACRO_SCALE, pz * MACRO_SCALE, this.t * MACRO_T, 3, this.fieldSeed);
+    const meso = fbm3(px * MESO_SCALE, pz * MESO_SCALE, this.t * MESO_T, 4, this.fieldSeed);
+    const micro = fbm3(px * MICRO_SCALE, pz * MICRO_SCALE, this.t * MICRO_T, 3, this.fieldSeed);
     const activity = clamp(macro * 1.35 - 0.35, 0, 1) * (0.45 + 0.55 * meso);
     cell.cloud = clamp(activity * 1.25 + micro * 0.25 - 0.15, 0, 1);
     cell.rain = clamp((activity - 0.55) * 2.6, 0, 1);
@@ -155,23 +229,23 @@ export class Weather {
     const [wx, wz] = this.windVec();
     const pcx = Math.floor(px / Weather.CELL);
     const pcz = Math.floor(pz / Weather.CELL);
-    for (let dz = -5; dz <= 5; dz++) {
-      for (let dx = -5; dx <= 5; dx++) {
+    for (let dz = -CELL_ADD_RANGE; dz <= CELL_ADD_RANGE; dz++) {
+      for (let dx = -CELL_ADD_RANGE; dx <= CELL_ADD_RANGE; dx++) {
         const gx = pcx + dx,
           gz = pcz + dz;
-        const key = gx * 8192 + gz;
+        const key = gx * CELL_KEY_MULT + gz;
         if (this.cells.has(key)) continue;
         const cell = this.makeCell(gx, gz);
         this.cells.set(key, cell);
         if (this.fieldEnabled) this.evalCell(cell);
       }
     }
-    const slot = ((this.evalTick % 30) + 30) % 30;
+    const slot = ((this.evalTick % EVAL_SLOTS) + EVAL_SLOTS) % EVAL_SLOTS;
     for (const [key, cell] of this.cells) {
       const gx = Math.round(cell.cx / Weather.CELL);
       const gz = Math.round(cell.cz / Weather.CELL);
-      if (Math.max(Math.abs(gx - pcx), Math.abs(gz - pcz)) > 7) cell.dying = true;
-      if (((key % 30) + 30) % 30 === slot) {
+      if (Math.max(Math.abs(gx - pcx), Math.abs(gz - pcz)) > CELL_CULL_RANGE) cell.dying = true;
+      if (((key % EVAL_SLOTS) + EVAL_SLOTS) % EVAL_SLOTS === slot) {
         if (this.fieldEnabled) this.evalCell(cell);
       }
       this.syncCell(cell, dt, wx, wz);
@@ -187,14 +261,20 @@ export class Weather {
   }
 
   private syncCell(cell: WeatherCell, dt: number, wx: number, wz: number): void {
-    if (cell.dying || cell.cloud < 0.27) cell.cloudFade = Math.max(0, cell.cloudFade - dt / 6);
-    else if (cell.cloud > 0.35) cell.cloudFade = Math.min(1, cell.cloudFade + dt / 8);
+    if (cell.dying || cell.cloud < CLOUD_OFF)
+      cell.cloudFade = Math.max(0, cell.cloudFade - dt / FADE_OUT_S);
+    else if (cell.cloud > CLOUD_ON) cell.cloudFade = Math.min(1, cell.cloudFade + dt / FADE_IN_S);
     if (cell.cloudFade > 0) {
       if (!cell.cloudDeck) {
         const target = Math.max(1, Math.round(cell.cloud * 6));
         const puffs: CloudPuff[] = [];
         for (let j = 0; j < target; j++) puffs.push(this.makePuff());
-        cell.cloudDeck = { x: cell.cx, y: 800 + 600 * cell.cloud, z: cell.cz, puffs };
+        cell.cloudDeck = {
+          x: cell.cx,
+          y: CLOUD_DECK_BASE_M + CLOUD_DECK_SPAN_M * cell.cloud,
+          z: cell.cz,
+          puffs,
+        };
       } else {
         const deck = cell.cloudDeck;
         const target = Math.max(1, Math.round(cell.cloud * 6));
@@ -213,41 +293,43 @@ export class Weather {
       cell.cloudDeck = null;
     }
 
-    if (cell.dying || cell.rain < 0.47) cell.rainFade = Math.max(0, cell.rainFade - dt / 6);
-    else if (cell.rain > 0.55) cell.rainFade = Math.min(1, cell.rainFade + dt / 8);
+    if (cell.dying || cell.rain < RAIN_OFF)
+      cell.rainFade = Math.max(0, cell.rainFade - dt / FADE_OUT_S);
+    else if (cell.rain > RAIN_ON) cell.rainFade = Math.min(1, cell.rainFade + dt / FADE_IN_S);
     if (cell.rainFade > 0 && !cell.rainDeck) {
       const [jx, jz] = this.cellJitter(cell);
       cell.rainDeck = this.makeDeck(
         cell.cx + jx,
         cell.cz + jz,
-        1300 + 400 * cell.rain,
+        RAIN_DECK_BASE_M + RAIN_DECK_SPAN_M * cell.rain,
         6 + Math.round(cell.rain * 3),
         220 + 180 * cell.rain,
-        Weather.CELL * 0.55,
+        Weather.CELL * DECK_SPREAD_FRAC,
       );
     } else if (cell.rainFade <= 0 && cell.rainDeck) {
       cell.rainDeck = null;
     }
 
-    if (cell.dying || cell.storm < 0.54) cell.stormFade = Math.max(0, cell.stormFade - dt / 6);
-    else if (cell.storm > 0.62) cell.stormFade = Math.min(1, cell.stormFade + dt / 8);
+    if (cell.dying || cell.storm < STORM_OFF)
+      cell.stormFade = Math.max(0, cell.stormFade - dt / FADE_OUT_S);
+    else if (cell.storm > STORM_ON) cell.stormFade = Math.min(1, cell.stormFade + dt / FADE_IN_S);
     if (cell.stormFade > 0 && !cell.stormDeck) {
       const [jx, jz] = this.cellJitter(cell);
       cell.stormDeck = this.makeDeck(
         cell.cx + jx,
         cell.cz + jz,
-        1700 + 400 * cell.storm,
+        STORM_DECK_BASE_M + STORM_DECK_SPAN_M * cell.storm,
         8 + Math.round(cell.storm * 4),
         300 + 250 * cell.storm,
-        Weather.CELL * 0.55,
+        Weather.CELL * DECK_SPREAD_FRAC,
       );
     } else if (cell.stormFade <= 0 && cell.stormDeck) {
       cell.stormDeck = null;
     }
 
-    if (cell.dying || cell.fog < 0.52 || cell.stormFade > 0)
-      cell.fogFade = Math.max(0, cell.fogFade - dt / 6);
-    else if (cell.fog > 0.6) cell.fogFade = Math.min(1, cell.fogFade + dt / 8);
+    if (cell.dying || cell.fog < FOG_OFF || cell.stormFade > 0)
+      cell.fogFade = Math.max(0, cell.fogFade - dt / FADE_OUT_S);
+    else if (cell.fog > FOG_ON) cell.fogFade = Math.min(1, cell.fogFade + dt / FADE_IN_S);
     if (cell.fogFade > 0 && !cell.fogDeck) {
       const [jx, jz] = this.cellJitter(cell);
       const x = cell.cx + jx,
@@ -255,10 +337,10 @@ export class Weather {
       cell.fogDeck = this.makeDeck(
         x,
         z,
-        Math.max(this.height(x, z), 0) + 60 + cell.phase * 260,
+        Math.max(this.height(x, z), 0) + FOG_DECK_BASE_M + cell.phase * FOG_DECK_SPAN_M,
         3 + Math.round(cell.fog * 3),
         220 + 180 * cell.fog,
-        Weather.CELL * 0.55,
+        Weather.CELL * DECK_SPREAD_FRAC,
       );
     } else if (cell.fogFade <= 0 && cell.fogDeck) {
       cell.fogDeck = null;
@@ -280,10 +362,10 @@ export class Weather {
 
   private makePuff(): CloudPuff {
     return {
-      dx: (this.rand() - 0.5) * Weather.CELL * 0.9,
-      dy: (this.rand() - 0.5) * 80,
-      dz: (this.rand() - 0.5) * Weather.CELL * 0.9,
-      r: 120 + this.rand() * 140,
+      dx: (this.rand() - 0.5) * Weather.CELL * PUFF_SPREAD_FRAC,
+      dy: (this.rand() - 0.5) * PUFF_DY_SPAN,
+      dz: (this.rand() - 0.5) * Weather.CELL * PUFF_SPREAD_FRAC,
+      r: PUFF_R_MIN + this.rand() * PUFF_R_SPAN,
     };
   }
 
@@ -292,15 +374,15 @@ export class Weather {
     if (this.fieldEnabled) {
       const bwx = Math.sin(this.windBase) * this.windSpd;
       const bwz = Math.cos(this.windBase) * this.windSpd;
-      const px = plane.x - bwx * this.t * 0.3;
-      const pz = plane.z - bwz * this.t * 0.3;
-      const macro = fbm3(px * 0.00012, pz * 0.00012, this.t * 0.0004, 3, this.fieldSeed);
-      this.windDir = this.windBase + (macro - 0.5) * 0.8;
+      const px = plane.x - bwx * this.t * FIELD_DRIFT;
+      const pz = plane.z - bwz * this.t * FIELD_DRIFT;
+      const macro = fbm3(px * MACRO_SCALE, pz * MACRO_SCALE, this.t * MACRO_T, 3, this.fieldSeed);
+      this.windDir = this.windBase + (macro - 0.5) * WIND_WANDER_AMP;
     }
     this.updateCells(plane.x, plane.z, dt);
     const [wx, wz] = this.windVec();
     const rv = this.fieldAt(plane.x, plane.z, 'rain');
-    const rainTarget = rv > 0.5 ? Math.round(200 * rv) : 0;
+    const rainTarget = rv > RAIN_SPAWN_MIN ? Math.round(RAIN_COUNT_MAX * rv) : 0;
     this.maintainDrops(
       this.rainDrops,
       plane,
@@ -309,15 +391,15 @@ export class Weather {
       wz,
       plane.x,
       plane.z,
-      340,
-      340,
-      60,
-      92,
+      RAIN_BOX_M,
+      RAIN_BOX_M,
+      RAIN_SPEED_MIN,
+      RAIN_SPEED_MAX,
       rainTarget,
       1,
     );
     const sv = this.fieldAt(plane.x, plane.z, 'storm');
-    const stormTarget = sv > 0.5 ? Math.round(220 * sv) : 0;
+    const stormTarget = sv > STORM_SPAWN_MIN ? Math.round(STORM_COUNT_MAX * sv) : 0;
     this.maintainDrops(
       this.stormDrops,
       plane,
@@ -326,26 +408,29 @@ export class Weather {
       wz,
       plane.x,
       plane.z,
-      340,
-      340,
-      88,
-      128,
+      RAIN_BOX_M,
+      RAIN_BOX_M,
+      STORM_SPEED_MIN,
+      STORM_SPEED_MAX,
       stormTarget,
       1,
     );
     for (const f of this.flocks) {
-      f.a += Math.sin(this.t * 0.4 + f.x * 0.001) * 0.25 * dt;
+      f.a += Math.sin(this.t * FLOCK_WANDER_T + f.x * FLOCK_WANDER_X) * FLOCK_WANDER_AMP * dt;
       f.x += Math.cos(f.a) * f.spd * dt;
       f.z += Math.sin(f.a) * f.spd * dt;
       const fx = f.x - plane.x,
         fz = f.z - plane.z;
-      if (fx * fx + fz * fz > 4500 * 4500) {
+      if (fx * fx + fz * fz > FLOCK_RECENTRE_M * FLOCK_RECENTRE_M) {
         const a2 = this.rand() * Math.PI * 2,
-          d2 = 1500 + this.rand() * 1200;
+          d2 = FLOCK_RESPAWN_MIN_M + this.rand() * FLOCK_RESPAWN_SPAN_M;
         f.x = plane.x + Math.cos(a2) * d2;
         f.z = plane.z + Math.sin(a2) * d2;
-        f.y = Math.max(this.height(f.x, f.z), 0) + 150 + this.rand() * 500;
-        f.a = Math.atan2(plane.z - f.z, plane.x - f.x) + (this.rand() - 0.5) * 1.2;
+        f.y =
+          Math.max(this.height(f.x, f.z), 0) +
+          FLOCK_GROUND_CLEAR_M +
+          this.rand() * FLOCK_GROUND_SPAN_M;
+        f.a = Math.atan2(plane.z - f.z, plane.x - f.x) + (this.rand() - 0.5) * FLOCK_TURN_SPREAD;
       }
     }
   }
@@ -367,8 +452,8 @@ export class Weather {
   ): void {
     const target = Math.round(count * fade);
     while (drops.length < target) drops.push({ x: 0, y: 0, z: 0, spd: 0 });
-    const outR = (cr + 30) * (cr + 30);
-    const maxR = Math.max(cr - 20, 0);
+    const outR = (cr + DROP_EXIT_MARGIN_M) * (cr + DROP_EXIT_MARGIN_M);
+    const maxR = Math.max(cr - DROP_CLAMP_MARGIN_M, 0);
     let idx = 0;
     for (const d of drops) {
       if (idx >= target) {
@@ -398,7 +483,7 @@ export class Weather {
         }
         d.x = px;
         d.z = pz;
-        d.y = plane.y + 70 - this.rand() * 130;
+        d.y = plane.y + DROP_SPAWN_ABOVE_M - this.rand() * DROP_SPAWN_SPAN_M;
         d.spd = spdMin + this.rand() * (spdMax - spdMin);
       }
     }
