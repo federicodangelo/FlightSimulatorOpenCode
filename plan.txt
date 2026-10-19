@@ -141,8 +141,17 @@ Implementation order (one commit each, verify CI between each)
           differences from it (heights on the shared lattice -> neighbor
           produces identical normals/colors). Mesh gen split into pure
           bakeChunk() (no WebGL) + thin GL upload; tests/chunks.test.ts
-          asserts border-vertex equality. AGENTS.md: GL-free render helpers
-          are now test targets.
+           asserts border-vertex equality. AGENTS.md: GL-free render helpers
+           are now test targets.
+    [x] 5. Test coverage for the rest of the GL/DOM-free render code:
+           tests/renderhelpers.ts (FakeCtx MeshCtx, seeded makeWorld/lcg,
+           allVisiblePlanes) + suites for mesh/common culling + shadowFactor
+           (render-common), Env palettes/visMul (env), ParticleSystem
+           (particles), DebrisSystem physics (debris), buildWater (water),
+           solid mesh builders via FakeCtx (mesh) and sprite builders +
+           buildParticles (sprites). GL wrappers (gl/sky/spritepass/sprites/
+           renderer/Water/TerrainChunks classes) stay untested by convention.
+
 
 Verification
 ------------
