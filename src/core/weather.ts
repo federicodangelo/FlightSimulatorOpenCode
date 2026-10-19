@@ -1,27 +1,14 @@
 import { clamp, fbm3, hash } from './noise.ts';
 import type { Plane } from './plane.ts';
-import type {
-  Cloud,
-  CloudPuff,
-  Flock,
-  FogBank,
-  RainDrop,
-  Storm,
-  Vec2,
-  WeatherCell,
-} from './types.ts';
+import type { Cloud, CloudPuff, Flock, RainDrop, Vec2, WeatherCell } from './types.ts';
 
 export class Weather {
   static CELL = 1024;
   height: (x: number, z: number) => number;
   rand: () => number;
-  clouds: Cloud[] = [];
-  shadowCircles: Float32Array = new Float32Array(0);
-  shadowCells: Map<number, number[]> = new Map();
-  flocks: Flock[] = [];
   rainDrops: RainDrop[] = [];
-  fogs: FogBank[] = [];
-  storms: Storm[] = [];
+  stormDrops: RainDrop[] = [];
+  flocks: Flock[] = [];
   cells: Map<number, WeatherCell> = new Map();
   fieldEnabled = true;
   fieldSeed: number;
@@ -52,7 +39,6 @@ export class Weather {
         ph,
       });
     }
-    this.buildShadows();
   }
 
   seed(x: number, z: number): void {
@@ -78,24 +64,11 @@ export class Weather {
         r: puffR * (0.7 + this.rand() * 0.6),
       });
     }
-    return { x, y, z, puffs, fade: 1 };
+    return { x, y, z, puffs };
   }
 
   windVec(): Vec2 {
     return [Math.sin(this.windDir) * this.windSpd, Math.cos(this.windDir) * this.windSpd];
-  }
-
-  stormAt(x: number, z: number): Storm | null {
-    let best: Storm | null = null;
-    let bd = Infinity;
-    for (const s of this.storms) {
-      const d = Math.hypot(s.x - x, s.z - z);
-      if (d < s.r && d < bd) {
-        bd = d;
-        best = s;
-      }
-    }
-    return best;
   }
 
   private cellScalar(
@@ -105,6 +78,7 @@ export class Weather {
   ): number {
     const c = this.cells.get(gx * 8192 + gz);
     if (c) return c[sel];
+    if (!this.fieldEnabled) return 0;
     const tmp = this.makeCell(gx, gz);
     this.evalCell(tmp);
     return tmp[sel];
@@ -149,11 +123,14 @@ export class Weather {
       fog: 0,
       turb: 0,
       phase: hash(gx, gz, this.fieldSeed),
-      feature: null,
-      cloudObj: null,
-      fade: 0,
+      cloudFade: 0,
       rainFade: 0,
-      deck: null,
+      stormFade: 0,
+      fogFade: 0,
+      cloudDeck: null,
+      rainDeck: null,
+      stormDeck: null,
+      fogDeck: null,
       dying: false,
     };
   }
@@ -175,6 +152,7 @@ export class Weather {
 
   private updateCells(px: number, pz: number, dt: number): void {
     this.evalTick++;
+    const [wx, wz] = this.windVec();
     const pcx = Math.floor(px / Weather.CELL);
     const pcz = Math.floor(pz / Weather.CELL);
     for (let dz = -5; dz <= 5; dz++) {
@@ -186,10 +164,8 @@ export class Weather {
         const cell = this.makeCell(gx, gz);
         this.cells.set(key, cell);
         if (this.fieldEnabled) this.evalCell(cell);
-        this.trySpawn(cell);
       }
     }
-    const [wx, wz] = this.windVec();
     const slot = ((this.evalTick % 30) + 30) % 30;
     for (const [key, cell] of this.cells) {
       const gx = Math.round(cell.cx / Weather.CELL);
@@ -197,60 +173,109 @@ export class Weather {
       if (Math.max(Math.abs(gx - pcx), Math.abs(gz - pcz)) > 7) cell.dying = true;
       if (((key % 30) + 30) % 30 === slot) {
         if (this.fieldEnabled) this.evalCell(cell);
-        this.trySpawn(cell);
-        this.checkDespawn(cell);
       }
-      this.stepCell(cell, dt, wx, wz);
+      this.syncCell(cell, dt, wx, wz);
     }
   }
 
-  private trySpawn(cell: WeatherCell): void {
-    if (cell.dying) return;
+  private cellJitter(cell: WeatherCell): [number, number] {
     const gx = Math.round(cell.cx / Weather.CELL);
     const gz = Math.round(cell.cz / Weather.CELL);
-    if (!cell.feature) {
-      const jx = (hash(gx * 7 + 11, gz * 13 + 3, this.fieldSeed) - 0.5) * Weather.CELL * 0.6;
-      const jz = (hash(gx * 13 + 5, gz * 7 + 17, this.fieldSeed) - 0.5) * Weather.CELL * 0.6;
-      const x = cell.cx + jx,
-        z = cell.cz + jz;
-      if (cell.storm > 0.62) {
-        const r = 2200 + 2000 * cell.storm;
-        const core = r * (0.3 + 0.2 * cell.turb);
-        const deck = this.makeDeck(
-          x,
-          z,
-          1700 + 400 * cell.storm,
-          8 + Math.round(cell.storm * 4),
-          300 + 250 * cell.storm,
-          core * 0.75,
-        );
-        const s: Storm = { x, z, r, core, drops: [], deck, fade: 0 };
-        this.storms.push(s);
-        cell.feature = s;
-        cell.fade = 0;
-      } else if (cell.fog > 0.6) {
-        const r = 400 + 500 * cell.fog;
-        const y = Math.max(this.height(x, z), 0) + 60 + cell.phase * 260;
-        const fb: FogBank = { x, y, z, r, fade: 0 };
-        this.fogs.push(fb);
-        cell.feature = fb;
-        cell.fade = 0;
-      }
-    }
-    if (cell.cloud > 0.35) {
-      const target = Math.max(1, Math.round(cell.cloud * 6));
-      if (!cell.cloudObj) {
+    const jx = (hash(gx * 7 + 11, gz * 13 + 3, this.fieldSeed) - 0.5) * Weather.CELL * 0.6;
+    const jz = (hash(gx * 13 + 5, gz * 7 + 17, this.fieldSeed) - 0.5) * Weather.CELL * 0.6;
+    return [jx, jz];
+  }
+
+  private syncCell(cell: WeatherCell, dt: number, wx: number, wz: number): void {
+    if (cell.dying || cell.cloud < 0.27) cell.cloudFade = Math.max(0, cell.cloudFade - dt / 6);
+    else if (cell.cloud > 0.35) cell.cloudFade = Math.min(1, cell.cloudFade + dt / 8);
+    if (cell.cloudFade > 0) {
+      if (!cell.cloudDeck) {
+        const target = Math.max(1, Math.round(cell.cloud * 6));
         const puffs: CloudPuff[] = [];
         for (let j = 0; j < target; j++) puffs.push(this.makePuff());
-        const c: Cloud = { x: cell.cx, y: 800 + 600 * cell.cloud, z: cell.cz, puffs, fade: 0 };
-        this.clouds.push(c);
-        cell.cloudObj = c;
+        cell.cloudDeck = { x: cell.cx, y: 800 + 600 * cell.cloud, z: cell.cz, puffs };
       } else {
-        const c = cell.cloudObj;
-        while (c.puffs.length < target) c.puffs.push(this.makePuff());
-        while (c.puffs.length > target + 2) c.puffs.pop();
+        const deck = cell.cloudDeck;
+        const target = Math.max(1, Math.round(cell.cloud * 6));
+        while (deck.puffs.length < target) deck.puffs.push(this.makePuff());
+        while (deck.puffs.length > target + 2) deck.puffs.pop();
+        for (const p of deck.puffs) {
+          p.dx += wx * dt;
+          p.dz += wz * dt;
+          if (p.dx > Weather.CELL / 2) p.dx -= Weather.CELL;
+          else if (p.dx < -Weather.CELL / 2) p.dx += Weather.CELL;
+          if (p.dz > Weather.CELL / 2) p.dz -= Weather.CELL;
+          else if (p.dz < -Weather.CELL / 2) p.dz += Weather.CELL;
+        }
       }
+    } else if (cell.cloudDeck) {
+      cell.cloudDeck = null;
     }
+
+    if (cell.dying || cell.rain < 0.47) cell.rainFade = Math.max(0, cell.rainFade - dt / 6);
+    else if (cell.rain > 0.55) cell.rainFade = Math.min(1, cell.rainFade + dt / 8);
+    if (cell.rainFade > 0 && !cell.rainDeck) {
+      const [jx, jz] = this.cellJitter(cell);
+      cell.rainDeck = this.makeDeck(
+        cell.cx + jx,
+        cell.cz + jz,
+        1300 + 400 * cell.rain,
+        6 + Math.round(cell.rain * 3),
+        220 + 180 * cell.rain,
+        Weather.CELL * 0.55,
+      );
+    } else if (cell.rainFade <= 0 && cell.rainDeck) {
+      cell.rainDeck = null;
+    }
+
+    if (cell.dying || cell.storm < 0.54) cell.stormFade = Math.max(0, cell.stormFade - dt / 6);
+    else if (cell.storm > 0.62) cell.stormFade = Math.min(1, cell.stormFade + dt / 8);
+    if (cell.stormFade > 0 && !cell.stormDeck) {
+      const [jx, jz] = this.cellJitter(cell);
+      cell.stormDeck = this.makeDeck(
+        cell.cx + jx,
+        cell.cz + jz,
+        1700 + 400 * cell.storm,
+        8 + Math.round(cell.storm * 4),
+        300 + 250 * cell.storm,
+        Weather.CELL * 0.55,
+      );
+    } else if (cell.stormFade <= 0 && cell.stormDeck) {
+      cell.stormDeck = null;
+    }
+
+    if (cell.dying || cell.fog < 0.52 || cell.stormFade > 0)
+      cell.fogFade = Math.max(0, cell.fogFade - dt / 6);
+    else if (cell.fog > 0.6) cell.fogFade = Math.min(1, cell.fogFade + dt / 8);
+    if (cell.fogFade > 0 && !cell.fogDeck) {
+      const [jx, jz] = this.cellJitter(cell);
+      const x = cell.cx + jx,
+        z = cell.cz + jz;
+      cell.fogDeck = this.makeDeck(
+        x,
+        z,
+        Math.max(this.height(x, z), 0) + 60 + cell.phase * 260,
+        3 + Math.round(cell.fog * 3),
+        220 + 180 * cell.fog,
+        Weather.CELL * 0.55,
+      );
+    } else if (cell.fogFade <= 0 && cell.fogDeck) {
+      cell.fogDeck = null;
+    }
+
+    if (
+      cell.dying &&
+      cell.cloudFade <= 0 &&
+      cell.rainFade <= 0 &&
+      cell.stormFade <= 0 &&
+      cell.fogFade <= 0 &&
+      !cell.cloudDeck &&
+      !cell.rainDeck &&
+      !cell.stormDeck &&
+      !cell.fogDeck
+    )
+      this.cells.delete(cell.key);
   }
 
   private makePuff(): CloudPuff {
@@ -260,99 +285,6 @@ export class Weather {
       dz: (this.rand() - 0.5) * Weather.CELL * 0.9,
       r: 120 + this.rand() * 140,
     };
-  }
-
-  private checkDespawn(cell: WeatherCell): void {
-    const f = cell.feature;
-    if (cell.dying || !f) return;
-    if ('core' in f) {
-      if (cell.storm < 0.54) cell.dying = true;
-    } else if (cell.fog < 0.52) cell.dying = true;
-  }
-
-  private stepCell(cell: WeatherCell, dt: number, wx: number, wz: number): void {
-    const f = cell.feature;
-    if (f) {
-      if (cell.dying) cell.fade = Math.max(0, cell.fade - dt / 6);
-      else cell.fade = Math.min(1, cell.fade + dt / 8);
-      f.fade = cell.fade;
-    }
-    const c = cell.cloudObj;
-    if (c) {
-      if (cell.dying || cell.cloud < 0.27) c.fade = Math.max(0, c.fade - dt / 6);
-      else c.fade = Math.min(1, c.fade + dt / 8);
-      for (const p of c.puffs) {
-        p.dx += wx * dt;
-        p.dz += wz * dt;
-        if (p.dx > Weather.CELL / 2) p.dx -= Weather.CELL;
-        else if (p.dx < -Weather.CELL / 2) p.dx += Weather.CELL;
-        if (p.dz > Weather.CELL / 2) p.dz -= Weather.CELL;
-        else if (p.dz < -Weather.CELL / 2) p.dz += Weather.CELL;
-      }
-      if (c.fade <= 0 && (cell.dying || cell.cloud <= 0.35)) {
-        const ci = this.clouds.indexOf(c);
-        if (ci >= 0) this.clouds.splice(ci, 1);
-        cell.cloudObj = null;
-      }
-    }
-    if (cell.dying || cell.rain < 0.47) cell.rainFade = Math.max(0, cell.rainFade - dt / 6);
-    else if (cell.rain > 0.55) cell.rainFade = Math.min(1, cell.rainFade + dt / 8);
-    if (cell.rainFade > 0 && !cell.deck) {
-      const gx = Math.round(cell.cx / Weather.CELL);
-      const gz = Math.round(cell.cz / Weather.CELL);
-      const jx = (hash(gx * 7 + 11, gz * 13 + 3, this.fieldSeed) - 0.5) * Weather.CELL * 0.6;
-      const jz = (hash(gx * 13 + 5, gz * 7 + 17, this.fieldSeed) - 0.5) * Weather.CELL * 0.6;
-      cell.deck = this.makeDeck(
-        cell.cx + jx,
-        cell.cz + jz,
-        1300 + 400 * cell.rain,
-        6 + Math.round(cell.rain * 3),
-        220 + 180 * cell.rain,
-        Weather.CELL * 0.55,
-      );
-    } else if (cell.rainFade <= 0 && cell.deck) {
-      cell.deck = null;
-    }
-    if (cell.dying) {
-      if (f && cell.fade <= 0) this.removeFeature(cell);
-      if (!cell.feature && !cell.cloudObj && cell.rainFade <= 0 && !cell.deck)
-        this.cells.delete(cell.key);
-    }
-  }
-
-  private removeFeature(cell: WeatherCell): void {
-    const f = cell.feature;
-    if (!f) return;
-    if ('core' in f) {
-      const i = this.storms.indexOf(f);
-      if (i >= 0) this.storms.splice(i, 1);
-    } else {
-      const i = this.fogs.indexOf(f);
-      if (i >= 0) this.fogs.splice(i, 1);
-    }
-    cell.feature = null;
-  }
-
-  private buildShadows(): void {
-    const circ: number[] = [];
-    for (const c of this.clouds)
-      for (const p of c.puffs) circ.push(c.x + p.dx, c.z + p.dz, p.r * 0.9);
-    for (const c of this.cells.values())
-      if (c.deck)
-        for (const p of c.deck.puffs) circ.push(c.deck.x + p.dx, c.deck.z + p.dz, p.r * 0.9);
-    for (const s of this.storms)
-      for (const p of s.deck.puffs) circ.push(s.deck.x + p.dx, s.deck.z + p.dz, p.r * 0.9);
-    this.shadowCircles = new Float32Array(circ);
-    this.shadowCells = new Map();
-    for (let i = 0; i < circ.length; i += 3) {
-      const key = Math.floor(circ[i] / 512) * 8192 + Math.floor(circ[i + 1] / 512);
-      let list = this.shadowCells.get(key);
-      if (!list) {
-        list = [];
-        this.shadowCells.set(key, list);
-      }
-      list.push(i / 3);
-    }
   }
 
   update(dt: number, plane: Plane): void {
@@ -367,9 +299,8 @@ export class Weather {
     }
     this.updateCells(plane.x, plane.z, dt);
     const [wx, wz] = this.windVec();
-    this.buildShadows();
-    const iv = this.fieldAt(plane.x, plane.z, 'rain');
-    const rainTarget = iv > 0.5 ? Math.round(200 * iv) : 0;
+    const rv = this.fieldAt(plane.x, plane.z, 'rain');
+    const rainTarget = rv > 0.5 ? Math.round(200 * rv) : 0;
     this.maintainDrops(
       this.rainDrops,
       plane,
@@ -385,14 +316,23 @@ export class Weather {
       rainTarget,
       1,
     );
-    for (const st of this.storms) {
-      const rr = st.core;
-      const dx = plane.x - st.x,
-        dz = plane.z - st.z;
-      const near = rr + 500;
-      if (dx * dx + dz * dz > near * near) continue;
-      this.maintainDrops(st.drops, plane, dt, wx, wz, st.x, st.z, rr, 300, 88, 128, 220, st.fade);
-    }
+    const sv = this.fieldAt(plane.x, plane.z, 'storm');
+    const stormTarget = sv > 0.5 ? Math.round(220 * sv) : 0;
+    this.maintainDrops(
+      this.stormDrops,
+      plane,
+      dt,
+      wx,
+      wz,
+      plane.x,
+      plane.z,
+      340,
+      340,
+      88,
+      128,
+      stormTarget,
+      1,
+    );
     for (const f of this.flocks) {
       f.a += Math.sin(this.t * 0.4 + f.x * 0.001) * 0.25 * dt;
       f.x += Math.cos(f.a) * f.spd * dt;

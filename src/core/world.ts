@@ -3,7 +3,7 @@ import type { Plane } from './plane.ts';
 import { crossesRing, RING_PTS } from './rings.ts';
 import { RingSpawner } from './spawn.ts';
 import type { TerrainField } from './terrain.ts';
-import type { Cloud, Flock, FogBank, Ring, WeatherCell } from './types.ts';
+import type { Flock, Ring, WeatherCell } from './types.ts';
 import { Weather } from './weather.ts';
 
 export class World {
@@ -36,20 +36,8 @@ export class World {
     }
   }
 
-  get clouds(): Cloud[] {
-    return this.weather.clouds;
-  }
-  get shadowCircles(): Float32Array {
-    return this.weather.shadowCircles;
-  }
-  get shadowCells(): Map<number, number[]> {
-    return this.weather.shadowCells;
-  }
   get flocks(): Flock[] {
     return this.weather.flocks;
-  }
-  get fogs(): FogBank[] {
-    return this.weather.fogs;
   }
 
   get cells(): ReadonlyMap<number, WeatherCell> {

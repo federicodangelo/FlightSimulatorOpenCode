@@ -527,22 +527,6 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     ctx.fillStyle = `rgba(120, 150, 190, ${(0.04 + 0.1 * act).toFixed(3)})`;
     ctx.fillRect(cxm - cellHalf, czm - cellHalf, cellPx, cellPx);
   }
-  for (const st of game.world.weather.storms) {
-    const sx = (st.x - plane.x) * s,
-      sz = -(st.z - plane.z) * s;
-    ctx.fillStyle = 'rgba(150,95,210,0.10)';
-    ctx.strokeStyle = 'rgba(185,130,255,0.30)';
-    ctx.beginPath();
-    ctx.arc(sx, sz, st.r * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(150,95,210,0.22)';
-    ctx.strokeStyle = 'rgba(185,130,255,0.6)';
-    ctx.beginPath();
-    ctx.arc(sx, sz, st.core * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
   if (game.fuelOn) {
     const rng = game.fuel.endurance() * Math.max(plane.v, 40) * s;
     if (rng < mr - 2) {

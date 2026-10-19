@@ -47,13 +47,33 @@ function spawnAt(weather: Weather, plane: Plane, over: Partial<WeatherCell>): vo
   step(weather, plane, 31);
 }
 
+function cellAt(weather: Weather, at: [number, number]): WeatherCell | undefined {
+  return weather.cells.get(Weather.cellKey(at[0], at[1]));
+}
+
+function liveDrops(drops: { spd: number }[]): number {
+  let live = 0;
+  for (const d of drops) if (d.spd > 0) live++;
+  return live;
+}
+
+function decks(weather: Weather): object[] {
+  const out: object[] = [];
+  for (const c of weather.cells.values()) {
+    if (c.cloudDeck) out.push(c.cloudDeck);
+    if (c.rainDeck) out.push(c.rainDeck);
+    if (c.stormDeck) out.push(c.stormDeck);
+    if (c.fogDeck) out.push(c.fogDeck);
+  }
+  return out;
+}
+
 describe('Weather constructor', () => {
   test('starts empty until cells seed', () => {
     const { plane, weather } = make();
-    expect(weather.clouds.length).toBe(0);
+    expect(weather.cells.size).toBe(0);
     expect(weather.rainDrops.length).toBe(0);
-    expect(weather.storms.length).toBe(0);
-    expect(weather.fogs.length).toBe(0);
+    expect(weather.stormDrops.length).toBe(0);
     weather.seed(plane.x, plane.z);
     expect(weather.cells.size).toBeGreaterThan(0);
   });
@@ -79,34 +99,40 @@ describe('Weather constructor', () => {
   });
 });
 
-describe('Weather cell spawning', () => {
-  test('storm cell spawns a storm with field-driven radii', () => {
+describe('Weather cell decks', () => {
+  test('storm cell grows a grid-anchored storm deck with hysteresis', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { storm: 0.9, turb: 0.5 });
-    expect(weather.storms.length).toBe(1);
-    const s = weather.storms[0];
-    const key = Weather.cellKey(plane.x, plane.z);
-    const cell = weather.cells.get(key);
-    expect(cell?.feature).toBe(s);
-    expect(Math.abs(s.x - cell!.cx)).toBeLessThanOrEqual(Weather.CELL * 0.35);
-    expect(Math.abs(s.z - cell!.cz)).toBeLessThanOrEqual(Weather.CELL * 0.35);
-    expect(s.r).toBeGreaterThanOrEqual(2200);
-    expect(s.r).toBeLessThan(4200);
-    expect(s.core).toBeGreaterThanOrEqual(s.r * 0.3);
-    expect(s.core).toBeLessThan(s.r);
-    expect(s.deck.puffs.length).toBeGreaterThanOrEqual(8);
-    expect(s.deck.puffs.length).toBeLessThanOrEqual(12);
-    expect(s.fade).toBeGreaterThan(0);
-    expect(s.fade).toBeLessThan(1);
+    const cell = cellAt(weather, [plane.x, plane.z]);
+    expect(cell?.stormFade).toBeGreaterThan(0);
+    expect(cell?.stormFade).toBeLessThan(1);
+    const deck = cell?.stormDeck;
+    expect(deck).not.toBeNull();
+    expect(Math.abs(deck!.x - cell!.cx)).toBeLessThanOrEqual(Weather.CELL * 0.35);
+    expect(Math.abs(deck!.z - cell!.cz)).toBeLessThanOrEqual(Weather.CELL * 0.35);
+    expect(deck!.y).toBeGreaterThanOrEqual(1700);
+    expect(deck!.y).toBeLessThan(2100);
+    expect(deck!.puffs.length).toBeGreaterThanOrEqual(8);
+    expect(deck!.puffs.length).toBeLessThanOrEqual(12);
+    for (const p of deck!.puffs)
+      expect(Math.hypot(p.dx, p.dz)).toBeLessThanOrEqual(Weather.CELL * 0.55);
+    forceCells(weather, [plane.x, plane.z], { storm: 0.58 });
+    step(weather, plane, 31);
+    expect(cellAt(weather, [plane.x, plane.z])?.stormDeck).not.toBeNull();
+    forceCells(weather, [plane.x, plane.z], { storm: 0.2 });
+    step(weather, plane, 420);
+    const dead = cellAt(weather, [plane.x, plane.z]);
+    expect(dead?.stormFade).toBe(0);
+    expect(dead?.stormDeck).toBeNull();
   });
 
   test('rain cell grows a cell-anchored deck with hysteresis', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { rain: 0.9 });
-    const cell = weather.cells.get(Weather.cellKey(plane.x, plane.z));
+    const cell = cellAt(weather, [plane.x, plane.z]);
     expect(cell?.rainFade).toBeGreaterThan(0);
     expect(cell?.rainFade).toBeLessThan(1);
-    const deck = cell?.deck;
+    const deck = cell?.rainDeck;
     expect(deck).not.toBeNull();
     expect(Math.abs(deck!.x - cell!.cx)).toBeLessThanOrEqual(Weather.CELL * 0.35);
     expect(Math.abs(deck!.z - cell!.cz)).toBeLessThanOrEqual(Weather.CELL * 0.35);
@@ -114,125 +140,121 @@ describe('Weather cell spawning', () => {
       expect(Math.hypot(p.dx, p.dz)).toBeLessThanOrEqual(Weather.CELL * 0.55);
     forceCells(weather, [plane.x, plane.z], { rain: 0.5 });
     step(weather, plane, 31);
-    expect(weather.cells.get(Weather.cellKey(plane.x, plane.z))?.deck).not.toBeNull();
+    expect(cellAt(weather, [plane.x, plane.z])?.rainDeck).not.toBeNull();
     forceCells(weather, [plane.x, plane.z], { rain: 0.4 });
     step(weather, plane, 420);
-    const dead = weather.cells.get(Weather.cellKey(plane.x, plane.z));
+    const dead = cellAt(weather, [plane.x, plane.z]);
     expect(dead?.rainFade).toBe(0);
-    expect(dead?.deck).toBeNull();
+    expect(dead?.rainDeck).toBeNull();
   });
 
-  test('fog cell spawns a fog bank above terrain', () => {
+  test('fog cell grows a ground-level fog deck', () => {
     const plane = new Plane(() => 500);
     const weather = new Weather(() => 500, lcg(3));
     weather.fieldEnabled = false;
     step(weather, plane, 1);
     forceCells(weather, [plane.x, plane.z], { fog: 0.9 });
     step(weather, plane, 31);
-    expect(weather.fogs.length).toBe(1);
-    const fb = weather.fogs[0];
-    expect(fb.y).toBeGreaterThanOrEqual(560);
-    expect(fb.r).toBeGreaterThanOrEqual(400);
-    expect(fb.r).toBeLessThan(900);
+    const cell = cellAt(weather, [plane.x, plane.z]);
+    expect(cell?.fogFade).toBeGreaterThan(0);
+    expect(cell?.fogFade).toBeLessThan(1);
+    const deck = cell?.fogDeck;
+    expect(deck).not.toBeNull();
+    expect(deck!.y).toBeGreaterThanOrEqual(560);
+    expect(deck!.y).toBeLessThan(820);
+    expect(deck!.puffs.length).toBeGreaterThanOrEqual(3);
+    expect(deck!.puffs.length).toBeLessThanOrEqual(6);
+    for (const p of deck!.puffs)
+      expect(Math.hypot(p.dx, p.dz)).toBeLessThanOrEqual(Weather.CELL * 0.55);
   });
 
-  test('cloud cell spawns puffs that advect and wrap inside the cell', () => {
+  test('cloud cell grows a cloud deck that advects and wraps inside the cell', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { cloud: 1 });
-    expect(weather.clouds.length).toBe(1);
-    const c = weather.clouds[0];
-    expect(c.puffs.length).toBe(6);
-    const before = c.puffs.map((p) => p.dx);
+    const cell = cellAt(weather, [plane.x, plane.z]);
+    const deck = cell?.cloudDeck;
+    expect(deck).not.toBeNull();
+    expect(deck!.puffs.length).toBe(6);
+    const before = deck!.puffs.map((p) => p.dx);
     step(weather, plane, 600);
     let moved = 0;
-    for (let j = 0; j < c.puffs.length; j++) {
-      if (c.puffs[j].dx !== before[j]) moved++;
-      expect(Math.abs(c.puffs[j].dx)).toBeLessThanOrEqual(Weather.CELL / 2 + 1);
-      expect(Math.abs(c.puffs[j].dz)).toBeLessThanOrEqual(Weather.CELL / 2 + 1);
+    for (let j = 0; j < deck!.puffs.length; j++) {
+      if (deck!.puffs[j].dx !== before[j]) moved++;
+      expect(Math.abs(deck!.puffs[j].dx)).toBeLessThanOrEqual(Weather.CELL / 2 + 1);
+      expect(Math.abs(deck!.puffs[j].dz)).toBeLessThanOrEqual(Weather.CELL / 2 + 1);
     }
     expect(moved).toBeGreaterThan(0);
   });
 
-  test('one dominant feature per cell (storm beats fog)', () => {
+  test('storm suppresses fog decks in the same cell', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { storm: 0.9, fog: 0.9 });
-    expect(weather.storms.length).toBe(1);
-    expect(weather.fogs.length).toBe(0);
-  });
-
-  test('no two features share a cell', () => {
-    const { plane, weather } = make();
-    step(weather, plane, 600);
-    const keys = new Set<number>();
-    for (const f of [...weather.storms, ...weather.fogs]) {
-      const k = Weather.cellKey(f.x, f.z);
-      expect(keys.has(k)).toBe(false);
-      keys.add(k);
-    }
+    const cell = cellAt(weather, [plane.x, plane.z]);
+    expect(cell?.stormDeck).not.toBeNull();
+    expect(cell?.fogDeck).toBeNull();
+    expect(cell?.fogFade).toBe(0);
   });
 });
 
 describe('Weather cell lifecycle', () => {
-  test('features fade in over ~8 s', () => {
+  test('storm decks fade in over ~8 s', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { storm: 0.9 });
-    const s = weather.storms[0];
-    expect(s.fade).toBeLessThan(1);
+    const cell = cellAt(weather, [plane.x, plane.z]);
+    expect(cell?.stormFade).toBeLessThan(1);
     step(weather, plane, 480);
-    expect(s.fade).toBeGreaterThanOrEqual(0.99);
+    expect(cellAt(weather, [plane.x, plane.z])?.stormFade).toBeGreaterThanOrEqual(0.99);
   });
 
-  test('hysteresis: mild dip below spawn threshold does not kill the feature', () => {
+  test('hysteresis: mild dip below spawn threshold does not kill the deck', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { storm: 0.9 });
     forceCells(weather, [plane.x, plane.z], { storm: 0.58 });
     step(weather, plane, 600);
-    expect(weather.storms.length).toBe(1);
+    expect(cellAt(weather, [plane.x, plane.z])?.stormDeck).not.toBeNull();
   });
 
-  test('feature below despawn threshold dies, fades out and is removed', () => {
+  test('deck below despawn threshold dies, fades out and is removed', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { storm: 0.9 });
-    const s = weather.storms[0];
+    const cell = cellAt(weather, [plane.x, plane.z]);
+    const deck = cell?.stormDeck;
+    expect(deck).not.toBeNull();
     forceCells(weather, [plane.x, plane.z], { storm: 0.2 });
     step(weather, plane, 31);
-    const cell = weather.cells.get(Weather.cellKey(plane.x, plane.z));
-    expect(cell?.dying).toBe(true);
-    step(weather, plane, 120);
-    expect(s.fade).toBeLessThan(1);
+    expect(cellAt(weather, [plane.x, plane.z])?.stormFade).toBeLessThan(1);
     step(weather, plane, 360);
-    expect(weather.storms.length).toBe(0);
-    expect(weather.cells.get(Weather.cellKey(plane.x, plane.z))?.feature).toBeNull();
+    expect(cellAt(weather, [plane.x, plane.z])?.stormDeck).toBeNull();
   });
 
   test('fade decreases monotonically while dying', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { storm: 0.9 });
-    const s = weather.storms[0];
     step(weather, plane, 600);
     forceCells(weather, [plane.x, plane.z], { storm: 0.2 });
     step(weather, plane, 31);
-    let prev = s.fade;
+    let prev = cellAt(weather, [plane.x, plane.z])?.stormFade ?? 0;
     for (let i = 0; i < 300; i++) {
       weather.update(1 / 60, plane);
-      expect(s.fade).toBeLessThanOrEqual(prev + 1e-9);
-      prev = s.fade;
+      const fade = cellAt(weather, [plane.x, plane.z])?.stormFade ?? 0;
+      expect(fade).toBeLessThanOrEqual(prev + 1e-9);
+      prev = fade;
     }
   });
 
-  test('no flicker: count changes bounded and lifetimes respect fade', () => {
+  test('no flicker: deck count changes bounded and lifetimes respect fade', () => {
     const { plane, weather } = make();
     step(weather, plane, 120);
     const firstSeen = new Map<object, number>();
-    let prev = new Set<object>([...weather.storms, ...weather.fogs, ...weather.clouds]);
+    let prev = new Set<object>(decks(weather));
     for (let s = 1; s <= 600; s++) {
       weather.update(1 / 60, plane);
-      const cur = new Set<object>([...weather.storms, ...weather.fogs, ...weather.clouds]);
+      const cur = new Set<object>(decks(weather));
       for (const f of cur) if (!firstSeen.has(f)) firstSeen.set(f, s);
       for (const f of prev)
         if (!cur.has(f) && firstSeen.has(f))
           expect(s - firstSeen.get(f)!).toBeGreaterThanOrEqual(360);
-      expect(Math.abs(cur.size - prev.size)).toBeLessThanOrEqual(8);
+      expect(Math.abs(cur.size - prev.size)).toBeLessThanOrEqual(32);
       prev = cur;
     }
   });
@@ -256,12 +278,6 @@ describe('Weather cell lifecycle', () => {
 });
 
 describe('Weather rain drops (field)', () => {
-  function liveDrops(weather: Weather): number {
-    let live = 0;
-    for (const d of weather.rainDrops) if (d.spd > 0) live++;
-    return live;
-  }
-
   function rainNear() {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { rain: 0.9 });
@@ -271,22 +287,22 @@ describe('Weather rain drops (field)', () => {
 
   test('drop count scales with local rain intensity', () => {
     const { plane, weather } = rainNear();
-    expect(liveDrops(weather)).toBe(180);
+    expect(liveDrops(weather.rainDrops)).toBe(180);
     forceCells(weather, [plane.x, plane.z], { rain: 0.6 });
     step(weather, plane, 31);
-    expect(liveDrops(weather)).toBe(120);
+    expect(liveDrops(weather.rainDrops)).toBe(120);
     forceCells(weather, [plane.x, plane.z], { rain: 0.4 });
     step(weather, plane, 31);
-    expect(liveDrops(weather)).toBe(0);
+    expect(liveDrops(weather.rainDrops)).toBe(0);
   });
 
   test('drops die out when the plane leaves the rain field', () => {
     const { plane, weather } = rainNear();
     step(weather, plane, 60);
-    expect(liveDrops(weather)).toBe(180);
+    expect(liveDrops(weather.rainDrops)).toBe(180);
     plane.x += 5000;
     step(weather, plane, 1);
-    expect(liveDrops(weather)).toBe(0);
+    expect(liveDrops(weather.rainDrops)).toBe(0);
   });
 
   test('drop speeds in range and drops stay near the plane', () => {
@@ -304,19 +320,18 @@ describe('Weather rain drops (field)', () => {
     expect(live).toBe(180);
   });
 
-  test('storm core keeps a heavier drop pool', () => {
+  test('storm field keeps a heavier drop pool', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { storm: 0.9, turb: 0.5 });
-    const s = weather.storms[0];
     step(weather, plane, 600);
     let live = 0;
-    for (const d of s.drops) {
+    for (const d of weather.stormDrops) {
       if (d.spd === 0) continue;
       live++;
       expect(d.spd).toBeGreaterThanOrEqual(88);
       expect(d.spd).toBeLessThan(128);
     }
-    expect(live).toBe(220);
+    expect(live).toBe(198);
   });
 });
 
@@ -363,66 +378,17 @@ describe('Weather wind', () => {
     expect(Math.hypot(wx, wz)).toBeCloseTo(weather.windSpd, 10);
   });
 
-  test('cloud puffs drift with the wind and shadow circles follow', () => {
+  test('cloud puffs drift with the wind', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { cloud: 1 });
-    const c = weather.clouds[0];
-    const before = c.puffs.map((p) => p.dx + p.dz);
+    const deck = cellAt(weather, [plane.x, plane.z])?.cloudDeck;
+    expect(deck).not.toBeNull();
+    const before = deck!.puffs.map((p) => p.dx + p.dz);
     step(weather, plane, 1);
     let moved = false;
-    for (let j = 0; j < c.puffs.length; j++)
-      if (c.puffs[j].dx + c.puffs[j].dz !== before[j]) moved = true;
+    for (let j = 0; j < deck!.puffs.length; j++)
+      if (deck!.puffs[j].dx + deck!.puffs[j].dz !== before[j]) moved = true;
     expect(moved).toBe(true);
-    let puffs = 0;
-    for (const cl of weather.clouds) puffs += cl.puffs.length;
-    for (const c of weather.cells.values()) if (c.deck) puffs += c.deck.puffs.length;
-    for (const s of weather.storms) puffs += s.deck.puffs.length;
-    expect(weather.shadowCircles.length).toBe(puffs * 3);
-  });
-});
-
-describe('Weather storms', () => {
-  function stormNear() {
-    const { plane, weather } = makeForced();
-    spawnAt(weather, plane, { storm: 0.9, turb: 0.5 });
-    return { plane, weather, s: weather.storms[0] };
-  }
-
-  test('stormAt covers the full turbulence envelope', () => {
-    const { weather, s } = stormNear();
-    expect(weather.stormAt(s.x, s.z + s.core + 10)).toBe(s);
-    expect(weather.stormAt(s.x, s.z + s.r - 10)).toBe(s);
-    expect(weather.stormAt(s.x, s.z + s.r + 10)).toBe(null);
-  });
-
-  test('stormAt finds storms only inside their radius', () => {
-    const { weather, s } = stormNear();
-    expect(weather.stormAt(s.x, s.z)).toBe(s);
-    expect(weather.stormAt(s.x + s.r + 100, s.z)).toBe(null);
-  });
-
-  test('storm deck sits high and dark-ready', () => {
-    const { s } = stormNear();
-    expect(s.deck.y).toBeGreaterThanOrEqual(1700);
-    expect(s.deck.y).toBeLessThan(2100);
-    for (const p of s.deck.puffs) expect(Math.hypot(p.dx, p.dz)).toBeLessThanOrEqual(s.core * 0.75);
-  });
-});
-
-describe('Weather shadow cells', () => {
-  test('shadow cells index valid circle slots', () => {
-    const { plane, weather } = makeForced();
-    spawnAt(weather, plane, { cloud: 1, rain: 0.9, storm: 0.9 });
-    const n = weather.shadowCircles.length / 3;
-    let total = 0;
-    for (const list of weather.shadowCells.values()) {
-      for (const idx of list) {
-        expect(idx).toBeGreaterThanOrEqual(0);
-        expect(idx).toBeLessThan(n);
-      }
-      total += list.length;
-    }
-    expect(total).toBe(n);
   });
 });
 
@@ -447,7 +413,7 @@ describe('Weather cells (field)', () => {
     }
   });
 
-  test('same seed and same steps give identical cell scalars and features', () => {
+  test('same seed and same steps give identical cell scalars and decks', () => {
     const a = new Weather(flat, lcg(5));
     const b = new Weather(flat, lcg(5));
     const pa = new Plane(flat);
@@ -467,8 +433,8 @@ describe('Weather cells (field)', () => {
       expect(ca.turb).toBe(cb.turb);
     }
     expect(a.rainDrops.length).toBe(b.rainDrops.length);
-    expect(a.storms.length).toBe(b.storms.length);
-    expect(a.clouds.length).toBe(b.clouds.length);
+    expect(a.stormDrops.length).toBe(b.stormDrops.length);
+    expect(decks(a).length).toBe(decks(b).length);
   });
 
   test('different field seeds give different cell scalars', () => {

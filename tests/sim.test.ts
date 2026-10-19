@@ -34,7 +34,7 @@ function parkFar(sim: Simulation): void {
 function calm(sim: Simulation): void {
   sim.world.weather.fieldEnabled = false;
   sim.world.weather.windSpd = 0;
-  sim.world.weather.storms = [];
+  sim.world.weather.stormDrops = [];
 }
 
 function airborne(sim: Simulation): void {
@@ -124,7 +124,7 @@ describe('Simulation headless loop', () => {
     sim.world.weather.fieldEnabled = false;
     sim.world.weather.windSpd = 10;
     sim.world.weather.windDir = Math.PI / 2;
-    sim.world.weather.storms = [];
+    sim.world.weather.stormDrops = [];
     const p = sim.plane;
     const yaw0 = p.yaw;
     for (let i = 0; i < 600; i++) sim.step(1 / 60, {});

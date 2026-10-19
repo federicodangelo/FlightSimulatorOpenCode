@@ -6,27 +6,11 @@ export const TS = 70;
 export const VIEW = 6000;
 
 export function shadowFactor(world: World, x: number, z: number): number {
-  const cx = Math.floor(x / 512),
-    cz = Math.floor(z / 512);
-  let f = 1;
-  for (let i = -1; i <= 1; i++)
-    for (let j = -1; j <= 1; j++) {
-      const list = world.shadowCells.get((cx + i) * 8192 + (cz + j));
-      if (!list) continue;
-      for (const idx of list) {
-        const ccx = world.shadowCircles[idx * 3],
-          ccz = world.shadowCircles[idx * 3 + 1],
-          r = world.shadowCircles[idx * 3 + 2];
-        const dx = x - ccx,
-          dz = z - ccz;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < r * r) {
-          const s = 0.72 + 0.28 * (Math.sqrt(d2) / r);
-          if (s < f) f = s;
-        }
-      }
-    }
-  return f;
+  const cloud = world.weather.fieldAt(x, z, 'cloud');
+  const rain = world.weather.fieldAt(x, z, 'rain');
+  const storm = world.weather.fieldAt(x, z, 'storm');
+  const cover = Math.min(1, cloud * 0.45 + rain * 0.35 + storm * 0.75);
+  return 1 - 0.28 * cover;
 }
 
 export function gridAxis(c: number, view: number, ts: number): Float32Array {

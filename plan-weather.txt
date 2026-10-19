@@ -4,9 +4,10 @@ SKYDRIFT — WEATHER CELLS + FBM FIELD PLAN
 Goal: replace random weather-circle placement (Math.random + findSpawn +
 relaxSpacing in core/weather.ts) with a field-driven model: layered fBm
 fields (time as 3rd axis) sampled on a coarse cell grid; each cell derives
-weather scalars and owns ephemeral features (clouds, rain zones, storms,
-fogs) spawned with hysteresis + fade. Rendering stays mostly untouched
-because features keep their current shapes (decks, drops, fogs, minimap).
+weather scalars and owns ephemeral features (clouds, rain, storms, fogs)
+spawned with hysteresis + fade. Rendering stays mostly untouched because
+features become cell-anchored decks/drops (clouds, rain, storms, fogs,
+minimap).
 
 Design summary
 --------------
@@ -19,10 +20,10 @@ Design summary
   deactivate beyond ~7 cells (hysteresis band).
 - Amortized re-eval: each cell re-samples every ~0.5 s, staggered by
   (key % 30) against t, so ~2 field evaluations per frame.
-- Lifecycle: cell classifies dominant feature (storm > rain > fog >
-  clouds), owns at most one; spawn above threshold, die below
-  threshold - 0.08 (hysteresis); fade in/out drives despawn and render
-  alpha. Delete findSpawn/relaxSpacing/minGap/MIN_GAP.
+- Lifecycle: each cell owns independent cloud/rain/storm/fog fades and
+  decks; spawn above threshold, die below threshold - 0.08 (hysteresis);
+  fade in/out drives deck removal and render alpha. Storm suppresses fog
+  in the same cell. Delete findSpawn/relaxSpacing/minGap/MIN_GAP.
 
 ====================================================================
 W.1 NOISE: 3D value noise + fbm3 (src/core/noise.ts)
@@ -172,8 +173,8 @@ W.8 FIELD-DRIVEN RAIN: retire the RainZone circle system
 ====================================================================
 Rain currently still spawns as discrete circles (RainZone: x/z/r,
 deck, circular drops, circular humidity bonus, minimap ring). Make it
-a pure field: intensity = bilinear fieldAt(x, z, 'rain'). Storms keep
-their circles (discrete convective cores).
+a pure field: intensity = bilinear fieldAt(x, z, 'rain'). Storms kept
+their circles until W.9 (discrete convective cores).
 [x] W.8.1 types.ts: delete RainZone; WeatherCell.feature becomes
     Storm | FogBank | null; add rainFade: number + deck: Cloud | null
     to WeatherCell.
@@ -196,6 +197,30 @@ their circles (discrete convective cores).
     determinism via rainDrops, shadow puffs from cell decks).
 
 ====================================================================
+W.9 FULL GRID WEATHER: retire all remaining weather circles
+====================================================================
+Storms, fogs, clouds, and shadows still used discrete circles/objects.
+Remove all remaining zone/circle systems and make every weather feature
+cell/field-driven.
+[x] W.9.1 types.ts: delete Storm and FogBank; Cloud loses fade and is
+    only a deck/puff geometry. WeatherCell replaces feature/fade/deck
+    with cloudFade, rainFade, stormFade, fogFade and cloudDeck, rainDeck,
+    stormDeck, fogDeck.
+[x] W.9.2 weather.ts: remove clouds, storms, fogs, stormAt,
+    shadowCircles, shadowCells, and buildShadows. Add stormDrops. syncCell
+    owns all feature fades/decks; storm suppresses fog decks in the same
+    cell; cellScalar returns 0 outside the ring when fieldEnabled is false.
+[x] W.9.3 render: sprites.ts buildClouds/buildRainDecks/buildStormDecks/
+    buildFogs iterate world.cells decks; rain.ts renders rainDrops +
+    stormDrops; common.ts shadowFactor uses fieldAt cloud/rain/storm.
+[x] W.9.4 sim/world/HUD: sim storm turbulence uses fieldAt('storm')
+    > 0.5; world.ts removes clouds/fogs/shadow getters; hud.ts removes
+    storm circles.
+[x] W.9.5 tests: rewrite weather tests around cell decks/fades, storm/
+    fog/cloud decks, storm suppression, storm drop pool, and no-flicker
+    deck objects; sim.test.ts calm clears stormDrops.
+
+====================================================================
 COMMIT / WORKFLOW NOTES
 ====================================================================
 - One commit per W.x step; update this file's [x] marks + PROGRESS
@@ -206,6 +231,15 @@ COMMIT / WORKFLOW NOTES
   imports from render/platform/ui.
 
 PROGRESS
+- W.9 done: all remaining weather circles retired. Storm/FogBank deleted; Cloud is deck-only;
+  WeatherCell owns cloud/rain/storm/fog fades and decks. Weather.stormDrops is a plane-centered
+  pool, target = round(220 * fieldAt(plane,'storm')) when sv > 0.5 (0 below). Storm decks are
+  cell-anchored (y 1700 + 400*storm, puffs 8 + round(storm*4), radius 300 + 250*storm, spread
+  CELL*0.55); fog decks are ground-level (y max(height,0) + 60 + phase*260, puffs 3 +
+  round(fog*3), radius 220 + 180*fog); cloud decks advect/wrap inside cells. Storm suppresses fog
+  decks. shadowFactor = 1 - 0.28*min(1, cloud*0.45 + rain*0.35 + storm*0.75). sim storm turbulence
+  uses fieldAt('storm') > 0.5 with k = (sv > 0.75 ? 2.4 : 0.9) * sv. World getters and HUD storm
+  circles removed. Tests rewritten around decks/fades; 302 pass; CI green.
 - W.8 done: RainZone deleted; rain is now a pure field. Weather.rainDrops single pool kept
   around the plane, count = round(200 * fieldAt(plane,'rain')) when iv > 0.5 (0 below).
   Per-cell rainFade hysteresis (in > 0.55 ramp dt/8, out < 0.47 ramp dt/6, dying forces out)
@@ -272,3 +306,10 @@ OPEN TUNING KNOBS (record final values here as they settle)
 - Fade in/out: 8 s / 6 s
 - Time scales: macro 0.0004, meso 0.002, micro 0.006 (t coefficient)
 - Drift factor: 0.3x wind (matches zone drift)
+- Cloud deck: y 800 + 600*cloud, puffs max(1, round(cloud*6))
+- Rain deck: y 1300 + 400*rain, puffs 6 + round(rain*3), radius 220 + 180*rain, spread CELL*0.55
+- Storm deck: y 1700 + 400*storm, puffs 8 + round(storm*4), radius 300 + 250*storm, spread CELL*0.55
+- Fog deck: y max(height,0) + 60 + phase*260, puffs 3 + round(fog*3), radius 220 + 180*fog,
+  spread CELL*0.55
+- Storm drops: target round(220*sv) when sv > 0.5, speeds 88-128, cull/box 340 m
+- Shadow factor: cover = min(1, cloud*0.45 + rain*0.35 + storm*0.75), shade = 0.28

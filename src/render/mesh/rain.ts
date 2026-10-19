@@ -69,28 +69,22 @@ export function buildRain(
     0.9,
     0.35,
   );
-  for (const st of world.weather.storms) {
-    const dx = plane.x - st.x,
-      dz = plane.z - st.z;
-    const near = st.core + 500;
-    if (dx * dx + dz * dz > near * near) continue;
-    o = pushDrops(
-      ctx,
-      d,
-      o,
-      st.drops,
-      plane,
-      wx,
-      wz,
-      near + 60,
-      -600,
-      160,
-      0.14,
-      0.6,
-      0.66,
-      0.75,
-      0.5,
-    );
-  }
+  o = pushDrops(
+    ctx,
+    d,
+    o,
+    world.weather.stormDrops,
+    plane,
+    wx,
+    wz,
+    420,
+    -600,
+    160,
+    0.14,
+    0.6,
+    0.66,
+    0.75,
+    0.5,
+  );
   return o;
 }

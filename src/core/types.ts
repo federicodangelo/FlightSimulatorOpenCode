@@ -46,7 +46,6 @@ export interface Cloud {
   y: number;
   z: number;
   puffs: CloudPuff[];
-  fade: number;
 }
 
 export interface Particle {
@@ -69,24 +68,6 @@ export interface RainDrop {
   spd: number;
 }
 
-export interface FogBank {
-  x: number;
-  y: number;
-  z: number;
-  r: number;
-  fade: number;
-}
-
-export interface Storm {
-  x: number;
-  z: number;
-  r: number;
-  core: number;
-  drops: RainDrop[];
-  deck: Cloud;
-  fade: number;
-}
-
 export interface WeatherCell {
   key: number;
   cx: number;
@@ -97,11 +78,14 @@ export interface WeatherCell {
   fog: number;
   turb: number;
   phase: number;
-  feature: Storm | FogBank | null;
-  cloudObj: Cloud | null;
-  fade: number;
+  cloudFade: number;
   rainFade: number;
-  deck: Cloud | null;
+  stormFade: number;
+  fogFade: number;
+  cloudDeck: Cloud | null;
+  rainDeck: Cloud | null;
+  stormDeck: Cloud | null;
+  fogDeck: Cloud | null;
   dying: boolean;
 }
 

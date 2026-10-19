@@ -200,11 +200,10 @@ export class Simulation {
       this.pendingTrimReset = false;
     }
     if (this.fuelOn && this.fuel.empty()) input.throttleHold = 0;
-    const st = this.landed ? null : this.world.weather.stormAt(this.plane.x, this.plane.z);
-    if (st) {
+    const sv = this.landed ? 0 : this.world.weather.fieldAt(this.plane.x, this.plane.z, 'storm');
+    if (sv > 0.5) {
       applyTurbulence(input, this.time * 2.3 + 700);
-      const sd = Math.hypot(this.plane.x - st.x, this.plane.z - st.z);
-      const k = (sd < st.core ? 2.4 : 0.9) * st.fade;
+      const k = (sv > 0.75 ? 2.4 : 0.9) * sv;
       input.turbPitch = (input.turbPitch ?? 0) * k;
       input.turbRoll = (input.turbRoll ?? 0) * k;
     } else if (this.turbulence && !this.landed) {

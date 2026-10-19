@@ -1,4 +1,4 @@
-import type { Cloud, FogBank, Particle, Vec3 } from '../../core/types.ts';
+import type { Cloud, Particle, Vec3 } from '../../core/types.ts';
 import type { World } from '../../core/world.ts';
 import type { MeshCtx } from './common.ts';
 
@@ -31,17 +31,19 @@ export function buildClouds(
   d: Float32Array,
   o: number,
 ): number {
-  const list: { c: Cloud; dist: number }[] = [];
-  for (const c of world.clouds) {
-    const dist = Math.hypot(c.x - cam[0], c.z - cam[2]);
+  const list: { deck: Cloud; fade: number; dist: number }[] = [];
+  for (const cell of world.cells.values()) {
+    const deck = cell.cloudDeck;
+    if (!deck || cell.cloudFade <= 0) continue;
+    const dist = Math.hypot(deck.x - cam[0], deck.z - cam[2]);
     if (dist > 3000) continue;
-    list.push({ c: c, dist: dist });
+    list.push({ deck: deck, fade: cell.cloudFade, dist: dist });
   }
   list.sort((a, b) => b.dist - a.dist);
   for (const item of list) {
-    const alpha = 0.85 * item.c.fade * (1 - ctx.fogT(item.dist) * 0.95);
+    const alpha = 0.85 * item.fade * (1 - ctx.fogT(item.dist) * 0.95);
     if (alpha < 0.05) continue;
-    o = pushCloud(ctx, d, o, item.c, alpha);
+    o = pushCloud(ctx, d, o, item.deck, alpha);
   }
   return o;
 }
@@ -54,7 +56,7 @@ export function buildRainDecks(
   o: number,
 ): number {
   for (const cell of world.cells.values()) {
-    const deck = cell.deck;
+    const deck = cell.rainDeck;
     if (!deck || cell.rainFade <= 0) continue;
     const dist = Math.hypot(deck.x - cam[0], deck.z - cam[2]);
     if (dist > 3600) continue;
@@ -72,12 +74,14 @@ export function buildStormDecks(
   d: Float32Array,
   o: number,
 ): number {
-  for (const st of world.weather.storms) {
-    const dist = Math.hypot(st.deck.x - cam[0], st.deck.z - cam[2]);
+  for (const cell of world.cells.values()) {
+    const deck = cell.stormDeck;
+    if (!deck || cell.stormFade <= 0) continue;
+    const dist = Math.hypot(deck.x - cam[0], deck.z - cam[2]);
     if (dist > 4200) continue;
-    const alpha = 0.9 * st.fade * (1 - ctx.fogT(dist) * 0.95);
+    const alpha = 0.9 * cell.stormFade * (1 - ctx.fogT(dist) * 0.95);
     if (alpha < 0.05) continue;
-    o = pushCloud(ctx, d, o, st.deck, alpha);
+    o = pushCloud(ctx, d, o, deck, alpha);
   }
   return o;
 }
@@ -89,30 +93,19 @@ export function buildFogs(
   d: Float32Array,
   o: number,
 ): number {
-  const list: { f: FogBank; dist: number }[] = [];
-  for (const f of world.fogs) {
-    const dist = Math.hypot(f.x - cam[0], f.z - cam[2]);
+  const list: { deck: Cloud; fade: number; dist: number }[] = [];
+  for (const cell of world.cells.values()) {
+    const deck = cell.fogDeck;
+    if (!deck || cell.fogFade <= 0) continue;
+    const dist = Math.hypot(deck.x - cam[0], deck.z - cam[2]);
     if (dist > 2600) continue;
-    list.push({ f: f, dist: dist });
+    list.push({ deck: deck, fade: cell.fogFade, dist: dist });
   }
   list.sort((a, b) => b.dist - a.dist);
   for (const item of list) {
-    const f = item.f;
-    const alpha = 0.5 * f.fade * (1 - ctx.fogT(item.dist) * 0.9);
+    const alpha = 0.5 * item.fade * (1 - ctx.fogT(item.dist) * 0.9);
     if (alpha < 0.04) continue;
-    const half = f.r * 1.1;
-    const rx = ctx.R[0] * half,
-      ry = ctx.R[1] * half,
-      rz = ctx.R[2] * half;
-    const ux = ctx.U[0] * half,
-      uy = ctx.U[1] * half,
-      uz = ctx.U[2] * half;
-    o = ctx.pushS(d, o, f.x - rx - ux, f.y - ry - uy, f.z - rz - uz, 0, 0, alpha);
-    o = ctx.pushS(d, o, f.x + rx - ux, f.y + ry - uy, f.z + rz - uz, 1, 0, alpha);
-    o = ctx.pushS(d, o, f.x + rx + ux, f.y + ry + uy, f.z + rz + uz, 1, 1, alpha);
-    o = ctx.pushS(d, o, f.x - rx - ux, f.y - ry - uy, f.z - rz - uz, 0, 0, alpha);
-    o = ctx.pushS(d, o, f.x + rx + ux, f.y + ry + uy, f.z + rz + uz, 1, 1, alpha);
-    o = ctx.pushS(d, o, f.x - rx + ux, f.y - ry + uy, f.z - rz + uz, 0, 1, alpha);
+    o = pushCloud(ctx, d, o, item.deck, alpha);
   }
   return o;
 }
