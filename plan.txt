@@ -44,7 +44,7 @@ CHUNKS IN WORKERS
       innerR^2, scales with view mult) bake synchronously on main, far cells
       and shadow rebakes dispatch to the pool, arrived results upload through
       the existing GL buffer path; terrain reseed broadcasts new state.
-  [ ] Browser verify: no holes near player at boot, fast flight, reseed
+  [x] Browser verify: no holes near player at boot, fast flight, reseed
       mid-flight, draw stats unchanged; drop budgets to worker-friendly caps.
 
 BACKLOG

@@ -13,8 +13,10 @@ export const CHUNK_CELL = TS * CHUNK_CELLS;
 const LOD_COUNT = 3;
 const LOD_R0 = 1400;
 const LOD_R1 = 3080;
-const BAKE_BUDGET = 2;
-const BOOT_BUDGET = 12;
+// With far cells and shadow rebakes on the worker pool, main-thread bakes
+// cover only the near ring, so the budgets can sit at worker-friendly caps.
+const BAKE_BUDGET = 1;
+const BOOT_BUDGET = 8;
 const H_PAD = 600;
 
 export interface BakedLod {
