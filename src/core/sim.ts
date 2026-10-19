@@ -3,9 +3,9 @@ import { demoInput } from './autopilot.ts';
 import { Fuel } from './fuel.ts';
 import { FlightFx } from './fx.ts';
 import { GroundHandling, RIDE_H } from './ground.ts';
-import { applyTurbulence } from './input.ts';
 import { detectTouchdown, gradeLanding, type LandingResult, PatternTracker } from './landing.ts';
 import { type NavReadout, navReadout, nearestAirport } from './nav.ts';
+import { fbm } from './noise.ts';
 import { Plane } from './plane.ts';
 import { Scoring } from './scoring.ts';
 import type { TerrainField } from './terrain.ts';
@@ -50,12 +50,16 @@ const VAPOR_TAIL_UP_M = -0.3;
 const STALL_BEEP_INTERVAL_S = 0.45;
 const STORM_ACTIVE = 0.5;
 const STORM_HEAVY = 0.75;
-const TURB_HEAVY_K = 2.4;
-const TURB_MILD_K = 0.9;
-const TURB_SCALE = 1.5;
-const TURB_MIN_V = 0.2;
-const TURB_STORM_TIME_SCALE = 2.3;
-const TURB_STORM_SEED = 700;
+const GUST_HEAVY_K = 2.4;
+const GUST_MILD_K = 0.9;
+const GUST_SCALE = 1.5;
+const GUST_MIN_V = 0.2;
+const GUST_VERT_FREQ = 0.55;
+const GUST_LAT_FREQ = 0.45;
+const GUST_STORM_TIME_SCALE = 2.3;
+const GUST_STORM_SEED = 700;
+const GUST_VERT_M = 5;
+const GUST_LAT_M = 2.5;
 const ROLL_DECEL0 = 0.6;
 const ROLL_DECEL_V = 0.015;
 const ROLL_LAT_DAMP = 8;
@@ -242,22 +246,26 @@ export class Simulation {
     if (this.fuelOn && this.fuel.empty()) input.throttleHold = 0;
     const w = this.world.weather;
     const sv = this.landed || !w.fieldEnabled ? 0 : w.fieldAt(this.plane.x, this.plane.z, 'storm');
+    let gustX = 0;
+    let gustY = 0;
+    let gustZ = 0;
     if (sv > STORM_ACTIVE) {
-      applyTurbulence(input, this.time * TURB_STORM_TIME_SCALE + TURB_STORM_SEED);
-      const k = (sv > STORM_HEAVY ? TURB_HEAVY_K : TURB_MILD_K) * sv;
-      input.turbPitch = (input.turbPitch ?? 0) * k;
-      input.turbRoll = (input.turbRoll ?? 0) * k;
+      const k = (sv > STORM_HEAVY ? GUST_HEAVY_K : GUST_MILD_K) * sv;
+      const st = this.time * GUST_STORM_TIME_SCALE + GUST_STORM_SEED;
+      gustY = (fbm(st * GUST_VERT_FREQ + 40, 12.3) - 0.5) * 2 * GUST_VERT_M * k;
+      gustX = (fbm(st * GUST_LAT_FREQ + 90, 55.1) - 0.5) * 2 * GUST_LAT_M * k;
+      gustZ = (fbm(st * GUST_LAT_FREQ + 130, 77.9) - 0.5) * 2 * GUST_LAT_M * k;
     } else if (this.turbulence && !this.landed && w.fieldEnabled) {
       const tv = w.turbAt(this.plane.x, this.plane.z);
-      if (tv > TURB_MIN_V) {
-        applyTurbulence(input, this.time);
-        const k = tv * TURB_SCALE;
-        input.turbPitch = (input.turbPitch ?? 0) * k;
-        input.turbRoll = (input.turbRoll ?? 0) * k;
+      if (tv > GUST_MIN_V) {
+        const k = tv * GUST_SCALE;
+        gustY = (fbm(this.time * GUST_VERT_FREQ + 40, 12.3) - 0.5) * 2 * GUST_VERT_M * k;
+        gustX = (fbm(this.time * GUST_LAT_FREQ + 90, 55.1) - 0.5) * 2 * GUST_LAT_M * k;
+        gustZ = (fbm(this.time * GUST_LAT_FREQ + 130, 77.9) - 0.5) * 2 * GUST_LAT_M * k;
       }
     }
     const wv = this.world.weather.windVec();
-    this.plane.wind = [wv[0], 0, wv[1]];
+    this.plane.wind = [wv[0] + gustX, gustY, wv[1] + gustZ];
     this.plane.update(dt, input);
     if (this.fuelOn) {
       this.fuel.update(dt, this.plane.throttle);

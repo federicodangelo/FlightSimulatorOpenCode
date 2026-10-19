@@ -1,13 +1,9 @@
 import { DEFAULT_KEYMAP, type KeyAction, type KeyMap } from './keymap.ts';
-import { clamp, fbm } from './noise.ts';
+import { clamp } from './noise.ts';
 import type { InputState } from './types.ts';
 
 const TRIGGER_PRESSED = 0.15;
 const BUTTON_PRESSED = 0.5;
-const TURB_PITCH_FREQ = 0.55;
-const TURB_ROLL_FREQ = 0.45;
-const TURB_PITCH_AMP = 0.8;
-const TURB_ROLL_AMP = 1.5;
 
 export function mapKeys(
   keys: Record<string, boolean>,
@@ -31,6 +27,7 @@ export function mapKeys(
 }
 
 export const DEFAULT_DEADZONE = 0.12;
+export const DEFAULT_EXPO = 0.45;
 
 export function deadzone(v: number, dz = DEFAULT_DEADZONE): number {
   if (v > dz) return (v - dz) / (1 - dz);
@@ -38,13 +35,40 @@ export function deadzone(v: number, dz = DEFAULT_DEADZONE): number {
   return 0;
 }
 
+export function expo(v: number, e = DEFAULT_EXPO): number {
+  return v * (1 - e + e * v * v);
+}
+
+export function shape(v: number, dz = DEFAULT_DEADZONE, e = DEFAULT_EXPO): number {
+  return expo(deadzone(v, dz), e);
+}
+
+export const KEY_RAMP_UP_S = 2.2;
+export const KEY_RETURN_S = 5;
+
+export class KeyAxisRamp {
+  public value = 0;
+
+  public sample(target: number, dt: number): number {
+    const driving = target !== 0 && Math.abs(target) > Math.abs(this.value);
+    const rate = driving ? KEY_RAMP_UP_S : KEY_RETURN_S;
+    const d = target - this.value;
+    this.value += Math.sign(d) * Math.min(Math.abs(d), rate * dt);
+    return this.value;
+  }
+
+  public reset(): void {
+    this.value = 0;
+  }
+}
+
 export function mapGamepad(axes: number[], buttons: number[], invertY: boolean): InputState {
   return {
     throttleUp: (buttons[7] ?? 0) > TRIGGER_PRESSED,
     throttleDown: (buttons[6] ?? 0) > TRIGGER_PRESSED,
-    pitch: (invertY ? 1 : -1) * deadzone(axes[1] ?? 0),
-    roll: deadzone(axes[0] ?? 0),
-    rudder: deadzone(axes[2] ?? 0),
+    pitch: (invertY ? 1 : -1) * shape(axes[1] ?? 0),
+    roll: shape(axes[0] ?? 0),
+    rudder: shape(axes[2] ?? 0),
     trimUp: (buttons[5] ?? 0) > BUTTON_PRESSED,
     trimDown: (buttons[4] ?? 0) > BUTTON_PRESSED,
     brake: (buttons[3] ?? 0) > BUTTON_PRESSED,
@@ -134,14 +158,9 @@ export function mapTouch(
   invertY: boolean,
 ): InputState {
   const inp: InputState = {
-    pitch: (invertY ? 1 : -1) * deadzone(clamp(stickY, -1, 1)),
-    roll: deadzone(clamp(stickX, -1, 1)),
+    pitch: (invertY ? 1 : -1) * shape(clamp(stickY, -1, 1)),
+    roll: shape(clamp(stickX, -1, 1)),
   };
   if (throttle != null) inp.throttleHold = clamp(throttle, 0, 1);
   return inp;
-}
-
-export function applyTurbulence(inp: InputState, time: number): void {
-  inp.turbPitch = (fbm(time * TURB_PITCH_FREQ + 40, 12.3) - 0.5) * TURB_PITCH_AMP;
-  inp.turbRoll = (fbm(time * TURB_ROLL_FREQ + 90, 55.1) - 0.5) * TURB_ROLL_AMP;
 }

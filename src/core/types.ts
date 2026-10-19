@@ -9,8 +9,6 @@ export interface InputState {
   pitch?: number;
   roll?: number;
   rudder?: number;
-  turbPitch?: number;
-  turbRoll?: number;
   trimUp?: boolean;
   trimDown?: boolean;
   trimReset?: boolean;

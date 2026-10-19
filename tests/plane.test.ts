@@ -206,10 +206,10 @@ describe('Plane sideslip', () => {
   test('aileron input produces adverse yaw opposite the roll', () => {
     const p = new Plane(flat);
     p.trim = 0;
-    settle(p, { roll: 1 }, 60, 0.02, true);
+    settle(p, { roll: 1 }, 15, 0.02, true);
     const yaw0 = p.yaw;
-    settle(p, { roll: 1 }, 60, 0.02, true);
-    expect(p.yaw - yaw0).toBeLessThan(0);
+    settle(p, { roll: 1 }, 15, 0.02, true);
+    expect(p.yaw - yaw0).toBeLessThan(-0.002);
   });
 });
 
@@ -218,7 +218,7 @@ describe('Plane energy and ground effect', () => {
     const p = new Plane(flat);
     p.place(0, 400, 0, 0, 115, 0.3);
     p.trim = -0.02;
-    settle(p, { pitch: 0.7 }, 40, 0.02, true);
+    settle(p, { pitch: 0.7 }, 60, 0.02, true);
     const y0 = p.y;
     const v0 = p.v;
     settle(p, {}, 150, 0.02, true);
@@ -413,7 +413,7 @@ describe('Plane inertia and rate limits', () => {
     const p = new Plane(flat);
     p.place(0, 400, 0, 0, 90, 0.7);
     settle(p, { roll: 1 }, 100, 0.02, true);
-    expect(Math.abs(p.qB)).toBeLessThanOrEqual(2.2 * Math.sqrt(1.6) + 1e-9);
+    expect(Math.abs(p.qB)).toBeLessThanOrEqual(1.5 + 1e-9);
     expect(Math.abs(p.qB)).toBeGreaterThan(1);
   });
 
@@ -445,5 +445,65 @@ describe('Plane inertia and rate limits', () => {
     settle(p, {}, 400, 0.02, true);
     expect(p.peakG).toBeLessThan(peak);
     expect(p.peakG).toBeGreaterThanOrEqual(p.gLoad);
+  });
+});
+
+describe('Plane wind gusts', () => {
+  test('a vertical gust perturbs the angle of attack instead of bypassing the aero', () => {
+    const p = new Plane(flat);
+    p.place(0, 500, 0, 0, 80, 0.7);
+    settle(p, {}, 100, 0.02, true);
+    const alpha0 = p.alpha;
+    p.wind = [0, -6, 0];
+    settle(p, {}, 15, 0.02, true);
+    expect(Math.abs(p.alpha - alpha0)).toBeGreaterThan(0.01);
+  });
+
+  test('a lateral gust kicks the nose via sideslip', () => {
+    const p = new Plane(flat);
+    p.place(0, 500, 0, 0, 80, 0.7);
+    settle(p, {}, 100, 0.02, true);
+    const beta0 = p.beta;
+    p.wind = [8, 0, 0];
+    settle(p, {}, 15, 0.02, true);
+    expect(Math.abs(p.beta - beta0)).toBeGreaterThan(0.01);
+  });
+});
+
+describe('Plane attitude assist', () => {
+  function pitchDrift(assist: boolean) {
+    const p = new Plane(flat);
+    p.place(0, 600, 0, 0, 90, 0.8);
+    p.assist = assist;
+    settle(p, { pitch: 0.5 }, 80, 0.02, true);
+    const held = p.pitch;
+    settle(p, {}, 400, 0.02, true);
+    return Math.abs(p.pitch - held);
+  }
+
+  test('assist trims toward the attitude held at stick release', () => {
+    expect(pitchDrift(true)).toBeLessThan(pitchDrift(false));
+    expect(pitchDrift(false)).toBeGreaterThan(0.02);
+  });
+
+  test('assist rolls the wings level on a neutral roll stick', () => {
+    const p = new Plane(flat);
+    p.place(0, 500, 0, 0, 80, 0.7);
+    p.assist = true;
+    settle(p, { roll: 0.5 }, 30, 0.02, true);
+    const bank = p.roll;
+    expect(Math.abs(bank)).toBeGreaterThan(0.1);
+    settle(p, {}, 150, 0.02, true);
+    expect(Math.abs(p.roll)).toBeLessThan(Math.abs(bank) - 0.05);
+  });
+
+  test('without assist the bank survives a neutral stick', () => {
+    const p = new Plane(flat);
+    p.place(0, 500, 0, 0, 80, 0.7);
+    p.assist = false;
+    settle(p, { roll: 0.5 }, 30, 0.02, true);
+    const bank = p.roll;
+    settle(p, {}, 150, 0.02, true);
+    expect(Math.abs(p.roll)).toBeGreaterThan(Math.abs(bank) - 0.05);
   });
 });

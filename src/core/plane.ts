@@ -26,10 +26,10 @@ const KADV = 0.12;
 const VLO = 100;
 const FLAPVMO = 90;
 const TRIMRATE = 0.04;
-const KIN = 5;
-const PMAX = 1.4;
-const QMAX = 2.2;
-const RMAX = 0.7;
+const KIN = 6;
+const PMAX = 0.95;
+const QMAX = 1.5;
+const RMAX = 0.6;
 const AUTOTHROTTLE_RATE = 2;
 const THROTTLE_RATE = 0.5;
 const AOA_MIN_V = 1;
@@ -52,6 +52,13 @@ const GROUND_STEER_V = 25;
 const RUDDER_AUTH = 0.55;
 const PITCH_EFF = 1.15;
 const ROLL_EFF = 2.1;
+const P_RATE_DAMP = 0.45;
+const Q_RATE_DAMP = 0.6;
+const CMD_AUTH_MAX = 1;
+const ASSIST_DZ = 0.1;
+const AUTOTRIM_RATE = 0.8;
+const LEVEL_RATE = 0.8;
+const LEVEL_MAX = 0.35;
 const VY_RELAX = 0.02;
 const PEAKG_DECAY = 0.12;
 const BRAKE_RATE = 2.5;
@@ -98,6 +105,7 @@ export class Plane {
   public pB = 0;
   public qB = 0;
   public rB = 0;
+  public assist = false;
 
   constructor(height: (x: number, z: number) => number) {
     this.height = height;
@@ -223,6 +231,7 @@ export class Plane {
     const onGround = this.y <= gh + RIDE_H;
     const gs = Math.hypot(this.vx, this.vz);
     const auth = clamp((v * v) / AUTH_DENOM, onGround ? 0 : AUTH_MIN, AUTH_MAX);
+    const cmdAuth = Math.min(CMD_AUTH_MAX, auth);
     const aRate = dt > 0 ? (alpha - this.alphaPrev) / dt : 0;
     this.alphaPrev = alpha;
     const stab = KSTAB * (this.trim - alpha) * auth - KDAMP * aRate * auth * STAB_DAMP;
@@ -232,14 +241,25 @@ export class Plane {
     const wv = onGround ? 0 : KWV * beta * auth;
     const adv = onGround ? 0 : -KADV * this.ail * auth;
 
-    const sa = Math.sqrt(auth);
+    let level = 0;
+    if (this.assist && !onGround) {
+      if (Math.abs(input.roll || 0) < ASSIST_DZ) {
+        level = clamp(-this.roll * LEVEL_RATE, -LEVEL_MAX, LEVEL_MAX) * cmdAuth;
+      }
+      if (Math.abs(input.pitch || 0) < ASSIST_DZ) {
+        const t = clamp(this.alpha, TRIM_MIN, TRIM_MAX);
+        this.trim += (t - this.trim) * Math.min(1, AUTOTRIM_RATE * dt);
+      }
+    }
+
+    const sa = Math.sqrt(cmdAuth);
     const pCmd = clamp(
-      (input.pitch || 0) * PITCH_EFF * auth + stab + (input.turbPitch || 0) + noseDrop,
+      ((input.pitch || 0) * PITCH_EFF - P_RATE_DAMP * this.pB) * cmdAuth + stab + noseDrop,
       -PMAX * sa,
       PMAX * sa,
     );
     const qCmd = clamp(
-      (input.roll || 0) * ROLL_EFF * auth + (input.turbRoll || 0) + wingDrop,
+      ((input.roll || 0) * ROLL_EFF - Q_RATE_DAMP * this.qB) * cmdAuth + wingDrop + level,
       -QMAX * sa,
       QMAX * sa,
     );

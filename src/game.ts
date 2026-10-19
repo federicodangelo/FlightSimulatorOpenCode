@@ -1,4 +1,4 @@
-import { type GamepadType, mapKeys, mapTouch } from './core/input.ts';
+import { type GamepadType, KeyAxisRamp, mapKeys, mapTouch } from './core/input.ts';
 import {
   actionForKey,
   defaultKeymap,
@@ -62,6 +62,8 @@ export class Game {
   private time = 0;
   public units: 'm' | 'ft' = 'm';
   public invertY = true;
+  public assistOn = true;
+  private kAxes = { pitch: new KeyAxisRamp(), roll: new KeyAxisRamp(), rudder: new KeyAxisRamp() };
   public settingsOpen = false;
   public showStats = false;
   public tod = 0;
@@ -293,6 +295,7 @@ export class Game {
         turbulence?: boolean;
         units?: string;
         invertY?: boolean;
+        assist?: boolean;
         muted?: boolean;
         showStats?: boolean;
         showFps?: boolean;
@@ -310,6 +313,7 @@ export class Game {
         if (typeof s.turbulence === 'boolean') this.sim.turbulence = s.turbulence;
         if (s.units === 'm' || s.units === 'ft') this.units = s.units;
         if (typeof s.invertY === 'boolean') this.invertY = s.invertY;
+        if (typeof s.assist === 'boolean') this.assistOn = s.assist;
         if (typeof s.muted === 'boolean') this.audio.setMuted(s.muted);
         if (typeof s.showStats === 'boolean') this.showStats = s.showStats;
         else if (typeof s.showFps === 'boolean') this.showStats = s.showFps;
@@ -335,6 +339,7 @@ export class Game {
     this.renderer.setDrawDistance(this.drawDist);
     this.renderer.setLodEnabled(this.lodOn);
     this.renderer.setWaterQuality(this.waterHi);
+    this.sim.plane.assist = this.assistOn;
   }
 
   private saveKeymap(): void {
@@ -370,6 +375,7 @@ export class Game {
           turbulence: this.sim.turbulence,
           units: this.units,
           invertY: this.invertY,
+          assist: this.assistOn,
           muted: this.audio.muted,
           showStats: this.showStats,
           tod: this.tod,
@@ -400,6 +406,12 @@ export class Game {
 
   public toggleInvertY() {
     this.invertY = !this.invertY;
+    this.saveSettings();
+  }
+
+  public toggleAssist() {
+    this.assistOn = !this.assistOn;
+    this.sim.plane.assist = this.assistOn;
     this.saveSettings();
   }
 
@@ -485,6 +497,9 @@ export class Game {
     this.renderer.camPos = null;
     this.renderer.cam.resetPan();
     this.touch.reset();
+    this.kAxes.pitch.reset();
+    this.kAxes.roll.reset();
+    this.kAxes.rudder.reset();
     this.renderer.clearParts();
     this.renderer.shake = 0;
     this.settingsOpen = false;
@@ -599,8 +614,11 @@ export class Game {
     else if (b === 9) this.togglePause();
   }
 
-  private readInput(): InputState {
+  private readInput(dt: number): InputState {
     const inp = mapKeys(this.input.keys, this.invertY, this.keymap);
+    inp.pitch = this.kAxes.pitch.sample(inp.pitch ?? 0, dt);
+    inp.roll = this.kAxes.roll.sample(inp.roll ?? 0, dt);
+    inp.rudder = this.kAxes.rudder.sample(inp.rudder ?? 0, dt);
     const gp = this.gpState;
     if (gp) {
       if (gp.pitch) inp.pitch = gp.pitch;
@@ -712,7 +730,7 @@ export class Game {
 
     let interp = false;
     if (this.state === 'playing' && !this.crashed && !this.over) {
-      const input = this.readInput();
+      const input = this.readInput(dt);
       this.acc += dt;
       let steps = 0;
       while (this.acc >= FIXED_DT && steps < MAX_STEPS) {

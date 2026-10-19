@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  applyTurbulence,
   deadzone,
+  expo,
   GP_LABELS,
   gamepadType,
+  KeyAxisRamp,
   mapGamepad,
   mapKeys,
   mapTouch,
   normalizeButtons,
+  shape,
 } from '../src/core/input.ts';
 
 describe('mapKeys', () => {
@@ -207,23 +209,76 @@ describe('mapTouch', () => {
   });
 });
 
-describe('applyTurbulence', () => {
-  test('writes bounded turbulence into the input state', () => {
-    for (let i = 0; i < 30; i++) {
-      const inp = mapKeys({}, false);
-      applyTurbulence(inp, i * 1.37);
-      expect(inp.turbPitch!).toBeGreaterThanOrEqual(-0.4);
-      expect(inp.turbPitch!).toBeLessThanOrEqual(0.4);
-      expect(inp.turbRoll!).toBeGreaterThanOrEqual(-0.75);
-      expect(inp.turbRoll!).toBeLessThanOrEqual(0.75);
-    }
+describe('expo response curve', () => {
+  test('endpoints are preserved', () => {
+    expect(expo(0)).toBeCloseTo(0);
+    expect(expo(1)).toBeCloseTo(1);
+    expect(expo(-1)).toBeCloseTo(-1);
   });
 
-  test('turbulence varies over time', () => {
-    const a = mapKeys({}, false);
-    applyTurbulence(a, 10);
-    const b = mapKeys({}, false);
-    applyTurbulence(b, 40);
-    expect(a.turbPitch).not.toBe(b.turbPitch);
+  test('mid-range deflection is softened', () => {
+    expect(Math.abs(expo(0.5))).toBeLessThan(0.5);
+    expect(Math.abs(expo(0.5))).toBeGreaterThan(0);
+    expect(expo(-0.5)).toBeLessThan(0);
+  });
+
+  test('shape zeroes the deadzone and bounds the output', () => {
+    expect(shape(0.1)).toBe(0);
+    expect(shape(-0.1)).toBe(0);
+    expect(shape(1)).toBeCloseTo(1);
+    for (let i = -20; i <= 20; i++) {
+      const s = shape(i / 20);
+      expect(Math.abs(s)).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('KeyAxisRamp', () => {
+  test('deflection ramps in instead of snapping to full', () => {
+    const ramp = new KeyAxisRamp();
+    const first = ramp.sample(1, 1 / 60);
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(0.1);
+    let last = 0;
+    for (let i = 0; i < 180; i++) last = ramp.sample(1, 1 / 60);
+    expect(last).toBeCloseTo(1);
+  });
+
+  test('returning to center is quicker than building deflection', () => {
+    const up = new KeyAxisRamp();
+    let upFrames = 0;
+    while (up.value < 0.95 && upFrames < 1000) {
+      up.sample(1, 1 / 60);
+      upFrames++;
+    }
+    const down = new KeyAxisRamp();
+    down.value = 1;
+    let downFrames = 0;
+    while (down.value > 0.05 && downFrames < 1000) {
+      down.sample(0, 1 / 60);
+      downFrames++;
+    }
+    expect(downFrames).toBeLessThan(upFrames);
+  });
+
+  test('reset returns the axis to center', () => {
+    const ramp = new KeyAxisRamp();
+    ramp.sample(-1, 0.5);
+    ramp.reset();
+    expect(ramp.value).toBe(0);
+  });
+});
+
+describe('gamepad response curve', () => {
+  test('full deflection still passes through at unity', () => {
+    const inp = mapGamepad([0, -1, 0], [], false);
+    expect(inp.pitch).toBeCloseTo(1);
+    expect(shape(0)).toBe(0);
+  });
+
+  test('mid-range stick deflection is softened', () => {
+    const inp = mapGamepad([0.5, 0, 0], [], false);
+    expect(inp.roll!).toBeLessThan(0.5);
+    expect(inp.roll!).toBeGreaterThan(0);
   });
 });
