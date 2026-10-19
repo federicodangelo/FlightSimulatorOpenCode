@@ -125,9 +125,14 @@ Implementation order (one commit each, verify CI between each)
           disabled after each pass (deleted chunk buffers must not linger in
           enabled arrays; also disabled at frame start). Day/night now lags
           zero frames.
-  [ ] 3. Tuning & cleanup: LOD annulus hysteresis, bake budget tuning,
-         shrink opaqueData/idxData, remove gridAxis/gridPath dead code if
-         nothing else uses gridAxis (check water.ts first).
+   [x] 3. Tuning & cleanup: LOD annulus hysteresis, bake budget tuning,
+          shrink opaqueData/idxData, remove gridAxis/gridPath dead code if
+          nothing else uses gridAxis (check water.ts first).
+          DONE: buildTerrain + gridAxis deleted (water.ts only used
+          quadVisible); opaqueData 70000 -> 30000 verts (terrain no longer
+          writes into it); idxData/bufIdx already gone from step 1; hysteresis
+          and budget left as-is (boot 12 / 2 per frame / 1 re-bake) — LOD
+          swaps are buffer rebinds only, no measurable churn.
 
 Verification
 ------------

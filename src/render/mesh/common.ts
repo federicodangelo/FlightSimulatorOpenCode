@@ -13,31 +13,6 @@ export function shadowFactor(world: World, x: number, z: number): number {
   return 1 - 0.28 * cover;
 }
 
-export function gridAxis(c: number, view: number, ts: number): Float32Array {
-  const q = Math.round(c / (ts * 4)) * (ts * 4);
-  const rings: [number, number][] = [
-    [1400, ts],
-    [3080, ts * 2],
-    [view, ts * 4],
-  ];
-  const pts = [q];
-  let prev = q;
-  for (const [R, s] of rings) {
-    let p = Math.floor(prev / s) * s + s;
-    const lim = q + R;
-    while (p <= lim) {
-      pts.push(p);
-      prev = p;
-      p += s;
-    }
-  }
-  const pos = new Float32Array(pts.length * 2 - 1);
-  let n = 0;
-  for (let i = pts.length - 1; i >= 1; i--) pos[n++] = 2 * q - pts[i];
-  for (let i = 0; i < pts.length; i++) pos[n++] = pts[i];
-  return pos;
-}
-
 export function makeShader(gl: WebGLRenderingContext, type: number, src: string): WebGLShader {
   const s = gl.createShader(type)!;
   gl.shaderSource(s, src);

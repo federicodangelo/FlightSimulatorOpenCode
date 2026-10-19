@@ -1,92 +1,9 @@
 import { nearAirport } from '../../core/airport.ts';
-import { dot, hash, norm } from '../../core/noise.ts';
+import { hash } from '../../core/noise.ts';
 import type { Plane } from '../../core/plane.ts';
 import type { TerrainField } from '../../core/terrain.ts';
-import { terrainColor } from '../../core/terrain.ts';
 import type { Vec3 } from '../../core/types.ts';
-import type { World } from '../../core/world.ts';
-import { gridAxis, type MeshCtx, quadVisible, shadowFactor, TS, VIEW } from './common.ts';
-
-export function buildTerrain(
-  ctx: MeshCtx,
-  world: World,
-  plane: Plane,
-  terrain: TerrainField,
-  pl: Float32Array,
-  d: Float32Array,
-  o: number,
-  idx: Uint16Array,
-  k: number,
-): [number, number] {
-  const xs = gridAxis(plane.x, VIEW, TS),
-    zs = gridAxis(plane.z, VIEW, TS);
-  const nx = xs.length,
-    nz = zs.length;
-  const hgt = new Float32Array(nx * nz);
-  for (let a = 0; a < nx; a++)
-    for (let b = 0; b < nz; b++) hgt[a * nz + b] = terrain.height(xs[a], zs[b]);
-
-  const vbase = o / 7;
-  if (vbase + nx * nz > 65536) throw new Error('terrain exceeds 16-bit index range');
-  for (let a = 0; a < nx; a++) {
-    const aL = a > 0 ? a - 1 : 0,
-      aR = a < nx - 1 ? a + 1 : nx - 1;
-    const dx = (xs[aR] - xs[aL]) * 0.5;
-    for (let b = 0; b < nz; b++) {
-      const bB = b > 0 ? b - 1 : 0,
-        bF = b < nz - 1 ? b + 1 : nz - 1;
-      const dz = (zs[bF] - zs[bB]) * 0.5;
-      const x = xs[a],
-        z = zs[b];
-      const h = hgt[a * nz + b];
-      const n = norm([
-        -(hgt[aR * nz + b] - hgt[aL * nz + b]) / dx,
-        1,
-        -(hgt[a * nz + bF] - hgt[a * nz + bB]) / dz,
-      ]);
-      const shade = ctx.env.AMB + (1 - ctx.env.AMB) * Math.max(0, dot(n, ctx.env.L));
-      const col = terrainColor(h, shade, x, z, 1 - n[1]);
-      const sh = shadowFactor(world, x, z);
-      o = ctx.pushV(
-        d,
-        o,
-        x,
-        h,
-        z,
-        (col[0] / 255) * sh,
-        (col[1] / 255) * sh,
-        (col[2] / 255) * sh,
-        1,
-      );
-    }
-  }
-
-  for (let a = 0; a < nx - 1; a++) {
-    for (let b = 0; b < nz - 1; b++) {
-      const x0 = xs[a],
-        x1 = xs[a + 1],
-        z0 = zs[b],
-        z1 = zs[b + 1];
-      const h00 = hgt[a * nz + b],
-        h10 = hgt[(a + 1) * nz + b];
-      const h11 = hgt[(a + 1) * nz + b + 1],
-        h01 = hgt[a * nz + b + 1];
-      if (!quadVisible(pl, x0, h00, z0, x1, h10, z0, x1, h11, z1, x0, h01, z1)) continue;
-      if (k + 6 > idx.length) throw new Error('index buffer overflow');
-      const v00 = vbase + a * nz + b,
-        v10 = vbase + (a + 1) * nz + b;
-      const v11 = vbase + (a + 1) * nz + b + 1,
-        v01 = vbase + a * nz + b + 1;
-      idx[k++] = v00;
-      idx[k++] = v10;
-      idx[k++] = v11;
-      idx[k++] = v00;
-      idx[k++] = v11;
-      idx[k++] = v01;
-    }
-  }
-  return [o, k];
-}
+import { type MeshCtx, TS, VIEW } from './common.ts';
 
 export function buildTrees(
   ctx: MeshCtx,

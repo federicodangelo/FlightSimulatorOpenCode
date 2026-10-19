@@ -127,7 +127,7 @@ export class Renderer implements MeshCtx {
     this.bufOpaque = gl.createBuffer()!;
     this.bufBlend = gl.createBuffer()!;
 
-    this.opaqueData = new Float32Array(70000 * 7);
+    this.opaqueData = new Float32Array(30000 * 7);
     this.blendData = new Float32Array(10000 * 7);
 
     this.texPuff = makeTexture(gl, makePuffSprites()[0]);
