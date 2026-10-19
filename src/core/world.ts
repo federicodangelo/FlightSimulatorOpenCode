@@ -26,7 +26,7 @@ export class World {
   ) {
     const height = (x: number, z: number): number => terrain.height(x, z);
     this.weather = new Weather(height, rand);
-    this.flocks = new Flocks(height, rand);
+    this.flocks = new Flocks(height, rand, plane.x, plane.z);
     this.weather.seed(plane.x, plane.z);
     this.spawner = new RingSpawner(height, (x, z) =>
       nearAirport(terrain.airports, x, z, AIRPORT_AVOID_M),

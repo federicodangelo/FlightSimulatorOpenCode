@@ -40,23 +40,39 @@ describe('Flocks.update', () => {
     expect(Math.abs(f.x - x0)).toBeLessThan(1);
   });
 
-  test('far flocks respawn near the plane, facing it', () => {
+  test('far flocks are culled and a fresh one spawns near the plane, facing it', () => {
     const plane = new Plane(flat);
     const flocks = new Flocks(flat, lcg(1));
     const f = flocks.list[0];
     f.x = plane.x + 9000;
     f.z = plane.z;
     flocks.update(1 / 60, plane);
-    const d = Math.hypot(f.x - plane.x, f.z - plane.z);
+    expect(flocks.list.length).toBe(4);
+    expect(flocks.list.includes(f)).toBe(false);
+    const nf = flocks.list[flocks.list.length - 1];
+    const d = Math.hypot(nf.x - plane.x, nf.z - plane.z);
     expect(d).toBeGreaterThanOrEqual(1500);
     expect(d).toBeLessThanOrEqual(2700);
-    const toPlane = Math.atan2(plane.z - f.z, plane.x - f.x);
-    let diff = Math.atan2(Math.sin(f.a - toPlane), Math.cos(f.a - toPlane));
+    const toPlane = Math.atan2(plane.z - nf.z, plane.x - nf.x);
+    let diff = Math.atan2(Math.sin(nf.a - toPlane), Math.cos(nf.a - toPlane));
     if (diff < 0) diff = -diff;
     expect(diff).toBeLessThanOrEqual(0.6);
   });
 
-  test('respawned flocks stay above terrain', () => {
+  test('flocks beyond cull distance are removed and count is kept topped up', () => {
+    const plane = new Plane(flat);
+    const flocks = new Flocks(flat, lcg(1));
+    for (const f of flocks.list) {
+      f.x = plane.x + 6000;
+      f.z = plane.z + 6000;
+    }
+    flocks.update(1 / 60, plane);
+    expect(flocks.list.length).toBe(4);
+    for (const f of flocks.list)
+      expect(Math.hypot(f.x - plane.x, f.z - plane.z)).toBeLessThanOrEqual(4500);
+  });
+
+  test('fresh flocks spawn above terrain', () => {
     const plane = new Plane(flat);
     const flocks = new Flocks(() => 400, lcg(2));
     for (const f of flocks.list) {
