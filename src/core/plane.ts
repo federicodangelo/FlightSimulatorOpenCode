@@ -3,7 +3,7 @@ import type { InputState, Vec3 } from './types.ts';
 
 export const STALL = 43;
 export const AOACRIT = 0.24;
-export const TRIM0 = 0.05;
+export const TRIM0 = 0;
 
 const G = 9.8;
 const K = 0.004;
