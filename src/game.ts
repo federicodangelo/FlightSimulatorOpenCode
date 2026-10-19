@@ -7,6 +7,7 @@ import {
   rebind,
   serializeKeymap,
 } from './core/keymap.ts';
+import { blendPose, type PoseSample } from './core/rigidbody.ts';
 import { type SimEvent, Simulation } from './core/sim.ts';
 import { TerrainFieldFbm } from './core/terrain.ts';
 import type { GameState, InputState, Mode } from './core/types.ts';
@@ -55,6 +56,8 @@ export class Game {
   fps = 60;
   lastT = 0;
   private acc = 0;
+  private prevPose: PoseSample | null = null;
+  private authPose: PoseSample | null = null;
   ui: UI;
 
   constructor() {
@@ -381,6 +384,8 @@ export class Game {
     this.sim.scoring.best = this.loadBest(this.mode);
     this.state = 'playing';
     this.time = 0;
+    this.acc = 0;
+    this.prevPose = null;
     this.renderer.camPos = null;
     this.renderer.cam.resetPan();
     this.touch.reset();
@@ -557,6 +562,44 @@ export class Game {
     }
   }
 
+  private snapshotPose(): PoseSample {
+    const p = this.plane;
+    return {
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      F: [p.F[0], p.F[1], p.F[2]],
+      R: [p.R[0], p.R[1], p.R[2]],
+      U: [p.U[0], p.U[1], p.U[2]],
+    };
+  }
+
+  private applyInterp(alpha: number) {
+    const cur = this.snapshotPose();
+    this.authPose = cur;
+    const b = blendPose(this.prevPose as PoseSample, cur, alpha);
+    const p = this.plane;
+    p.x = b.x;
+    p.y = b.y;
+    p.z = b.z;
+    p.F = b.F;
+    p.R = b.R;
+    p.U = b.U;
+  }
+
+  private restorePose() {
+    const a = this.authPose;
+    if (!a) return;
+    const p = this.plane;
+    p.x = a.x;
+    p.y = a.y;
+    p.z = a.z;
+    p.F = a.F;
+    p.R = a.R;
+    p.U = a.U;
+    this.authPose = null;
+  }
+
   loop(t: number) {
     let dt = (t - this.lastT) / 1000;
     this.lastT = t;
@@ -570,11 +613,13 @@ export class Game {
     this.gpType = gp.type;
     for (const b of gp.pressed) this.gamepadButton(b);
 
+    let interp = false;
     if (this.state === 'playing' && !this.crashed && !this.over) {
       const input = this.readInput();
       this.acc += dt;
       let steps = 0;
       while (this.acc >= FIXED_DT && steps < MAX_STEPS) {
+        this.prevPose = this.snapshotPose();
         this.sim.step(FIXED_DT, input);
         this.acc -= FIXED_DT;
         steps++;
@@ -582,14 +627,18 @@ export class Game {
       if (steps === MAX_STEPS) this.acc = 0;
       this.audio.setEngine(this.plane.v, this.plane.throttle);
       for (const e of this.sim.drainEvents()) this.handleEvent(e);
+      interp = this.prevPose != null;
     } else if (this.state === 'menu' || this.state === 'demo') {
       this.acc = 0;
+      this.prevPose = null;
       if (this.state === 'demo') {
         if (this.sim.demoStep(dt)) this.startDemo();
       } else this.sim.menuStep(dt);
     }
 
+    if (interp) this.applyInterp(this.acc / FIXED_DT);
     this.renderer.render(this.plane, this.world, this.time, dt);
+    if (interp) this.restorePose();
     if (this.state === 'playing' || this.crashed) drawHUD(this.renderer.ctx, this);
     drawMenus(this.renderer.ctx, this.renderer.W, this.renderer.H, this);
     if (this.showStats) drawStats(this.renderer.ctx, this);

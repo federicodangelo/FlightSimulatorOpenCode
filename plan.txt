@@ -266,6 +266,14 @@ EXTRA INSTRUCTIONS
     1 - Math.exp(-rate*dt) in core/camera.ts (follow + head pan), making it
     frame-rate independent; tests/camera.test.ts asserts one 50 ms follow
     matches two 25 ms follows.
+    FOLLOWUP (75hz judder): on >60hz displays the 60hz pose updates stair-step
+    under 75hz render frames (cockpit cam snaps to it, chase target bursts).
+    Fixed by render interpolation: game.ts snapshots the pose before each
+    fixed step and renders blendPose(prev, cur, acc/FIXED_DT) (core/rigidbody.ts
+    PoseSample + blendPose, axes re-orthonormalized), restoring the
+    authoritative pose after render; prevPose cleared on startFlight/menu/demo.
+    tests/rigidbody.test.ts covers blend endpoints/midpoint/clamping/
+    orthonormality and monotonic non-backward blended frames at 75hz.
 [x] 8.2 Split Plane into Aerodynamics + RigidBodies for reuse (glider?).
     DONE: core/aero.ts holds the aero model (liftCoef, dragCoef with induced
     + gear/flap drag, groundEffect ramp, lift/drag/thrust force functions and
