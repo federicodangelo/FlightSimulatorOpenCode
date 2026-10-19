@@ -3,7 +3,10 @@ import type { TerrainField } from '../core/terrain.ts';
 import { terrainColor } from '../core/terrain.ts';
 import type { Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
+import type { ChunkPool } from './chunkjobs.ts';
+import { ChunkScheduler } from './chunkjobs.ts';
 import { aBoxVisible, CHUNK_CELLS, shadowFactor, TS, VIEW } from './mesh/common.ts';
+import type { BakedTrees } from './mesh/terrain.ts';
 import { bakeTrees } from './mesh/terrain.ts';
 
 export const CHUNK_CELL = TS * CHUNK_CELLS;
@@ -299,11 +302,23 @@ export class TerrainChunks {
   private bootBudget = BOOT_BUDGET;
   private bakeBudget = BAKE_BUDGET;
   private useLod = true;
+  private scheduler: ChunkScheduler | null = null;
+  private liveWorld: World | null = null;
 
-  constructor(gl: WebGLRenderingContext, terrain: TerrainField) {
+  constructor(gl: WebGLRenderingContext, terrain: TerrainField, pool?: ChunkPool) {
     this.gl = gl;
     this.terrain = terrain;
     this.gen = terrain.gen;
+    if (pool) {
+      this.scheduler = new ChunkScheduler(
+        pool.ports,
+        2,
+        (x, z) => (this.liveWorld ? shadowFactor(this.liveWorld, x, z) / 255 : 1),
+        (cx, cz, baked, trees) => this.store.set(cx, cz, this.upload(cx, cz, baked, trees)),
+      );
+      pool.onMessage((m, p) => this.scheduler?.handle(m, p));
+      this.scheduler.setState(terrain.bakeState());
+    }
   }
 
   public setViewScale(mult: number): void {
@@ -339,29 +354,63 @@ export class TerrainChunks {
   }
 
   public update(cam: Vec3, world: World): void {
+    this.liveWorld = world;
     if (this.terrain.gen !== this.gen) {
       this.clear();
       this.gen = this.terrain.gen;
+      this.scheduler?.setState(this.terrain.bakeState());
     }
-    const missing = this.store.sync(cam[0], cam[2], this.resR, (ch) => this.release(ch));
+    const missing = this.store.sync(cam[0], cam[2], this.resR, (ch) => {
+      this.release(ch);
+      this.scheduler?.drop(ch.cx, ch.cz);
+    });
     let budget = this.store.size === 0 ? this.bootBudget : this.bakeBudget;
-    while (missing.length > 0 && budget > 0) {
-      const r = missing.shift() as ChunkSlot;
-      const built = this.build(r.cx, r.cz, world);
-      this.store.set(r.cx, r.cz, { cx: r.cx, cz: r.cz, ...built });
-      budget--;
+    if (!this.scheduler) {
+      while (missing.length > 0 && budget > 0) {
+        const r = missing.shift() as ChunkSlot;
+        const raw = this.bakeMain(r.cx, r.cz, world);
+        this.store.set(r.cx, r.cz, this.upload(r.cx, r.cz, raw.baked, raw.trees));
+        budget--;
+      }
+      if (this.store.size > 0 && budget > 0) {
+        this.rebake = (this.rebake + 1) % this.store.size;
+        let i = 0;
+        for (const e of this.store.entries()) {
+          if (i++ !== this.rebake) continue;
+          const raw = this.bakeMain(e.cx, e.cz, world);
+          this.release(e.value);
+          const ch = this.upload(e.cx, e.cz, raw.baked, raw.trees);
+          e.value.lods = ch.lods;
+          e.value.trees = ch.trees;
+          e.value.minH = ch.minH;
+          e.value.maxH = ch.maxH;
+          break;
+        }
+      }
+      return;
     }
-    if (this.store.size > 0 && budget > 0) {
+    // Cells inside the LOD0 radius bake synchronously on main so no hole can
+    // starve under the player; everything else queues on the worker pool.
+    const inner2 = this.lodR0 * this.lodR0;
+    const far: { cx: number; cz: number }[] = [];
+    for (const s of missing) {
+      if (s.d2 <= inner2 && budget > 0) {
+        const raw = this.bakeMain(s.cx, s.cz, world);
+        this.store.set(s.cx, s.cz, this.upload(s.cx, s.cz, raw.baked, raw.trees));
+        budget--;
+      } else {
+        far.push({ cx: s.cx, cz: s.cz });
+      }
+    }
+    this.scheduler.enqueue(far);
+    // Rolling shadow rebake now goes through the pool too; the pending set
+    // dedupes, so enqueueing an already-in-flight cell is free.
+    if (this.store.size > 0 && missing.length === 0) {
       this.rebake = (this.rebake + 1) % this.store.size;
       let i = 0;
       for (const e of this.store.entries()) {
         if (i++ !== this.rebake) continue;
-        const built = this.build(e.cx, e.cz, world);
-        this.release(e.value);
-        e.value.lods = built.lods;
-        e.value.trees = built.trees;
-        e.value.minH = built.minH;
-        e.value.maxH = built.maxH;
+        this.scheduler.enqueue([{ cx: e.cx, cz: e.cz }]);
         break;
       }
     }
@@ -386,18 +435,20 @@ export class TerrainChunks {
     return out;
   }
 
-  private build(
-    cx: number,
-    cz: number,
-    world: World,
-  ): { lods: LodMesh[]; trees: TreeMesh | null; minH: number; maxH: number } {
-    const gl = this.gl;
+  private bakeMain(cx: number, cz: number, world: World): { baked: BakedChunk; trees: BakedTrees } {
+    const x0 = cx * CHUNK_CELL;
+    const z0 = cz * CHUNK_CELL;
     const baked = bakeChunk(
-      cx * CHUNK_CELL,
-      cz * CHUNK_CELL,
+      x0,
+      z0,
       (x, z) => this.terrain.height(x, z),
       (x, z) => shadowFactor(world, x, z) / 255,
     );
+    return { baked, trees: bakeTrees(x0, z0, this.terrain) };
+  }
+
+  private upload(cx: number, cz: number, baked: BakedChunk, tb: BakedTrees): Chunk {
+    const gl = this.gl;
     const lods: LodMesh[] = [];
     for (const b of baked.lods) {
       const vbo = gl.createBuffer()!;
@@ -408,7 +459,6 @@ export class TerrainChunks {
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.idx, gl.STATIC_DRAW);
       lods.push({ vbo, ibo, nVerts: b.nVerts, nTris: b.nTris });
     }
-    const tb = bakeTrees(cx * CHUNK_CELL, cz * CHUNK_CELL, this.terrain);
     let trees: TreeMesh | null = null;
     if (tb.nTrees > 0) {
       const vbo = gl.createBuffer()!;
@@ -416,6 +466,6 @@ export class TerrainChunks {
       gl.bufferData(gl.ARRAY_BUFFER, tb.verts, gl.STATIC_DRAW);
       trees = { vbo, nVerts: tb.verts.length / 7 };
     }
-    return { lods, trees, minH: baked.minH, maxH: baked.maxH };
+    return { cx, cz, lods, trees, minH: baked.minH, maxH: baked.maxH };
   }
 }

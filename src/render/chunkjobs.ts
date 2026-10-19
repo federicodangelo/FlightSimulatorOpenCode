@@ -36,6 +36,14 @@ export interface WorkerPort {
   postMessage(msg: StateMsg | ChunkJob, transfer?: Transferable[]): void;
 }
 
+// Worker-side glue kept in workerpool.ts (DOM-bound): the scheduler only ever
+// touches ports + results, so a port array alone is a valid unbounded pool.
+export interface ChunkPool {
+  ports: WorkerPort[];
+  onMessage(cb: (msg: ChunkResult, port: number) => void): void;
+  terminate(): void;
+}
+
 // bakeChunk calls shadowAt only at vertex grid points, and every coarser LOD
 // grid is an exact sublattice of the finest one (step = TS << lod, s = 17), so
 // pre-sampling the 17*17 fine grid covers all LODs with 289 floats per chunk.

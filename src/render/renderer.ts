@@ -44,6 +44,7 @@ import { Sky } from './sky.ts';
 import { SpritePass } from './spritepass.ts';
 import { makeFireSprite, makePuffSprites } from './sprites.ts';
 import { Water } from './water.ts';
+import { createChunkPool } from './workerpool.ts';
 
 export class Renderer implements MeshCtx {
   public cv: HTMLCanvasElement;
@@ -137,7 +138,9 @@ export class Renderer implements MeshCtx {
     this.texFire = makeTexture(gl, makeFireSprite());
     this.sky = new Sky(gl);
     this.water = new Water(gl);
-    this.chunks = new TerrainChunks(gl, this.terrain);
+    const nCores = navigator.hardwareConcurrency ?? 4;
+    const pool = createChunkPool(Math.max(1, Math.min(3, nCores - 1)));
+    this.chunks = new TerrainChunks(gl, this.terrain, pool);
   }
 
   private resize() {

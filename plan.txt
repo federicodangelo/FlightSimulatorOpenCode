@@ -40,7 +40,7 @@ CHUNKS IN WORKERS
       transferred terrain state and shadow lookups); integration test that
       runs the real entry through a bun-runtime Worker and asserts results are
       byte-identical to main-thread bakeChunk/bakeTrees (cross-thread parity).
-  [ ] Renderer: wire the pool into TerrainChunks/Game - near cells (d2 <=
+  [x] Renderer: wire the pool into TerrainChunks/Game - near cells (d2 <=
       innerR^2, scales with view mult) bake synchronously on main, far cells
       and shadow rebakes dispatch to the pool, arrived results upload through
       the existing GL buffer path; terrain reseed broadcasts new state.
