@@ -1,7 +1,7 @@
 // Chunk worker entry: bundled to gen/ as an iife and booted from a blob URL
 // (Bun cannot bundle URL-referenced workers). Receives the terrain replica on
 // 'state' (always before any bake job on the same port), replays the weather
-// lockstep stream on 'mirror' into its own Weather replica, and answers
+// lockstep stream on 'weatherMirror' into its own Weather replica, and answers
 // 'bake' jobs with byte-identical results to a main-thread bakeChunk +
 // bakeTrees: heights come from the same imul-integer noise and shadowAt is
 // the same lattice sampling of shadowFactorWeather / 255.
@@ -32,11 +32,9 @@ self.onmessage = (e: MessageEvent) => {
     weather.applyMirrorState(msg.weather);
     weather.seed(msg.seedX, msg.seedZ);
     mirrorMismatch = false;
-  } else if (msg.t === 'mirror') {
+  } else if (msg.t === 'weatherMirror') {
     if (weather) {
-      // Workers never render rain, so Weather.planeY (drop spawn height)
-      // stays at 0 here; it is render-only and excluded from the hash.
-      weather.update(msg.dt, { planeX: msg.x, planeZ: msg.z });
+      weather.update(msg.dt, { planeX: msg.x, planeY: msg.y, planeZ: msg.z });
       if (!mirrorMismatch) {
         const mine = weather.hashState();
         if (mine !== msg.h) {

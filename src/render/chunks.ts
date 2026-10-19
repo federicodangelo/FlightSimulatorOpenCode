@@ -377,8 +377,8 @@ export class TerrainChunks {
 
   // Weather lockstep entry from Game's onWeatherFrame hook: fires right after
   // each world.update() (fixed-timestep multi-steps included), so the mirror
-  // carries the exact (dt, plane.x, plane.z) the weather saw.
-  public mirrorWeatherFrame(world: World, dt: number, px: number, pz: number): void {
+  // carries the exact (dt, plane.x, plane.y, plane.z) the weather saw.
+  public mirrorWeatherFrame(world: World, dt: number, x: number, y: number, z: number): void {
     if (!this.scheduler) return;
     if (this.terrain.gen !== this.gen) {
       this.clear();
@@ -386,7 +386,7 @@ export class TerrainChunks {
       this.stateSent = false;
     }
     if (!this.stateSent) this.sendState(world);
-    this.scheduler.mirror(dt, px, pz, world.weather.hashState());
+    this.scheduler.mirrorWeather(dt, x, y, z, world.weather.hashState());
   }
 
   // (Re)send the replica state on boot and on every world recreation; the

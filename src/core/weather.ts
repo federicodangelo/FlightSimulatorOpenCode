@@ -58,9 +58,11 @@ const HUM_CLOUD_WEIGHT = 0.4;
 const WIND_SPEED_MIN = 2;
 const WIND_SPEED_SPAN = 10;
 
-// The only plane state weather.update() simulates: horizontal position.
+// The only plane state weather.update() uses: XZ drives the sim, Y only
+// rain/storm drop spawn height (drop payloads are excluded from hashState).
 export interface WeatherPos {
   planeX: number;
+  planeY: number;
   planeZ: number;
 }
 
@@ -86,10 +88,6 @@ export class Weather {
   public t = 0;
   public seedX = 0;
   public seedZ = 0;
-  // Render-only spawn height for rain/storm drops: set by World before each
-  // update, never mirrored, never hashed (drop payloads are excluded from
-  // lockstep state, so worker replicas can leave it at 0).
-  public planeY = 0;
   private evalTick = 0;
 
   constructor(height: (x: number, z: number) => number, rand: () => number = Math.random) {
@@ -375,6 +373,7 @@ export class Weather {
     const rainTarget = rv > RAIN_SPAWN_MIN ? Math.round(RAIN_COUNT_MAX * rv) : 0;
     this.maintainDrops(
       this.rainDrops,
+      pos,
       dt,
       wx,
       wz,
@@ -391,6 +390,7 @@ export class Weather {
     const stormTarget = sv > STORM_SPAWN_MIN ? Math.round(STORM_COUNT_MAX * sv) : 0;
     this.maintainDrops(
       this.stormDrops,
+      pos,
       dt,
       wx,
       wz,
@@ -407,6 +407,7 @@ export class Weather {
 
   private maintainDrops(
     drops: RainDrop[],
+    pos: WeatherPos,
     dt: number,
     wx: number,
     wz: number,
@@ -452,7 +453,7 @@ export class Weather {
         }
         d.x = px;
         d.z = pz;
-        d.y = this.planeY + DROP_SPAWN_ABOVE_M - this.rand() * DROP_SPAWN_SPAN_M;
+        d.y = pos.planeY + DROP_SPAWN_ABOVE_M - this.rand() * DROP_SPAWN_SPAN_M;
         d.spd = spdMin + this.rand() * (spdMax - spdMin);
       }
     }

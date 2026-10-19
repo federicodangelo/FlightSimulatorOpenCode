@@ -21,13 +21,14 @@ describe('chunk worker parity', () => {
     const seedZ = mainW.seedZ;
 
     // Scripted flight-like walk: 240 frames of wind wander + cell churn.
-    const frames: { dt: number; x: number; z: number; h: number }[] = [];
+    const frames: { dt: number; x: number; y: number; z: number; h: number }[] = [];
     for (let i = 0; i < 240; i++) {
       const dt = 1 / 60;
       const x = 900 * Math.cos(i * 0.02);
+      const y = 300 + 40 * Math.sin(i * 0.05);
       const z = 700 * Math.sin(i * 0.02);
-      mainW.update(dt, { planeX: x, planeZ: z });
-      frames.push({ dt, x, z, h: mainW.hashState() });
+      mainW.update(dt, { planeX: x, planeY: y, planeZ: z });
+      frames.push({ dt, x, y, z, h: mainW.hashState() });
     }
 
     const cells: [number, number][] = [];
@@ -63,7 +64,7 @@ describe('chunk worker parity', () => {
       });
 
     worker.postMessage({ t: 'state', state: field.bakeState(), weather: mirror, seedX, seedZ });
-    for (const f of frames) worker.postMessage({ t: 'mirror', ...f });
+    for (const f of frames) worker.postMessage({ t: 'weatherMirror', ...f });
 
     for (const [cx, cz] of cells) {
       const x0 = cx * CHUNK_CELL;

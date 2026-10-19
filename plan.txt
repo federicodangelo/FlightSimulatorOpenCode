@@ -31,36 +31,39 @@ WEATHER MIRROR IN WORKERS (LOCKSTEP)
       (drop positions, puff internals) so rand-stream differences never
       false-positive; verified equal across lockstep instances and different
       after a single stray update().
-  [x] Protocol: StateMsg carries weather seed/wind snapshot + seedX/seedZ
-       (Weather.seed() records its coords, replaying the World-constructor
-       seed); MirrorMsg(dt, x, z, h) added to chunkjobs - y dropped (it only
-       feeds drop spawn height, which the hash excludes) and h is main's
-       hashState() taken right after that frame's weather.update(); shadows
-       field dropped from ChunkJob; scheduler mirrors to all ports and no
-       longer samples shadows at pump; worker replays each mirror into its own
-       Weather replica and compares hashState() to h, latching one
-       HashFailMsg per state until the next 'state' (scheduler routes it to
-       onHashFail, in-flight slot untouched); worker composes its own
-       shadowAt (bakeShadowSamples of shadowFactorWeather/255); TerrainChunks
-       sends state on first update + on gen change, mirrors every frame
-       before enqueue/pump; update mock-port scheduler tests and the
-       real-worker byte-parity test to stream a mirror sequence.
-  [x] Game: Simulation.onWeatherFrame hook fires right after every
-       world.update() call site (step/menu/demo, fixed-timestep multi-steps
-       included) with the exact (dt, plane.x, plane.z) the weather saw - the
-       menu respawn reset and render-time interp pose can no longer skew the
-        mirror; Game wires the hook to Renderer.mirrorWeatherFrame ->
-        TerrainChunks.mirrorWeatherFrame (gen-change clear + state resend + mirror);
-       pool already boots in the Renderer constructor before the first sim
-       tick; HUD stats line shows a 'hf <n>' hashfail counter (worker latches
-       one per state, console.warn logs the port + hashes); sim test asserts
-        the hook covers all three call sites; browser verify: stats overlay
-        hf must stay absent through boot, flight, hitches, menu and reseed.
-   [x] Refactor: weather.update() takes a WeatherPos { planeX, planeZ } instead
-        of the full Plane (render-only drop spawn height moved to a planeY
-        field set by World, never mirrored/hashed); mirrorFrame renamed
-        mirrorWeatherFrame through Renderer/Game; chunk.worker.ts switches to
-        the ToWorkerMsg union + a single optional FromWorkerMsg postMessage.
+   [x] Protocol: StateMsg carries weather seed/wind snapshot + seedX/seedZ
+        (Weather.seed() records its coords, replaying the World-constructor
+        seed); WeatherMirrorMsg(dt, x, y, z, h) added to chunkjobs (y only
+        feeds drop spawn height, which the hash excludes, but replicas
+        replay identical update() args) and h is main's
+        hashState() taken right after that frame's weather.update(); shadows
+        field dropped from ChunkJob; scheduler mirrorWeather() broadcasts to
+        all ports and no longer samples shadows at pump; worker replays each
+        weatherMirror into its own Weather replica and compares hashState()
+        to h, latching one HashFailMsg per state until the next 'state'
+        (scheduler routes it to onHashFail, in-flight slot untouched); worker
+        composes its own shadowAt (bakeShadowSamples of
+        shadowFactorWeather/255); TerrainChunks sends state on first update +
+        on gen change, mirrors every frame before enqueue/pump; update
+        mock-port scheduler tests and the real-worker byte-parity test to
+        stream a mirror sequence.
+   [x] Game: Simulation.onWeatherFrame hook fires right after every
+        world.update() call site (menu/demo/step, fixed-timestep multi-steps
+        included) with the exact (dt, plane.x, plane.y, plane.z) the weather
+        saw - the menu respawn reset and render-time interp pose can no
+        longer skew the mirror; Game wires the hook to
+        Renderer.mirrorWeatherFrame -> TerrainChunks.mirrorWeatherFrame
+        (gen-change clear + state resend + mirror); pool already boots in
+        the Renderer constructor before the first sim tick; HUD stats line
+        shows a 'hf <n>' hashfail counter (worker latches one per state,
+        console.warn logs the port + hashes); sim test asserts the hook
+        covers all three call sites; browser verify: stats overlay hf must
+        stay absent through boot, flight, hitches, menu and reseed.
+   [x] Refactor: weather.update() takes a WeatherPos { planeX, planeY,
+        planeZ } instead of the full Plane; mirrorFrame renamed
+        mirrorWeatherFrame through Renderer/Game and ChunkScheduler.mirror()
+        renamed mirrorWeather(); chunk.worker.ts switches to the ToWorkerMsg
+        union + a single optional FromWorkerMsg postMessage.
 
 BACKLOG
 -------

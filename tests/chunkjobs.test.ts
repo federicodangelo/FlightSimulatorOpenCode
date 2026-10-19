@@ -124,17 +124,24 @@ describe('ChunkScheduler', () => {
     expect(p0.jobs().length).toBe(2);
   });
 
-  test('mirror broadcasts one frame to every port in order', () => {
+  test('mirrorWeather broadcasts one frame to every port in order', () => {
     const p0 = new FakePort();
     const p1 = new FakePort();
     const sched = new ChunkScheduler([p0, p1], 2, () => {});
     sched.setState(flatState(0), mw, -3, 4);
-    sched.mirror(0.016, 120, -45, 0xdeadbeef);
-    sched.mirror(0.016, 121, -44, 0x12345678);
+    sched.mirrorWeather(0.016, 120, 65, -45, 0xdeadbeef);
+    sched.mirrorWeather(0.016, 121, 66, -44, 0x12345678);
     for (const p of [p0, p1]) {
-      expect(p.posted.map((m) => m.t)).toEqual(['state', 'mirror', 'mirror']);
+      expect(p.posted.map((m) => m.t)).toEqual(['state', 'weatherMirror', 'weatherMirror']);
       const m1 = p.posted[1];
-      expect(m1).toEqual({ t: 'mirror', dt: 0.016, x: 120, z: -45, h: 0xdeadbeef });
+      expect(m1).toEqual({
+        t: 'weatherMirror',
+        dt: 0.016,
+        x: 120,
+        y: 65,
+        z: -45,
+        h: 0xdeadbeef,
+      });
     }
     const st = p0.posted[0];
     if (st.t === 'state') {

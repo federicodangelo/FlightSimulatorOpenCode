@@ -94,8 +94,8 @@ export class Renderer implements MeshCtx {
   public get statHashFails(): number {
     return this.gl ? this.chunks.hashFails : 0;
   }
-  public mirrorWeatherFrame(world: World, dt: number, x: number, z: number): void {
-    if (this.gl) this.chunks.mirrorWeatherFrame(world, dt, x, z);
+  public mirrorWeatherFrame(world: World, dt: number, x: number, y: number, z: number): void {
+    if (this.gl) this.chunks.mirrorWeatherFrame(world, dt, x, y, z);
   }
   public get camPos(): Vec3 | null {
     return this.cam.pos;

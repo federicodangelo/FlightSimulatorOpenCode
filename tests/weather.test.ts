@@ -17,12 +17,11 @@ function lcg(seed: number): () => number {
 function make(seed = 1) {
   const plane = new Plane(flat);
   const weather = new Weather(flat, lcg(seed));
-  weather.planeY = plane.y;
   return { plane, weather };
 }
 
 function wpos(plane: Plane): WeatherPos {
-  return { planeX: plane.x, planeZ: plane.z };
+  return { planeX: plane.x, planeY: plane.y, planeZ: plane.z };
 }
 
 function makeForced(seed = 1) {

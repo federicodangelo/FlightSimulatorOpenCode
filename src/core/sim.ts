@@ -165,7 +165,7 @@ export class Simulation {
   // Weather lockstep hook: fired right after every world.update() with the
   // exact (dt, plane.x, plane.z) the weather saw, before anything else can
   // move the plane (menu respawn reset, fixed-timestep multi-steps).
-  public onWeatherFrame?: (dt: number, x: number, z: number) => void;
+  public onWeatherFrame?: (dt: number, x: number, y: number, z: number) => void;
 
   public start(mode: Mode, rand?: () => number): void {
     this.mode = mode;
@@ -265,7 +265,7 @@ export class Simulation {
     }
     this.plane.fuelFrac = this.fuelOn ? this.fuel.percent() : 1;
     const pts = this.world.update(dt, this.plane);
-    this.onWeatherFrame?.(dt, this.plane.x, this.plane.z);
+    this.onWeatherFrame?.(dt, this.plane.x, this.plane.y, this.plane.z);
     if (pts && this.mode === 'rings') {
       this.scoring.addRing(pts);
       this.emit({ type: 'ring', pts });
@@ -442,7 +442,7 @@ export class Simulation {
     this.time += dt;
     this.plane.update(dt, demoInput(this.plane, this.world.rings));
     this.world.update(dt, this.plane);
-    this.onWeatherFrame?.(dt, this.plane.x, this.plane.z);
+    this.onWeatherFrame?.(dt, this.plane.x, this.plane.y, this.plane.z);
     if (this.plane.y < this.plane.groundHeight() + MENU_GROUND_CLEAR_M) this.plane.reset();
   }
 
@@ -450,7 +450,7 @@ export class Simulation {
     this.time += dt;
     this.plane.update(dt, demoInput(this.plane, this.world.rings));
     this.world.update(dt, this.plane);
-    this.onWeatherFrame?.(dt, this.plane.x, this.plane.z);
+    this.onWeatherFrame?.(dt, this.plane.x, this.plane.y, this.plane.z);
     return this.plane.y < this.plane.groundHeight() + MENU_GROUND_CLEAR_M || this.time > DEMO_MAX_S;
   }
 }

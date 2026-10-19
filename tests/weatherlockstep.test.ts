@@ -37,7 +37,7 @@ function script(seed: number, frames: number): Drive[] {
 }
 
 function wpos(plane: Plane): WeatherPos {
-  return { planeX: plane.x, planeZ: plane.z };
+  return { planeX: plane.x, planeY: plane.y, planeZ: plane.z };
 }
 
 function apply(seq: Drive[], ws: Weather[], plane: Plane): void {

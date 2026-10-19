@@ -11,8 +11,9 @@ import type { BakedTrees } from './mesh/terrain.ts';
 
 // Weather lockstep: main broadcasts the constructor-derived mirror state plus
 // the World-constructor seed coords, then replays every weather.update() call
-// as a mirror message. The worker replays them into its own Weather replica
-// and compares hashState() to h, latching a hashfail until the next 'state'.
+// as a weatherMirror message. The worker replays them into its own Weather
+// replica and compares hashState() to h, latching a hashfail until the next
+// 'state'.
 export interface StateMsg {
   t: 'state';
   state: TerrainState;
@@ -21,10 +22,11 @@ export interface StateMsg {
   seedZ: number;
 }
 
-export interface MirrorMsg {
-  t: 'mirror';
+export interface WeatherMirrorMsg {
+  t: 'weatherMirror';
   dt: number;
   x: number;
+  y: number;
   z: number;
   h: number;
 }
@@ -51,7 +53,7 @@ export interface HashFailMsg {
   mine: number;
 }
 
-export type ToWorkerMsg = StateMsg | MirrorMsg | ChunkJob;
+export type ToWorkerMsg = StateMsg | WeatherMirrorMsg | ChunkJob;
 export type FromWorkerMsg = ChunkResult | HashFailMsg;
 
 export interface WorkerPort {
@@ -149,8 +151,8 @@ export class ChunkScheduler {
   // Broadcast in-order lockstep replay of one weather.update() frame. Sent to
   // every port (not just busy ones) so each replica stays aligned for whenever
   // its next bake job runs.
-  public mirror(dt: number, x: number, z: number, h: number): void {
-    for (const p of this.ports) p.postMessage({ t: 'mirror', dt, x, z, h });
+  public mirrorWeather(dt: number, x: number, y: number, z: number, h: number): void {
+    for (const p of this.ports) p.postMessage({ t: 'weatherMirror', dt, x, y, z, h });
   }
 
   // Missing cells arrive near->far from ChunkStore.sync; FIFO keeps that order.

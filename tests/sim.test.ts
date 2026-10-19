@@ -393,13 +393,18 @@ describe('Simulation headless loop', () => {
 
   test('onWeatherFrame fires once per world.update with its exact args', () => {
     const sim = flatSim();
-    const frames: [number, number, number][] = [];
-    sim.onWeatherFrame = (dt, x, z) => frames.push([dt, x, z]);
+    // Airborne: ground.update() runs after world.update() and would clamp
+    // plane.y past the exact value the weather saw.
+    sim.plane.y = 300;
+    sim.plane.vy = 0;
+    const frames: [number, number, number, number][] = [];
+    sim.onWeatherFrame = (dt, x, y, z) => frames.push([dt, x, y, z]);
     sim.step(1 / 60, {});
     expect(frames.length).toBe(1);
     expect(frames[0][0]).toBe(1 / 60);
     expect(frames[0][1]).toBe(sim.plane.x);
-    expect(frames[0][2]).toBe(sim.plane.z);
+    expect(frames[0][2]).toBe(sim.plane.y);
+    expect(frames[0][3]).toBe(sim.plane.z);
     frames.length = 0;
     sim.menuStep(1 / 60);
     expect(frames.length).toBe(1);
