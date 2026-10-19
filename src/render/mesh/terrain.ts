@@ -96,16 +96,16 @@ export function buildTrees(
   d: Float32Array,
   o: number,
 ) {
-  const [tsx, tsz] = terrain.treeSeed();
+  const ts = terrain.treeSeed();
   const ix0 = Math.floor((plane.x - VIEW) / TS),
     ix1 = Math.ceil((plane.x + VIEW) / TS);
   const iz0 = Math.floor((plane.z - VIEW) / TS),
     iz1 = Math.ceil((plane.z + VIEW) / TS);
   for (let ix = ix0; ix <= ix1; ix++) {
     for (let iz = iz0; iz <= iz1; iz++) {
-      if (hash(ix * 3 + 11 + tsx, iz * 7 + 5 + tsz) > 0.14) continue;
-      const x = (ix + hash(ix + 17 + tsx, iz + 3 + tsz)) * TS;
-      const z = (iz + hash(ix + 29 + tsx, iz + 23 + tsz)) * TS;
+      if (hash(ix * 3 + 11, iz * 7 + 5, ts) > 0.14) continue;
+      const x = (ix + hash(ix + 17, iz + 3, ts)) * TS;
+      const z = (iz + hash(ix + 29, iz + 23, ts)) * TS;
       if (nearAirport(terrain.airports, x, z, 40)) continue;
       const th = terrain.height(x, z);
       if (th < 10 || th > 430) continue;

@@ -41,6 +41,13 @@ describe('hash', () => {
     expect(hash(1, 2)).not.toBe(hash(2, 1));
     expect(hash(1, 2)).not.toBe(hash(1, 3));
   });
+
+  test('seed changes the hash, seed 0 matches unseeded', () => {
+    expect(hash(1, 2, 7)).not.toBe(hash(1, 2, 8));
+    expect(hash(1, 2, 7)).not.toBe(hash(1, 2));
+    expect(hash(1, 2, 0)).toBe(hash(1, 2));
+    expect(hash(1, 2, 7)).toBe(hash(1, 2, 7));
+  });
 });
 
 describe('smooth', () => {
@@ -120,6 +127,13 @@ describe('fbm3', () => {
 
   test('octave count changes the field', () => {
     expect(fbm3(1.5, 2.5, 3.5, 3)).not.toBe(fbm3(1.5, 2.5, 3.5, 5));
+  });
+
+  test('seed changes the field, seed 0 matches unseeded', () => {
+    expect(fbm3(1.5, 2.5, 3.5, 4, 11)).not.toBe(fbm3(1.5, 2.5, 3.5, 4, 12));
+    expect(fbm3(1.5, 2.5, 3.5, 4, 11)).not.toBe(fbm3(1.5, 2.5, 3.5, 4));
+    expect(fbm3(1.5, 2.5, 3.5, 4, 0)).toBe(fbm3(1.5, 2.5, 3.5, 4));
+    expect(fbm3(1.5, 2.5, 3.5, 4, 11)).toBe(fbm3(1.5, 2.5, 3.5, 4, 11));
   });
 });
 

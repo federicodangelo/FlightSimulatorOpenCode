@@ -25,6 +25,7 @@ export class Weather {
   storms: Storm[] = [];
   cells: Map<number, WeatherCell> = new Map();
   fieldEnabled = true;
+  fieldSeed: number;
   windDir = 0;
   windBase = 0;
   windSpd = 0;
@@ -34,6 +35,7 @@ export class Weather {
   constructor(height: (x: number, z: number) => number, rand: () => number = Math.random) {
     this.height = height;
     this.rand = rand;
+    this.fieldSeed = (this.rand() * 0x7fffffff) | 0;
     this.windDir = this.rand() * Math.PI * 2;
     this.windBase = this.windDir;
     this.windSpd = 2 + this.rand() * 10;
@@ -155,7 +157,7 @@ export class Weather {
       storm: 0,
       fog: 0,
       turb: 0,
-      phase: hash(gx, gz),
+      phase: hash(gx, gz, this.fieldSeed),
       feature: null,
       cloudObj: null,
       fade: 0,
@@ -167,9 +169,9 @@ export class Weather {
     const [wx, wz] = this.windVec();
     const px = cell.cx - wx * this.t * 0.3;
     const pz = cell.cz - wz * this.t * 0.3;
-    const macro = fbm3(px * 0.00012, pz * 0.00012, this.t * 0.0004, 3);
-    const meso = fbm3(px * 0.0006, pz * 0.0006, this.t * 0.002, 4);
-    const micro = fbm3(px * 0.0025, pz * 0.0025, this.t * 0.006, 3);
+    const macro = fbm3(px * 0.00012, pz * 0.00012, this.t * 0.0004, 3, this.fieldSeed);
+    const meso = fbm3(px * 0.0006, pz * 0.0006, this.t * 0.002, 4, this.fieldSeed);
+    const micro = fbm3(px * 0.0025, pz * 0.0025, this.t * 0.006, 3, this.fieldSeed);
     const activity = clamp(macro * 1.35 - 0.35, 0, 1) * (0.45 + 0.55 * meso);
     cell.cloud = clamp(activity * 1.25 + micro * 0.25 - 0.15, 0, 1);
     cell.rain = clamp((activity - 0.55) * 2.6, 0, 1);
@@ -214,8 +216,8 @@ export class Weather {
     const gx = Math.round(cell.cx / Weather.CELL);
     const gz = Math.round(cell.cz / Weather.CELL);
     if (!cell.feature) {
-      const jx = (hash(gx * 7 + 11, gz * 13 + 3) - 0.5) * Weather.CELL * 0.6;
-      const jz = (hash(gx * 13 + 5, gz * 7 + 17) - 0.5) * Weather.CELL * 0.6;
+      const jx = (hash(gx * 7 + 11, gz * 13 + 3, this.fieldSeed) - 0.5) * Weather.CELL * 0.6;
+      const jz = (hash(gx * 13 + 5, gz * 7 + 17, this.fieldSeed) - 0.5) * Weather.CELL * 0.6;
       const x = cell.cx + jx,
         z = cell.cz + jz;
       if (cell.storm > 0.62) {
@@ -366,7 +368,7 @@ export class Weather {
       const bwz = Math.cos(this.windBase) * this.windSpd;
       const px = plane.x - bwx * this.t * 0.3;
       const pz = plane.z - bwz * this.t * 0.3;
-      const macro = fbm3(px * 0.00012, pz * 0.00012, this.t * 0.0004, 3);
+      const macro = fbm3(px * 0.00012, pz * 0.00012, this.t * 0.0004, 3, this.fieldSeed);
       this.windDir = this.windBase + (macro - 0.5) * 0.8;
     }
     this.updateCells(plane.x, plane.z, dt);

@@ -79,8 +79,8 @@ class FlatTerrain extends TerrainField {
     this.airports = [flatAirport()];
   }
 
-  treeSeed(): [number, number] {
-    return [0, 0];
+  treeSeed(): number {
+    return 0;
   }
 }
 

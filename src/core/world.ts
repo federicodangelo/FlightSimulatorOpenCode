@@ -11,9 +11,9 @@ export class World {
   spawner: RingSpawner;
   rings: Ring[] = [];
 
-  constructor(plane: Plane, terrain: TerrainField) {
+  constructor(plane: Plane, terrain: TerrainField, rand: () => number = Math.random) {
     const height = (x: number, z: number): number => terrain.height(x, z);
-    this.weather = new Weather(height);
+    this.weather = new Weather(height, rand);
     this.weather.seed(plane.x, plane.z);
     this.spawner = new RingSpawner(height, (x, z) => nearAirport(terrain.airports, x, z, 700));
     for (let i = 0; i < 10; i++) {

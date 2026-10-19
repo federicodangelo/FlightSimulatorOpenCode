@@ -211,8 +211,14 @@ describe('Weather cell lifecycle', () => {
 
   test('no flicker: count changes bounded and lifetimes respect fade', () => {
     const { plane, weather } = make();
+    step(weather, plane, 120);
     const firstSeen = new Map<object, number>();
-    let prev = new Set<object>();
+    let prev = new Set<object>([
+      ...weather.zones,
+      ...weather.storms,
+      ...weather.fogs,
+      ...weather.clouds,
+    ]);
     for (let s = 1; s <= 600; s++) {
       weather.update(1 / 60, plane);
       const cur = new Set<object>([
@@ -223,7 +229,8 @@ describe('Weather cell lifecycle', () => {
       ]);
       for (const f of cur) if (!firstSeen.has(f)) firstSeen.set(f, s);
       for (const f of prev)
-        if (!cur.has(f)) expect(s - firstSeen.get(f)!).toBeGreaterThanOrEqual(360);
+        if (!cur.has(f) && firstSeen.has(f))
+          expect(s - firstSeen.get(f)!).toBeGreaterThanOrEqual(360);
       expect(Math.abs(cur.size - prev.size)).toBeLessThanOrEqual(8);
       prev = cur;
     }
@@ -482,6 +489,19 @@ describe('Weather cells (field)', () => {
     expect(a.zones.length).toBe(b.zones.length);
     expect(a.storms.length).toBe(b.storms.length);
     expect(a.clouds.length).toBe(b.clouds.length);
+  });
+
+  test('different field seeds give different cell scalars', () => {
+    const a = new Weather(flat, lcg(5));
+    const b = new Weather(flat, lcg(6));
+    expect(a.fieldSeed).not.toBe(b.fieldSeed);
+    let diffs = 0;
+    for (let i = 0; i < 20; i++) {
+      const x = (i * 7 - 70) * Weather.CELL;
+      const z = (i * -5 + 30) * Weather.CELL;
+      if (a.fieldAt(x, z, 'cloud') !== b.fieldAt(x, z, 'cloud')) diffs++;
+    }
+    expect(diffs).toBeGreaterThan(15);
   });
 
   test('field evolves over time', () => {

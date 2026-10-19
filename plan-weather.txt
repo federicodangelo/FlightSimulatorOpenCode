@@ -146,6 +146,28 @@ W.6 TESTS: rewrite weather invariants for the cell model
     assertions (counts within plausible ranges).
 
 ====================================================================
+W.7 SEEDING: real seed randomization instead of domain offsets
+====================================================================
+[x] W.7.1 noise.ts: add optional seed param (default 0) mixed into the
+    integer hash: hash(x, y, seed = 0), hash3(x, y, z, seed = 0),
+    vnoise/vnoise3/fbm/fbmRidge pass it through; fbm3(x, y, z,
+    oct = 4, seed = 0). seed = 0 keeps existing call sites identical.
+[x] W.7.2 terrain.ts: TerrainFieldFbm drops ox/oz/tx/tz domain offsets;
+    stores integer seed = (rand() * 0x7fffffff) | 0 (kept hscale).
+    heightRaw passes seed to fbm/fbmRidge (constant layer offsets stay
+    for decorrelation). treeSeed(): number returns the seed; abstract
+    signature changes from Vec2 to number.
+[x] W.7.3 render/mesh/terrain.ts buildTrees: use seed as hash third
+    arg instead of additive tsx/tsz offsets.
+[x] W.7.4 weather.ts: fieldSeed = (rand() * 0x7fffffff) | 0 in ctor;
+    evalCell + wind-steering fbm3 calls and cell phase/jitter hashes
+    use it. World ctor takes optional rand passed to Weather;
+    Simulation.start passes its rand so one run seed drives everything.
+[x] W.7.5 tests: sim.test.ts FlatTerrain.treeSeed returns number;
+    noise.test.ts seed-sensitivity (hash/fbm3 differ with seed, same
+    seed identical); terrain determinism tests keep working.
+
+====================================================================
 COMMIT / WORKFLOW NOTES
 ====================================================================
 - One commit per W.x step; update this file's [x] marks + PROGRESS
@@ -156,6 +178,14 @@ COMMIT / WORKFLOW NOTES
   imports from render/platform/ui.
 
 PROGRESS
+- W.7 done: hash/hash3/vnoise/vnoise3/fbm/fbmRidge/fbm3 take optional seed (default 0, mixed
+  into the integer hash; seed 0 = old values). TerrainFieldFbm drops ox/oz/tx/tz domain offsets
+  for integer seed = (rand()*0x7fffffff)|0 (hscale kept); treeSeed(): number; buildTrees uses it
+  as hash 3rd arg. Weather.fieldSeed from rand drives fbm3 layers + cell phase/jitter; World
+  ctor takes rand, Simulation.start passes its run rand so one seed drives terrain + weather.
+  Tests: hash/fbm3 seed sensitivity, weather field-seed divergence, sim.test mock treeSeed number;
+  no-flicker test now warms up 120 steps (initial ring fill spawns ~66 clouds at once) and
+  lifetime-checks only features first seen in the measured window. 309 pass; CI green.
 - W.6 done: weather.test.ts (40 tests) now covers all W.6 invariants: determinism (same seed ->
   identical scalars + feature counts), ring bounds + far-cell drop, no-flicker (per-step feature
   count delta <= 8; removed features lived >= 360 frames), evolution (t=0 vs t=600 snapshots),
