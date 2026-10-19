@@ -4,23 +4,6 @@ SKYDRIFT ROADMAP
 Completed work lives in git history (plan.txt at the parent of each feature
 commit holds the full design notes). Only pending ideas belong here.
 
-WATER ON CHUNKSTORE
--------------------
-  Water already follows the bake-once/invalidate-on-gen pattern (WaterCache)
-  but hand-rolls its own Map + key packing + gen check and NEVER evicts:
-  blocks baked during a flight accumulate forever, and refreshShadow wastes
-  its round-robin sweeping on blocks the plane left behind. Water keeps its
-  own 2000 m lattice (analytic y=0 surface, weather-patched alpha; the
-  250 m step cannot divide the 1120 m terrain cell), but rides the shared
-  ChunkStore so one cache pattern covers terrain, trees and water.
-
-  [x] Water: add ChunkStore.evictRect (square wanted region, values need no
-      resource cleanup callback beyond an optional one); rebuild WaterCache
-      on ChunkStore<WaterBlock> - checkGen/clear/size/ensure delegate,
-      buildWater calls evict(plane, viewDist) so residency stays bounded and
-      the shadow sweep only touches near blocks. chunkstore tests for
-      evictRect; water test that cache size stays bounded across far moves.
-
 BACKLOG
 -------
   (none)
