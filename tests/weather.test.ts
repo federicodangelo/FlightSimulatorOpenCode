@@ -22,8 +22,8 @@ describe('Weather constructor', () => {
       expect(c.puffs.length).toBeGreaterThanOrEqual(3);
       expect(c.puffs.length).toBeLessThanOrEqual(5);
       for (const p of c.puffs) {
-        expect(p.r).toBeGreaterThanOrEqual(55);
-        expect(p.r).toBeLessThan(115);
+        expect(p.r).toBeGreaterThanOrEqual(120);
+        expect(p.r).toBeLessThan(260);
       }
     }
   });
@@ -32,12 +32,28 @@ describe('Weather constructor', () => {
     const { weather } = make();
     let puffs = 0;
     for (const c of weather.clouds) puffs += c.puffs.length;
+    for (const z of weather.zones) puffs += z.deck.puffs.length;
+    for (const s of weather.storms) puffs += s.deck.puffs.length;
     expect(weather.shadowCircles.length).toBe(puffs * 3);
     let i = 0;
     for (const c of weather.clouds)
       for (const p of c.puffs) {
         expect(weather.shadowCircles[i]).toBeCloseTo(c.x + p.dx, 2);
         expect(weather.shadowCircles[i + 1]).toBeCloseTo(c.z + p.dz, 2);
+        expect(weather.shadowCircles[i + 2]).toBeCloseTo(p.r * 0.9, 2);
+        i += 3;
+      }
+    for (const z of weather.zones)
+      for (const p of z.deck.puffs) {
+        expect(weather.shadowCircles[i]).toBeCloseTo(z.deck.x + p.dx, 2);
+        expect(weather.shadowCircles[i + 1]).toBeCloseTo(z.deck.z + p.dz, 2);
+        expect(weather.shadowCircles[i + 2]).toBeCloseTo(p.r * 0.9, 2);
+        i += 3;
+      }
+    for (const s of weather.storms)
+      for (const p of s.deck.puffs) {
+        expect(weather.shadowCircles[i]).toBeCloseTo(s.deck.x + p.dx, 2);
+        expect(weather.shadowCircles[i + 1]).toBeCloseTo(s.deck.z + p.dz, 2);
         expect(weather.shadowCircles[i + 2]).toBeCloseTo(p.r * 0.9, 2);
         i += 3;
       }
@@ -70,18 +86,25 @@ describe('Weather constructor', () => {
     }
   });
 
-  test('generates 3 rain zones with fogs inside them', () => {
+  test('generates 2 rain zones with fogs and a cloud deck inside them', () => {
     const { weather } = make();
-    expect(weather.zones.length).toBe(3);
-    expect(weather.fogs.length).toBeGreaterThanOrEqual(24);
-    expect(weather.fogs.length).toBeLessThanOrEqual(36);
+    expect(weather.zones.length).toBe(2);
+    expect(weather.fogs.length).toBeGreaterThanOrEqual(16);
+    expect(weather.fogs.length).toBeLessThanOrEqual(24);
     for (const z of weather.zones) {
-      expect(z.r).toBeGreaterThanOrEqual(700);
-      expect(z.r).toBeLessThan(1100);
+      expect(z.r).toBeGreaterThanOrEqual(2000);
+      expect(z.r).toBeLessThan(3500);
+      expect(z.deck.puffs.length).toBeGreaterThanOrEqual(6);
+      expect(z.deck.puffs.length).toBeLessThanOrEqual(8);
+      expect(z.deck.y).toBeGreaterThanOrEqual(1300);
+      expect(z.deck.y).toBeLessThan(1700);
+      for (const p of z.deck.puffs) {
+        expect(Math.hypot(p.dx, p.dz)).toBeLessThanOrEqual(z.r * 0.55);
+      }
     }
     for (const f of weather.fogs) {
-      expect(f.r).toBeGreaterThanOrEqual(140);
-      expect(f.r).toBeLessThan(320);
+      expect(f.r).toBeGreaterThanOrEqual(400);
+      expect(f.r).toBeLessThan(900);
       expect(f.y).toBeGreaterThanOrEqual(60);
       expect(f.y).toBeLessThan(320);
       const inside = weather.zones.some((z) => (f.x - z.x) ** 2 + (f.z - z.z) ** 2 <= z.r * z.r);
@@ -109,7 +132,7 @@ describe('Weather rain zones', () => {
     expect(z.z).toBeCloseTo(bz + wz * 0.3, 6);
   });
 
-  test('far zones respawn near the plane and carry their fogs', () => {
+  test('far zones respawn near the plane and carry their fogs and deck', () => {
     const { weather, plane } = make();
     const z = weather.zones[0];
     z.x = plane.x + 9000;
@@ -117,7 +140,16 @@ describe('Weather rain zones', () => {
     const fogs = weather.fogs.slice(z.fogFrom, z.fogFrom + z.fogCount);
     const before = fogs.map((f) => [f.x, f.z]);
     weather.update(1, plane);
-    expect(Math.hypot(z.x - plane.x, z.z - plane.z)).toBeLessThanOrEqual(3600);
+    const d = Math.hypot(z.x - plane.x, z.z - plane.z);
+    expect(d).toBeGreaterThanOrEqual(z.r + 1200);
+    expect(d).toBeLessThanOrEqual(z.r + 3300);
+    expect(z.deck.x).toBeCloseTo(z.x, 6);
+    expect(z.deck.z).toBeCloseTo(z.z, 6);
+    for (const other of [...weather.zones, ...weather.storms]) {
+      if (other === z) continue;
+      const od = Math.hypot(z.x - other.x, z.z - other.z);
+      expect(od).toBeGreaterThanOrEqual(z.r + other.r + 1000);
+    }
     const [wx, wz] = weather.windVec();
     const mx = z.x - (plane.x + 9000 + wx * 0.3);
     const mz = z.z - (plane.z + wz * 0.3);
@@ -277,15 +309,19 @@ describe('Weather wind', () => {
 });
 
 describe('Weather storms', () => {
-  test('generates 3 storms with sane radii', () => {
+  test('generates 2 storms with sane radii and a cloud deck', () => {
     const { weather } = make();
-    expect(weather.storms.length).toBe(3);
+    expect(weather.storms.length).toBe(2);
     for (const s of weather.storms) {
-      expect(s.r).toBeGreaterThanOrEqual(650);
-      expect(s.r).toBeLessThan(1050);
-      expect(s.core).toBeGreaterThanOrEqual(300);
-      expect(s.core).toBeLessThan(450);
+      expect(s.r).toBeGreaterThanOrEqual(2500);
+      expect(s.r).toBeLessThan(4500);
+      expect(s.core).toBeGreaterThanOrEqual(800);
+      expect(s.core).toBeLessThan(1500);
       expect(s.core).toBeLessThan(s.r);
+      expect(s.deck.puffs.length).toBeGreaterThanOrEqual(8);
+      expect(s.deck.puffs.length).toBeLessThanOrEqual(11);
+      expect(s.deck.y).toBeGreaterThanOrEqual(1700);
+      expect(s.deck.y).toBeLessThan(2100);
     }
   });
 
@@ -318,8 +354,39 @@ describe('Weather storms', () => {
     weather.update(0.016, plane);
     for (const s of weather.storms) {
       const d = Math.hypot(s.x - plane.x, s.z - plane.z);
-      expect(d).toBeGreaterThanOrEqual(2000);
-      expect(d).toBeLessThanOrEqual(4000);
+      expect(d).toBeGreaterThanOrEqual(s.r + 1700);
+      expect(d).toBeLessThanOrEqual(s.r + 3800);
+    }
+  });
+
+  test('weather circles never overlap and keep a 1 km edge gap', () => {
+    const { weather } = make();
+    const feats = [...weather.zones, ...weather.storms];
+    for (let i = 0; i < feats.length; i++) {
+      for (let j = i + 1; j < feats.length; j++) {
+        const d = Math.hypot(feats[i].x - feats[j].x, feats[i].z - feats[j].z);
+        expect(d).toBeGreaterThanOrEqual(feats[i].r + feats[j].r + 1000);
+      }
+    }
+  });
+
+  test('respawns keep weather circles apart from each other', () => {
+    const { plane, weather } = make();
+    for (const zn of weather.zones) {
+      zn.x = plane.x + 90000;
+      zn.z = plane.z + 90000;
+    }
+    for (const s of weather.storms) {
+      s.x = plane.x + 90000;
+      s.z = plane.z + 90000;
+    }
+    weather.update(0.016, plane);
+    const feats = [...weather.zones, ...weather.storms];
+    for (let i = 0; i < feats.length; i++) {
+      for (let j = i + 1; j < feats.length; j++) {
+        const d = Math.hypot(feats[i].x - feats[j].x, feats[i].z - feats[j].z);
+        expect(d).toBeGreaterThanOrEqual(feats[i].r + feats[j].r + 1000);
+      }
     }
   });
 });

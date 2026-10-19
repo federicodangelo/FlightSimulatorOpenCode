@@ -19,7 +19,13 @@ import {
 } from './mesh/plane-mesh.ts';
 import { buildRain } from './mesh/rain.ts';
 import { buildRings } from './mesh/rings.ts';
-import { buildClouds, buildFogs, buildParticles } from './mesh/sprites.ts';
+import {
+  buildClouds,
+  buildFogs,
+  buildParticles,
+  buildStormDecks,
+  buildZoneDecks,
+} from './mesh/sprites.ts';
 import { buildTerrain, buildTrees } from './mesh/terrain.ts';
 import { ParticleSystem } from './particles.ts';
 import { FS_MAIN, FS_SPR, VS_MAIN, VS_SPR } from './shaders.ts';
@@ -300,6 +306,10 @@ export class Renderer implements MeshCtx {
     const sd = this.spr.data;
     s = buildClouds(this, world, cam, sd, s);
     const sprCloudEnd = s;
+    s = buildZoneDecks(this, world, cam, sd, s);
+    const sprGrayEnd = s;
+    s = buildStormDecks(this, world, cam, sd, s);
+    const sprStormEnd = s;
     s = buildFogs(this, world, cam, sd, s);
     const sprFogEnd = s;
     const sprPuffEnd = buildParticles(this, this.ps.parts, cam, sd, sprFogEnd, 0);
@@ -311,6 +321,8 @@ export class Renderer implements MeshCtx {
       this.texPuff,
       this.texFire,
       sprCloudEnd,
+      sprGrayEnd,
+      sprStormEnd,
       sprFogEnd,
       sprPuffEnd,
       sprFireEnd,

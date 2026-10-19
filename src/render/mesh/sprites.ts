@@ -2,6 +2,28 @@ import type { Cloud, FogBank, Particle, Vec3 } from '../../core/types.ts';
 import type { World } from '../../core/world.ts';
 import type { MeshCtx } from './common.ts';
 
+function pushCloud(ctx: MeshCtx, d: Float32Array, o: number, c: Cloud, alpha: number): number {
+  for (const p of c.puffs) {
+    const cx = c.x + p.dx,
+      cy = c.y + p.dy,
+      cz = c.z + p.dz;
+    const half = p.r * 1.2;
+    const rx = ctx.R[0] * half,
+      ry = ctx.R[1] * half,
+      rz = ctx.R[2] * half;
+    const ux = ctx.U[0] * half,
+      uy = ctx.U[1] * half,
+      uz = ctx.U[2] * half;
+    o = ctx.pushS(d, o, cx - rx - ux, cy - ry - uy, cz - rz - uz, 0, 0, alpha);
+    o = ctx.pushS(d, o, cx + rx - ux, cy + ry - uy, cz + rz - uz, 1, 0, alpha);
+    o = ctx.pushS(d, o, cx + rx + ux, cy + ry + uy, cz + rz + uz, 1, 1, alpha);
+    o = ctx.pushS(d, o, cx - rx - ux, cy - ry - uy, cz - rz - uz, 0, 0, alpha);
+    o = ctx.pushS(d, o, cx + rx + ux, cy + ry + uy, cz + rz + uz, 1, 1, alpha);
+    o = ctx.pushS(d, o, cx - rx + ux, cy - ry + uy, cz - rz + uz, 0, 1, alpha);
+  }
+  return o;
+}
+
 export function buildClouds(
   ctx: MeshCtx,
   world: World,
@@ -17,27 +39,43 @@ export function buildClouds(
   }
   list.sort((a, b) => b.dist - a.dist);
   for (const item of list) {
-    const c = item.c;
     const alpha = 0.85 * (1 - ctx.fogT(item.dist) * 0.95);
     if (alpha < 0.05) continue;
-    for (const p of c.puffs) {
-      const cx = c.x + p.dx,
-        cy = c.y + p.dy,
-        cz = c.z + p.dz;
-      const half = p.r * 1.2;
-      const rx = ctx.R[0] * half,
-        ry = ctx.R[1] * half,
-        rz = ctx.R[2] * half;
-      const ux = ctx.U[0] * half,
-        uy = ctx.U[1] * half,
-        uz = ctx.U[2] * half;
-      o = ctx.pushS(d, o, cx - rx - ux, cy - ry - uy, cz - rz - uz, 0, 0, alpha);
-      o = ctx.pushS(d, o, cx + rx - ux, cy + ry - uy, cz + rz - uz, 1, 0, alpha);
-      o = ctx.pushS(d, o, cx + rx + ux, cy + ry + uy, cz + rz + uz, 1, 1, alpha);
-      o = ctx.pushS(d, o, cx - rx - ux, cy - ry - uy, cz - rz - uz, 0, 0, alpha);
-      o = ctx.pushS(d, o, cx + rx + ux, cy + ry + uy, cz + rz + uz, 1, 1, alpha);
-      o = ctx.pushS(d, o, cx - rx + ux, cy - ry + uy, cz - rz + uz, 0, 1, alpha);
-    }
+    o = pushCloud(ctx, d, o, item.c, alpha);
+  }
+  return o;
+}
+
+export function buildZoneDecks(
+  ctx: MeshCtx,
+  world: World,
+  cam: Vec3,
+  d: Float32Array,
+  o: number,
+): number {
+  for (const zn of world.zones) {
+    const dist = Math.hypot(zn.deck.x - cam[0], zn.deck.z - cam[2]);
+    if (dist > 3600) continue;
+    const alpha = 0.8 * (1 - ctx.fogT(dist) * 0.95);
+    if (alpha < 0.05) continue;
+    o = pushCloud(ctx, d, o, zn.deck, alpha);
+  }
+  return o;
+}
+
+export function buildStormDecks(
+  ctx: MeshCtx,
+  world: World,
+  cam: Vec3,
+  d: Float32Array,
+  o: number,
+): number {
+  for (const st of world.weather.storms) {
+    const dist = Math.hypot(st.deck.x - cam[0], st.deck.z - cam[2]);
+    if (dist > 4200) continue;
+    const alpha = 0.9 * (1 - ctx.fogT(dist) * 0.95);
+    if (alpha < 0.05) continue;
+    o = pushCloud(ctx, d, o, st.deck, alpha);
   }
   return o;
 }

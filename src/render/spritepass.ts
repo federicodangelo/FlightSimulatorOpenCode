@@ -28,6 +28,8 @@ export class SpritePass {
     texPuff: WebGLTexture,
     texFire: WebGLTexture,
     cloudEnd: number,
+    grayEnd: number,
+    stormEnd: number,
     fogEnd: number,
     puffEnd: number,
     fireEnd: number,
@@ -53,9 +55,19 @@ export class SpritePass {
     gl.bindTexture(gl.TEXTURE_2D, texPuff);
     gl.drawArrays(gl.TRIANGLES, 0, cloudEnd / 6);
     calls++;
-    if (fogEnd > cloudEnd) {
+    if (grayEnd > cloudEnd) {
+      gl.uniform3f(this.prog.uTint, 0.6 * env.TINT[0], 0.63 * env.TINT[1], 0.68 * env.TINT[2]);
+      gl.drawArrays(gl.TRIANGLES, cloudEnd / 6, (grayEnd - cloudEnd) / 6);
+      calls++;
+    }
+    if (stormEnd > grayEnd) {
+      gl.uniform3f(this.prog.uTint, 0.34 * env.TINT[0], 0.36 * env.TINT[1], 0.42 * env.TINT[2]);
+      gl.drawArrays(gl.TRIANGLES, grayEnd / 6, (stormEnd - grayEnd) / 6);
+      calls++;
+    }
+    if (fogEnd > stormEnd) {
       gl.uniform3f(this.prog.uTint, 0.8, 0.82, 0.86);
-      gl.drawArrays(gl.TRIANGLES, cloudEnd / 6, (fogEnd - cloudEnd) / 6);
+      gl.drawArrays(gl.TRIANGLES, stormEnd / 6, (fogEnd - stormEnd) / 6);
       calls++;
     }
     if (puffEnd > fogEnd) {

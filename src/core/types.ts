@@ -75,6 +75,7 @@ export interface RainZone {
   fogFrom: number;
   fogCount: number;
   drops: RainDrop[];
+  deck: Cloud;
 }
 
 export interface FogBank {
@@ -90,6 +91,7 @@ export interface Storm {
   r: number;
   core: number;
   drops: RainDrop[];
+  deck: Cloud;
 }
 
 export interface Flock {

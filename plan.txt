@@ -21,6 +21,13 @@ PROGRESS
   smoke drifts downwind, thunderstorm cores (severe turbulence, heavy rain),
   visibility presets (Clear/Hazy/Overcast fog) in settings, WIND readout in
   NAV panel.
+  FOLLOWUP (weather scale): realistic scales (storm envelope 2.5-4.5 km r,
+  rain core 0.8-1.5 km; zones 2-3.5 km; fog 0.4-0.9 km; cloud puffs 120-260 m)
+  with attached cloud decks (storm decks dark/high, zone decks gray, separate
+  sprite batches, deck puffs cast ground shadows); turbulence gradient (strong
+  inside core, mild in envelope); findSpawn grid search + relaxSpacing pass
+  keep all weather circles non-overlapping with a >=1 km edge gap at init and
+  respawn.
 - 1.5 done: core/fuel.ts (throttle-based burn, refuel on ground, endurance),
   FUEL bar in HUD, FLAMEOUT (throttle forced to 0) + BINGO FUEL warning,
   range ring on minimap, Fuel On/Off toggle in settings.
