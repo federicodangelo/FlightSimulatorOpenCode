@@ -24,6 +24,8 @@ function mustGetEl<T extends HTMLElement>(id: string): T {
 }
 
 const DEMO_MODES: Mode[] = ['rings', 'free', 'landing', 'xc'];
+const FIXED_DT = 1 / 60;
+const MAX_STEPS = 5;
 
 export class Game {
   terrain = new TerrainFieldFbm();
@@ -52,6 +54,7 @@ export class Game {
   vis = 0;
   fps = 60;
   lastT = 0;
+  private acc = 0;
   ui: UI;
 
   constructor() {
@@ -568,10 +571,19 @@ export class Game {
     for (const b of gp.pressed) this.gamepadButton(b);
 
     if (this.state === 'playing' && !this.crashed && !this.over) {
-      this.sim.step(dt, this.readInput());
+      const input = this.readInput();
+      this.acc += dt;
+      let steps = 0;
+      while (this.acc >= FIXED_DT && steps < MAX_STEPS) {
+        this.sim.step(FIXED_DT, input);
+        this.acc -= FIXED_DT;
+        steps++;
+      }
+      if (steps === MAX_STEPS) this.acc = 0;
       this.audio.setEngine(this.plane.v, this.plane.throttle);
       for (const e of this.sim.drainEvents()) this.handleEvent(e);
     } else if (this.state === 'menu' || this.state === 'demo') {
+      this.acc = 0;
       if (this.state === 'demo') {
         if (this.sim.demoStep(dt)) this.startDemo();
       } else this.sim.menuStep(dt);

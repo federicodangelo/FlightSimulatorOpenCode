@@ -42,10 +42,10 @@ export class Camera {
   }
 
   updatePan(dt: number): void {
-    const k = Math.min(1, 1.5 * dt);
+    const k = 1 - Math.exp(-1.5 * dt);
     this.panTYaw -= this.panTYaw * k;
     this.panTPitch -= this.panTPitch * k;
-    const s = Math.min(1, 14 * dt);
+    const s = 1 - Math.exp(-14 * dt);
     this.panYaw += (this.panTYaw - this.panYaw) * s;
     this.panPitch += (this.panTPitch - this.panPitch) * s;
   }
@@ -87,8 +87,9 @@ export class Camera {
     if (!this.pos || cockpit) this.pos = target;
     else {
       const rate = 10;
+      const a = 1 - Math.exp(-rate * dt);
       const cp = this.pos;
-      for (let i = 0; i < 3; i++) cp[i] += (target[i] - cp[i]) * Math.min(1, rate * dt);
+      for (let i = 0; i < 3; i++) cp[i] += (target[i] - cp[i]) * a;
     }
   }
 

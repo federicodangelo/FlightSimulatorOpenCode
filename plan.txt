@@ -259,12 +259,13 @@ EXTRA INSTRUCTIONS
 ====================================================================
 8. ENGINE / CODE HEALTH
 ====================================================================
-[ ] 8.1 Fixed-timestep physics accumulator (stable sim at low FPS).
-    - Known issue: chase-camera jitter. Camera.follow() smooths with
-      Math.min(1, rate*dt), which is frame-rate dependent, so frame
-      time variance shows up as jitter. Interim fix: use
-      1 - Math.exp(-rate*dt) in core/camera.ts; the accumulator in
-      this step makes dt uniform and fixes it properly.
+[x] 8.1 Fixed-timestep physics accumulator (stable sim at low FPS).
+    DONE: game.ts loop accumulates real dt and runs Simulation.step in fixed
+    1/60 s substeps (max 5 per frame, backlog dropped) so physics is uniform
+    regardless of render FPS; camera smoothing switched to
+    1 - Math.exp(-rate*dt) in core/camera.ts (follow + head pan), making it
+    frame-rate independent; tests/camera.test.ts asserts one 50 ms follow
+    matches two 25 ms follows.
 [ ] 8.2 Split Plane into Aerodynamics + RigidBodies for reuse (glider?).
 [ ] 8.3 Unit tests for new aero model (tests/ dir exists).
 [ ] 8.4 Save/load of flight state (position, fuel, damage) — stretch.

@@ -74,6 +74,26 @@ describe('Camera.follow', () => {
     expect(d1).toBeLessThan(1);
   });
 
+  test('follow smoothing is frame-rate independent', () => {
+    const p = new Plane(flat);
+    const c1 = new Camera();
+    const c2 = new Camera();
+    c1.resize(800, 600);
+    c2.resize(800, 600);
+    c1.follow(p, 0.016);
+    c2.follow(p, 0.016);
+    p.z += 300;
+    c1.follow(p, 0.05);
+    c2.follow(p, 0.025);
+    c2.follow(p, 0.025);
+    const gap = Math.hypot(
+      c1.pos![0] - c2.pos![0],
+      c1.pos![1] - c2.pos![1],
+      c1.pos![2] - c2.pos![2],
+    );
+    expect(gap).toBeLessThan(0.5);
+  });
+
   test('cockpit focal is wider than chase', () => {
     const c = new Camera();
     c.resize(800, 600);
