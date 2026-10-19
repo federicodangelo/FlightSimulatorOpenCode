@@ -31,22 +31,36 @@ export class Camera {
   public panPitch = 0;
   public panTYaw = 0;
   public panTPitch = 0;
+  public panHold = false;
 
   public addPan(dyaw: number, dpitch: number): void {
-    this.panTYaw = clamp(this.panTYaw + dyaw, -0.7, 0.7);
-    this.panTPitch = clamp(this.panTPitch + dpitch, -0.4, 0.4);
+    this.panTYaw += dyaw;
+    if (this.viewMode === 'chase') {
+      while (this.panTYaw > Math.PI) this.panTYaw -= Math.PI * 2;
+      while (this.panTYaw < -Math.PI) this.panTYaw += Math.PI * 2;
+    } else {
+      this.panTYaw = clamp(this.panTYaw, -0.7, 0.7);
+    }
+    this.panTPitch += dpitch;
+    this.panTPitch = clamp(this.panTPitch, -0.4, 0.4);
   }
 
   public resetPan(): void {
     this.panYaw = this.panPitch = this.panTYaw = this.panTPitch = 0;
+    this.panHold = false;
   }
 
   public updatePan(dt: number): void {
-    const k = 1 - Math.exp(-1.5 * dt);
-    this.panTYaw -= this.panTYaw * k;
-    this.panTPitch -= this.panTPitch * k;
+    if (!this.panHold) {
+      const k = 1 - Math.exp(-1.5 * dt);
+      this.panTYaw -= this.panTYaw * k;
+      this.panTPitch -= this.panTPitch * k;
+    }
     const s = 1 - Math.exp(-14 * dt);
-    this.panYaw += (this.panTYaw - this.panYaw) * s;
+    let ey = this.panTYaw - this.panYaw;
+    while (ey > Math.PI) ey -= Math.PI * 2;
+    while (ey < -Math.PI) ey += Math.PI * 2;
+    this.panYaw += ey * s;
     this.panPitch += (this.panTPitch - this.panPitch) * s;
   }
 
@@ -63,7 +77,7 @@ export class Camera {
     this.R = plane.R;
     this.U = plane.U;
     const cockpit = this.viewMode === 'cockpit';
-    if (cockpit && (this.panYaw !== 0 || this.panPitch !== 0)) {
+    if (this.panYaw !== 0 || this.panPitch !== 0) {
       this.F = rotAxis(this.F, this.U, this.panYaw);
       this.R = rotAxis(this.R, this.U, this.panYaw);
       this.F = rotAxis(this.F, this.R, -this.panPitch);

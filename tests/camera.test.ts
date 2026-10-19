@@ -120,14 +120,19 @@ describe('Camera head pan', () => {
     expect(Math.abs(c.F[0] * c.R[0] + c.F[1] * c.R[1] + c.F[2] * c.R[2])).toBeLessThan(1e-9);
   });
 
-  test('chase view ignores head pan', () => {
+  test('chase view head pan orbits the camera around the plane', () => {
     const c = new Camera();
     c.resize(800, 600);
     const p = new Plane(flat);
     c.addPan(0.5, 0.3);
-    c.follow(p, 0.016);
-    expect(c.F[0]).toBeCloseTo(p.F[0], 9);
-    expect(c.F[2]).toBeCloseTo(p.F[2], 9);
+    for (let i = 0; i < 60; i++) c.follow(p, 0.016);
+    expect(Math.abs(c.F[0])).toBeGreaterThan(0.05);
+    expect(c.F[0] * p.F[0] + c.F[1] * p.F[1] + c.F[2] * p.F[2]).toBeLessThan(0.999);
+    expect(Math.hypot(...c.F)).toBeCloseTo(1, 9);
+    expect(Math.abs(c.F[0] * c.R[0] + c.F[1] * c.R[1] + c.F[2] * c.R[2])).toBeLessThan(1e-9);
+    const d = Math.hypot(c.pos![0] - p.x, c.pos![1] - p.y, c.pos![2] - p.z);
+    expect(d).toBeGreaterThan(20);
+    expect(d).toBeLessThan(34);
   });
 
   test('pan targets decay back to center and the view follows', () => {
@@ -140,8 +145,41 @@ describe('Camera head pan', () => {
     expect(Math.abs(c.panPitch)).toBeLessThan(1e-6);
   });
 
-  test('addPan clamps travel and resetPan zeroes the state', () => {
+  test('panYaw stays continuous when the wrapped chase target crosses +/-pi', () => {
     const c = new Camera();
+    c.panHold = true;
+    let maxStep = 0;
+    let prev = c.panYaw;
+    for (let i = 0; i < 300; i++) {
+      c.addPan(0.02, 0);
+      c.updatePan(0.016);
+      maxStep = Math.max(maxStep, Math.abs(c.panYaw - prev));
+      prev = c.panYaw;
+    }
+    expect(c.panTYaw).toBeLessThanOrEqual(Math.PI);
+    expect(c.panTYaw).toBeGreaterThanOrEqual(-Math.PI);
+    expect(maxStep).toBeLessThan(0.1);
+    expect(Math.abs(c.panYaw)).toBeLessThan(Math.PI * 2);
+  });
+
+  test('pan targets are held while panHold is set, then resume decaying', () => {
+    const c = new Camera();
+    c.addPan(0.5, 0.3);
+    c.panHold = true;
+    for (let i = 0; i < 600; i++) c.updatePan(0.016);
+    expect(c.panTYaw).toBe(0.5);
+    expect(c.panTPitch).toBe(0.3);
+    expect(c.panYaw).toBeCloseTo(0.5, 6);
+    expect(c.panPitch).toBeCloseTo(0.3, 6);
+    c.panHold = false;
+    for (let i = 0; i < 600; i++) c.updatePan(0.016);
+    expect(Math.abs(c.panTYaw)).toBeLessThan(1e-6);
+    expect(Math.abs(c.panYaw)).toBeLessThan(1e-6);
+  });
+
+  test('cockpit addPan clamps travel and resetPan zeroes the state', () => {
+    const c = new Camera();
+    c.viewMode = 'cockpit';
     c.addPan(10, 10);
     expect(c.panTYaw).toBe(0.7);
     expect(c.panTPitch).toBe(0.4);
@@ -150,6 +188,16 @@ describe('Camera head pan', () => {
     expect(c.panTPitch).toBe(-0.4);
     c.resetPan();
     expect(c.panYaw + c.panPitch + c.panTYaw + c.panTPitch).toBe(0);
+  });
+
+  test('chase addPan allows full 360 yaw and wraps past pi', () => {
+    const c = new Camera();
+    for (let i = 0; i < 30; i++) c.addPan(0.15, 0);
+    expect(c.panTYaw).toBeCloseTo(30 * 0.15 - 2 * Math.PI, 6);
+    expect(Math.abs(c.panTYaw)).toBeGreaterThan(Math.PI / 2);
+    c.addPan(10, 10);
+    expect(Math.abs(c.panTYaw)).toBeLessThanOrEqual(Math.PI);
+    expect(c.panTPitch).toBe(0.4);
   });
 });
 

@@ -47,6 +47,8 @@ export class Game {
   public demoMode: Mode = 'rings';
   private demoIdx = 0;
   public compassRotate = true;
+  private mDrag = false;
+  private mDragMoved = false;
   private time = 0;
   public units: 'm' | 'ft' = 'm';
   public invertY = true;
@@ -100,13 +102,35 @@ export class Game {
         this.renderer.viewMode === 'cockpit' &&
         !this.crashed &&
         !this.over &&
-        !document.pointerLockElement
+        !document.pointerLockElement &&
+        !this.mDragMoved
       ) {
         this.renderer.cv.requestPointerLock();
       }
     });
+    this.renderer.cv.addEventListener('mousedown', (e) => {
+      if (
+        e.button === 0 &&
+        this.state === 'playing' &&
+        !this.settingsOpen &&
+        this.mDrag === false
+      ) {
+        this.mDrag = true;
+        this.mDragMoved = false;
+        this.renderer.cam.panHold = true;
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0 && this.mDrag) {
+        this.mDrag = false;
+        this.renderer.cam.panHold = false;
+      }
+    });
     window.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement === this.renderer.cv) {
+        this.renderer.cam.addPan(e.movementX * 0.0022, -e.movementY * 0.0022);
+      } else if (this.mDrag) {
+        if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3) this.mDragMoved = true;
         this.renderer.cam.addPan(e.movementX * 0.0022, -e.movementY * 0.0022);
       }
     });
