@@ -66,6 +66,8 @@ export class Game {
   public showStats = false;
   public tod = 0;
   public vis = 0;
+  public drawDist = 1;
+  public lodOn = true;
   public fps = 60;
   private lastT = 0;
   private acc = 0;
@@ -290,6 +292,8 @@ export class Game {
         showFps?: boolean;
         tod?: number;
         vis?: number;
+        drawDist?: number;
+        lodOn?: boolean;
         fuelOn?: boolean;
         ringClock?: number;
         compassRotate?: boolean;
@@ -304,6 +308,9 @@ export class Game {
         else if (typeof s.showFps === 'boolean') this.showStats = s.showFps;
         if (typeof s.tod === 'number' && s.tod >= 0 && s.tod < TOD_STAGES) this.tod = s.tod;
         if (typeof s.vis === 'number' && s.vis >= 0 && s.vis < VIS_STAGES) this.vis = s.vis;
+        if (typeof s.drawDist === 'number' && s.drawDist >= 1 && s.drawDist <= 4)
+          this.drawDist = Math.round(s.drawDist);
+        if (typeof s.lodOn === 'boolean') this.lodOn = s.lodOn;
         if (typeof s.fuelOn === 'boolean') this.sim.fuelOn = s.fuelOn;
         if (s.ringClock === RING_CLOCK_SHORT_S || s.ringClock === RING_CLOCK_LONG_S)
           this.sim.ringClock = s.ringClock;
@@ -317,6 +324,8 @@ export class Game {
     }
     this.renderer.env.setTod(this.tod);
     this.renderer.env.setVis(this.vis);
+    this.renderer.setDrawDistance(this.drawDist);
+    this.renderer.setLodEnabled(this.lodOn);
   }
 
   private saveKeymap(): void {
@@ -356,6 +365,8 @@ export class Game {
           showStats: this.showStats,
           tod: this.tod,
           vis: this.vis,
+          drawDist: this.drawDist,
+          lodOn: this.lodOn,
           fuelOn: this.sim.fuelOn,
           ringClock: this.sim.ringClock,
           compassRotate: this.compassRotate,
@@ -401,6 +412,18 @@ export class Game {
   public cycleVis() {
     this.vis = (this.vis + 1) % VIS_STAGES;
     this.renderer.env.setVis(this.vis);
+    this.saveSettings();
+  }
+
+  public cycleDrawDist() {
+    this.drawDist = (this.drawDist % 4) + 1;
+    this.renderer.setDrawDistance(this.drawDist);
+    this.saveSettings();
+  }
+
+  public toggleLod() {
+    this.lodOn = !this.lodOn;
+    this.renderer.setLodEnabled(this.lodOn);
     this.saveSettings();
   }
 

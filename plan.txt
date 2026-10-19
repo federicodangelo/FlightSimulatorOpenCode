@@ -37,7 +37,7 @@ Implementation order (one commit each, verify CI between each)
          Water viewDist param + sized buffers + uFogR, FS_MAIN uFogR,
          gl.ts uFogR locations, Renderer.setDrawDistance/setLodEnabled;
          water.test.ts passes viewDist=6000.
-  [ ] 3. Settings plumbing: Game.drawDist/lodOn + cycleDrawDist/toggleLod,
+  [x] 3. Settings plumbing: Game.drawDist/lodOn + cycleDrawDist/toggleLod,
          load/saveSettings, settings menu buttons (panel 12 -> 14 rows).
 
 Verification
