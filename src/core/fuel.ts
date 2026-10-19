@@ -1,4 +1,4 @@
-export const FUEL_CAP = 60;
+export const FUEL_CAP = 1200;
 export const FUEL_IDLE = 0.05;
 export const FUEL_MAX = 0.25;
 

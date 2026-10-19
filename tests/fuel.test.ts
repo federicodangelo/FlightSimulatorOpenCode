@@ -28,13 +28,13 @@ describe('Fuel', () => {
   });
 
   test('refuel restores level up to capacity', () => {
-    const f = new Fuel();
+    const f = new Fuel(10);
     f.update(300, 1);
     expect(f.empty()).toBe(true);
     f.refuel(1);
     expect(f.level).toBeCloseTo(5, 6);
     f.refuel(1000);
-    expect(f.level).toBe(FUEL_CAP);
+    expect(f.level).toBe(10);
     expect(f.empty()).toBe(false);
   });
 
