@@ -113,15 +113,15 @@ W.4 WEATHER: field-driven queries (humidity, turbulence, wind)
 ====================================================================
 W.5 RENDER + HUD: fade multipliers + minimap overlay
 ====================================================================
-[ ] W.5.1 render/mesh/sprites.ts: multiply deck/puff alpha by
+[x] W.5.1 render/mesh/sprites.ts: multiply deck/puff alpha by
     feature.fade in buildZoneDecks / buildStormDecks / buildFogs /
     buildClouds (cell cloud fade).
-[ ] W.5.2 maintainDrops: scale active drop count by fade (rain thins
+[x] W.5.2 maintainDrops: scale active drop count by fade (rain thins
     out as a cell dies).
-[ ] W.5.3 HUD minimap (hud.ts:518-541): optional faint tinted squares
+[x] W.5.3 HUD minimap (hud.ts:518-541): optional faint tinted squares
     under existing zone/storm circles showing cell activity/cloud
     (blue-gray alpha ramp). Keep zone/storm circle drawing.
-[ ] W.5.4 World getters: expose cells (read-only) for renderer/HUD;
+[x] W.5.4 World getters: expose cells (read-only) for renderer/HUD;
     Renderer only reads feature.fade.
 
 ====================================================================
@@ -156,6 +156,12 @@ COMMIT / WORKFLOW NOTES
   imports from render/platform/ui.
 
 PROGRESS
+- W.5 done: sprites.ts buildClouds/buildZoneDecks/buildStormDecks/buildFogs multiply base alpha by
+  feature fade. maintainDrops takes fade: target = round(count*fade), drops past target forced
+  spd=0 (thins as cell dies; respawns when fade rises). Zone count is 150 (box 260), storm 220.
+  HUD minimap draws faint blue-gray cell squares (alpha 0.04 + 0.1*act, act =
+  max(rain,storm,fog)*0.7 + cloud*0.3) under zone/storm circles, clipped to the dial. World.cells
+  read-only getter added for renderer/HUD.
 - W.4 done: humidity = 0.15 + 0.85*min(1, rainB*0.85 + cloudB*0.4) + altitude term + zone bonus
   (now scaled by zn.fade), where rainB/cloudB are bilinear blends of cell scalars (fieldAt);
   cellScalar falls back to on-the-fly evalCell for cells outside the ring (makeCell factory

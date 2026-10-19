@@ -39,7 +39,7 @@ export function buildClouds(
   }
   list.sort((a, b) => b.dist - a.dist);
   for (const item of list) {
-    const alpha = 0.85 * (1 - ctx.fogT(item.dist) * 0.95);
+    const alpha = 0.85 * item.c.fade * (1 - ctx.fogT(item.dist) * 0.95);
     if (alpha < 0.05) continue;
     o = pushCloud(ctx, d, o, item.c, alpha);
   }
@@ -56,7 +56,7 @@ export function buildZoneDecks(
   for (const zn of world.zones) {
     const dist = Math.hypot(zn.deck.x - cam[0], zn.deck.z - cam[2]);
     if (dist > 3600) continue;
-    const alpha = 0.8 * (1 - ctx.fogT(dist) * 0.95);
+    const alpha = 0.8 * zn.fade * (1 - ctx.fogT(dist) * 0.95);
     if (alpha < 0.05) continue;
     o = pushCloud(ctx, d, o, zn.deck, alpha);
   }
@@ -73,7 +73,7 @@ export function buildStormDecks(
   for (const st of world.weather.storms) {
     const dist = Math.hypot(st.deck.x - cam[0], st.deck.z - cam[2]);
     if (dist > 4200) continue;
-    const alpha = 0.9 * (1 - ctx.fogT(dist) * 0.95);
+    const alpha = 0.9 * st.fade * (1 - ctx.fogT(dist) * 0.95);
     if (alpha < 0.05) continue;
     o = pushCloud(ctx, d, o, st.deck, alpha);
   }
@@ -96,7 +96,7 @@ export function buildFogs(
   list.sort((a, b) => b.dist - a.dist);
   for (const item of list) {
     const f = item.f;
-    const alpha = 0.5 * (1 - ctx.fogT(item.dist) * 0.9);
+    const alpha = 0.5 * f.fade * (1 - ctx.fogT(item.dist) * 0.9);
     if (alpha < 0.04) continue;
     const half = f.r * 1.1;
     const rx = ctx.R[0] * half,

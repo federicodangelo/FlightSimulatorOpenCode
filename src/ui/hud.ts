@@ -1,6 +1,7 @@
 import { GP_LABELS } from '../core/input.ts';
 import { clamp } from '../core/noise.ts';
 import type { Ring } from '../core/types.ts';
+import { Weather } from '../core/weather.ts';
 import type { Game } from '../game.ts';
 import { rr } from './ui.ts';
 
@@ -515,6 +516,17 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.save();
   ctx.translate(mcx, mcy);
   ctx.rotate(game.compassRotate ? -plane.yaw : 0);
+  const cellPx = Weather.CELL * s;
+  const cellHalf = cellPx / 2;
+  for (const c of game.world.cells.values()) {
+    const act = Math.max(c.rain, c.storm, c.fog) * 0.7 + c.cloud * 0.3;
+    if (act < 0.08) continue;
+    const cxm = (c.cx - plane.x) * s;
+    const czm = -(c.cz - plane.z) * s;
+    if (Math.abs(cxm) > mr + cellHalf || Math.abs(czm) > mr + cellHalf) continue;
+    ctx.fillStyle = `rgba(120, 150, 190, ${(0.04 + 0.1 * act).toFixed(3)})`;
+    ctx.fillRect(cxm - cellHalf, czm - cellHalf, cellPx, cellPx);
+  }
   for (const zn of game.world.zones) {
     ctx.fillStyle = 'rgba(110,160,220,0.10)';
     ctx.strokeStyle = 'rgba(110,160,220,0.35)';

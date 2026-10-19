@@ -3,7 +3,7 @@ import type { Plane } from './plane.ts';
 import { crossesRing, RING_PTS } from './rings.ts';
 import { RingSpawner } from './spawn.ts';
 import type { TerrainField } from './terrain.ts';
-import type { Cloud, Flock, FogBank, RainZone, Ring } from './types.ts';
+import type { Cloud, Flock, FogBank, RainZone, Ring, WeatherCell } from './types.ts';
 import { Weather } from './weather.ts';
 
 export class World {
@@ -53,6 +53,10 @@ export class World {
   }
   get fogs(): FogBank[] {
     return this.weather.fogs;
+  }
+
+  get cells(): ReadonlyMap<number, WeatherCell> {
+    return this.weather.cells;
   }
   get t(): number {
     return this.weather.t;

@@ -231,8 +231,24 @@ describe('Weather rain drops', () => {
   function zoneNear() {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { rain: 0.9 });
+    step(weather, plane, 480);
     return { plane, weather, zn: weather.zones[0] };
   }
+
+  test('drop count scales with fade', () => {
+    const { plane, weather } = makeForced();
+    spawnAt(weather, plane, { rain: 0.9 });
+    step(weather, plane, 31);
+    const zn = weather.zones[0];
+    let live = 0;
+    for (const d of zn.drops) if (d.spd > 0) live++;
+    expect(live).toBeGreaterThan(0);
+    expect(live).toBeLessThan(75);
+    step(weather, plane, 600);
+    live = 0;
+    for (const d of zn.drops) if (d.spd > 0) live++;
+    expect(live).toBe(150);
+  });
 
   test('drops fall in world space, not camera space', () => {
     const { plane, weather, zn } = zoneNear();
@@ -285,7 +301,7 @@ describe('Weather rain drops', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { storm: 0.9, turb: 0.5 });
     const s = weather.storms[0];
-    step(weather, plane, 120);
+    step(weather, plane, 600);
     let live = 0;
     for (const d of s.drops) {
       if (d.spd === 0) continue;

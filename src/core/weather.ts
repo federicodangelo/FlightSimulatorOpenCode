@@ -377,7 +377,7 @@ export class Weather {
         dz = plane.z - zn.z;
       const near = zn.r + 500;
       if (dx * dx + dz * dz > near * near) continue;
-      this.maintainDrops(zn.drops, plane, dt, wx, wz, zn.x, zn.z, zn.r, 260, 60, 92, 150);
+      this.maintainDrops(zn.drops, plane, dt, wx, wz, zn.x, zn.z, zn.r, 260, 60, 92, 150, zn.fade);
     }
     for (const st of this.storms) {
       const rr = st.core;
@@ -385,7 +385,7 @@ export class Weather {
         dz = plane.z - st.z;
       const near = rr + 500;
       if (dx * dx + dz * dz > near * near) continue;
-      this.maintainDrops(st.drops, plane, dt, wx, wz, st.x, st.z, rr, 300, 88, 128, 220);
+      this.maintainDrops(st.drops, plane, dt, wx, wz, st.x, st.z, rr, 300, 88, 128, 220, st.fade);
     }
     for (const f of this.flocks) {
       f.a += Math.sin(this.t * 0.4 + f.x * 0.001) * 0.25 * dt;
@@ -417,11 +417,20 @@ export class Weather {
     spdMin: number,
     spdMax: number,
     count: number,
+    fade: number,
   ): void {
-    while (drops.length < count) drops.push({ x: 0, y: 0, z: 0, spd: 0 });
+    const target = Math.round(count * fade);
+    while (drops.length < target) drops.push({ x: 0, y: 0, z: 0, spd: 0 });
     const outR = (cr + 30) * (cr + 30);
     const maxR = Math.max(cr - 20, 0);
+    let idx = 0;
     for (const d of drops) {
+      if (idx >= target) {
+        d.spd = 0;
+        idx++;
+        continue;
+      }
+      idx++;
       if (d.spd > 0) {
         d.x += wx * dt;
         d.z += wz * dt;
