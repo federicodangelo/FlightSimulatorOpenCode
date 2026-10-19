@@ -14,6 +14,7 @@ export class World {
   constructor(plane: Plane, terrain: TerrainField) {
     const height = (x: number, z: number): number => terrain.height(x, z);
     this.weather = new Weather(height);
+    this.weather.seed(plane.x, plane.z);
     this.spawner = new RingSpawner(height, (x, z) => nearAirport(terrain.airports, x, z, 700));
     for (let i = 0; i < 10; i++) {
       const r: Ring = {

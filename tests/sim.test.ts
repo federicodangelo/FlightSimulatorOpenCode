@@ -32,6 +32,7 @@ function parkFar(sim: Simulation): void {
 }
 
 function calm(sim: Simulation): void {
+  sim.world.weather.fieldEnabled = false;
   sim.world.weather.windSpd = 0;
   sim.world.weather.storms = [];
 }
@@ -120,6 +121,7 @@ describe('Simulation headless loop', () => {
     const sim = makeSim();
     sim.start('free', seeded(3));
     parkFar(sim);
+    sim.world.weather.fieldEnabled = false;
     sim.world.weather.windSpd = 10;
     sim.world.weather.windDir = Math.PI / 2;
     sim.world.weather.storms = [];
@@ -154,6 +156,7 @@ describe('Simulation headless loop', () => {
 
   test('full throttle ground roll stays on the runway centerline', () => {
     const sim = flatSim();
+    sim.world.weather.fieldEnabled = false;
     sim.world.weather.windSpd = 10;
     sim.world.weather.windDir = Math.PI / 2;
     const p = sim.plane;

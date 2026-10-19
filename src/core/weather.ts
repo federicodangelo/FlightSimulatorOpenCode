@@ -24,6 +24,7 @@ export class Weather {
   fogs: FogBank[] = [];
   storms: Storm[] = [];
   cells: Map<number, WeatherCell> = new Map();
+  fieldEnabled = true;
   windDir = 0;
   windSpd = 0;
   t = 0;
@@ -34,22 +35,6 @@ export class Weather {
     this.rand = rand;
     this.windDir = this.rand() * Math.PI * 2;
     this.windSpd = 2 + this.rand() * 10;
-    for (let i = 0; i < 70; i++) {
-      const x = (this.rand() * 2 - 1) * 3200;
-      const z = (this.rand() * 2 - 1) * 3200;
-      const y = 800 + this.rand() * 600;
-      const puffs: CloudPuff[] = [];
-      const n = 3 + Math.floor(this.rand() * 3);
-      for (let j = 0; j < n; j++) {
-        puffs.push({
-          dx: (this.rand() * 2 - 1) * 250,
-          dy: (this.rand() * 2 - 1) * 40,
-          dz: (this.rand() * 2 - 1) * 250,
-          r: 120 + this.rand() * 140,
-        });
-      }
-      this.clouds.push({ x, y, z, puffs });
-    }
     for (let i = 0; i < 4; i++) {
       const n = 7 + Math.floor(this.rand() * 6);
       const ph: number[] = [];
@@ -64,49 +49,11 @@ export class Weather {
         ph,
       });
     }
-    for (let i = 0; i < 2; i++) {
-      const zr = 2000 + this.rand() * 1500;
-      const [zx, zz] = this.findSpawn(0, 0, zr, zr + 1500, zr + 3000);
-      const fogFrom = this.fogs.length;
-      const nf = 8 + Math.floor(this.rand() * 5);
-      for (let j = 0; j < nf; j++) {
-        const a = this.rand() * Math.PI * 2,
-          d = this.rand() * zr * 0.8;
-        const fx = zx + Math.cos(a) * d,
-          fz = zz + Math.sin(a) * d;
-        this.fogs.push({
-          x: fx,
-          y: Math.max(this.height(fx, fz), 0) + 60 + this.rand() * 260,
-          z: fz,
-          r: 400 + this.rand() * 500,
-        });
-      }
-      const deck = this.makeDeck(
-        zx,
-        zz,
-        1300 + this.rand() * 400,
-        6 + Math.floor(this.rand() * 3),
-        220 + this.rand() * 180,
-        zr * 0.55,
-      );
-      this.zones.push({ x: zx, z: zz, r: zr, fogFrom, fogCount: nf, drops: [], deck });
-    }
-    for (let i = 0; i < 2; i++) {
-      const r = 2500 + this.rand() * 2000;
-      const core = 800 + this.rand() * 700;
-      const [sx, sz] = this.findSpawn(0, 0, r, r + 2000, r + 4000);
-      const deck = this.makeDeck(
-        sx,
-        sz,
-        1700 + this.rand() * 400,
-        8 + Math.floor(this.rand() * 4),
-        300 + this.rand() * 250,
-        core * 0.75,
-      );
-      this.storms.push({ x: sx, z: sz, r, core, drops: [], deck });
-    }
-    this.relaxSpacing();
     this.buildShadows();
+  }
+
+  seed(x: number, z: number): void {
+    this.updateCells(x, z, 0);
   }
 
   private makeDeck(
@@ -128,130 +75,7 @@ export class Weather {
         r: puffR * (0.7 + this.rand() * 0.6),
       });
     }
-    return { x, y, z, puffs };
-  }
-
-  private static MIN_GAP = 1000;
-
-  private minGap(x: number, z: number, r: number, skip?: RainZone | Storm): number {
-    let gap = Infinity;
-    for (const zn of this.zones)
-      if (zn !== skip) gap = Math.min(gap, Math.hypot(x - zn.x, z - zn.z) - r - zn.r);
-    for (const s of this.storms)
-      if (s !== skip) gap = Math.min(gap, Math.hypot(x - s.x, z - s.z) - r - s.r);
-    return gap;
-  }
-
-  private findSpawn(
-    cx: number,
-    cz: number,
-    r: number,
-    dMin: number,
-    dMax: number,
-    skip?: RainZone | Storm,
-  ): Vec2 {
-    let best: Vec2 = [cx + dMin, cz];
-    let bestGap = -Infinity;
-    const consider = (x: number, z: number): boolean => {
-      const gap = this.minGap(x, z, r, skip);
-      if (gap >= Weather.MIN_GAP) {
-        best = [x, z];
-        return true;
-      }
-      if (gap > bestGap) {
-        bestGap = gap;
-        best = [x, z];
-      }
-      return false;
-    };
-    for (let ai = 0; ai < 72; ai++) {
-      const a = ((ai + this.rand() * 0.5) / 72) * Math.PI * 2;
-      for (let di = 0; di < 4; di++) {
-        const d = dMin + ((di + this.rand()) / 4) * (dMax - dMin);
-        if (consider(cx + Math.cos(a) * d, cz + Math.sin(a) * d)) return best;
-      }
-    }
-    const blockers: { x: number; z: number }[] = [];
-    for (const zn of this.zones) if (zn !== skip) blockers.push({ x: zn.x, z: zn.z });
-    for (const s of this.storms) if (s !== skip) blockers.push({ x: s.x, z: s.z });
-    for (const b of blockers) {
-      const ul = Math.hypot(cx - b.x, cz - b.z) || 1;
-      const ux = (cx - b.x) / ul,
-        uz = (cz - b.z) / ul;
-      for (const d of [dMax, (dMin + dMax) / 2, dMin])
-        if (consider(cx + ux * d, cz + uz * d)) return best;
-    }
-    let [x, z] = best;
-    for (let it = 0; it < 8; it++) {
-      let worst = Infinity,
-        bx = 0,
-        bz = 0;
-      for (const zn of this.zones) {
-        if (zn === skip) continue;
-        const g = Math.hypot(x - zn.x, z - zn.z) - r - zn.r;
-        if (g < worst) {
-          worst = g;
-          bx = zn.x;
-          bz = zn.z;
-        }
-      }
-      for (const s of this.storms) {
-        if (s === skip) continue;
-        const g = Math.hypot(x - s.x, z - s.z) - r - s.r;
-        if (g < worst) {
-          worst = g;
-          bx = s.x;
-          bz = s.z;
-        }
-      }
-      if (worst >= Weather.MIN_GAP) break;
-      const ul = Math.hypot(cx - bx, cz - bz) || 1;
-      const ux = (cx - bx) / ul,
-        uz = (cz - bz) / ul;
-      for (const d of [dMax, (dMin + dMax) / 2, dMin]) consider(cx + ux * d, cz + uz * d);
-      [x, z] = best;
-    }
-    return best;
-  }
-
-  private moveFeature(f: RainZone | Storm, dx: number, dz: number): void {
-    f.x += dx;
-    f.z += dz;
-    f.deck.x = f.x;
-    f.deck.z = f.z;
-    if ('fogFrom' in f)
-      for (let j = f.fogFrom; j < f.fogFrom + f.fogCount; j++) {
-        this.fogs[j].x += dx;
-        this.fogs[j].z += dz;
-      }
-  }
-
-  private relaxSpacing(): void {
-    const feats: (RainZone | Storm)[] = [...this.zones, ...this.storms];
-    for (let it = 0; it < 64; it++) {
-      let worst = 0,
-        wi = -1,
-        wj = -1;
-      for (let i = 0; i < feats.length; i++)
-        for (let j = i + 1; j < feats.length; j++) {
-          const g =
-            Math.hypot(feats[i].x - feats[j].x, feats[i].z - feats[j].z) - feats[i].r - feats[j].r;
-          if (g < Weather.MIN_GAP && g < worst) {
-            worst = g;
-            wi = i;
-            wj = j;
-          }
-        }
-      if (wi < 0) break;
-      const a = feats[wi],
-        b = feats[wj];
-      const d = Math.hypot(a.x - b.x, a.z - b.z) || 1;
-      const push = (Weather.MIN_GAP - worst) / 2 + 2;
-      const ux = (a.x - b.x) / d,
-        uz = (a.z - b.z) / d;
-      this.moveFeature(a, ux * push, uz * push);
-      this.moveFeature(b, -ux * push, -uz * push);
-    }
+    return { x, y, z, puffs, fade: 1 };
   }
 
   windVec(): Vec2 {
@@ -304,10 +128,10 @@ export class Weather {
     cell.turb = clamp((activity - 0.5) * 1.6 + cell.storm * 0.5, 0, 1);
   }
 
-  private updateCells(plane: Plane): void {
+  private updateCells(px: number, pz: number, dt: number): void {
     this.evalTick++;
-    const pcx = Math.floor(plane.x / Weather.CELL);
-    const pcz = Math.floor(plane.z / Weather.CELL);
+    const pcx = Math.floor(px / Weather.CELL);
+    const pcz = Math.floor(pz / Weather.CELL);
     for (let dz = -5; dz <= 5; dz++) {
       for (let dx = -5; dx <= 5; dx++) {
         const gx = pcx + dx,
@@ -325,23 +149,157 @@ export class Weather {
           turb: 0,
           phase: hash(gx, gz),
           feature: null,
+          cloudObj: null,
           fade: 0,
           dying: false,
         };
         this.cells.set(key, cell);
-        this.evalCell(cell);
+        if (this.fieldEnabled) this.evalCell(cell);
+        this.trySpawn(cell);
       }
     }
+    const [wx, wz] = this.windVec();
     const slot = ((this.evalTick % 30) + 30) % 30;
     for (const [key, cell] of this.cells) {
       const gx = Math.round(cell.cx / Weather.CELL);
       const gz = Math.round(cell.cz / Weather.CELL);
-      if (Math.max(Math.abs(gx - pcx), Math.abs(gz - pcz)) > 7) {
-        this.cells.delete(key);
-        continue;
+      if (Math.max(Math.abs(gx - pcx), Math.abs(gz - pcz)) > 7) cell.dying = true;
+      if (((key % 30) + 30) % 30 === slot) {
+        if (this.fieldEnabled) this.evalCell(cell);
+        this.trySpawn(cell);
+        this.checkDespawn(cell);
       }
-      if (((key % 30) + 30) % 30 === slot) this.evalCell(cell);
+      this.stepCell(cell, dt, wx, wz);
     }
+  }
+
+  private trySpawn(cell: WeatherCell): void {
+    if (cell.dying) return;
+    const gx = Math.round(cell.cx / Weather.CELL);
+    const gz = Math.round(cell.cz / Weather.CELL);
+    if (!cell.feature) {
+      const jx = (hash(gx * 7 + 11, gz * 13 + 3) - 0.5) * Weather.CELL * 0.6;
+      const jz = (hash(gx * 13 + 5, gz * 7 + 17) - 0.5) * Weather.CELL * 0.6;
+      const x = cell.cx + jx,
+        z = cell.cz + jz;
+      if (cell.storm > 0.62) {
+        const r = 2200 + 2000 * cell.storm;
+        const core = r * (0.3 + 0.2 * cell.turb);
+        const deck = this.makeDeck(
+          x,
+          z,
+          1700 + 400 * cell.storm,
+          8 + Math.round(cell.storm * 4),
+          300 + 250 * cell.storm,
+          core * 0.75,
+        );
+        const s: Storm = { x, z, r, core, drops: [], deck, fade: 0 };
+        this.storms.push(s);
+        cell.feature = s;
+        cell.fade = 0;
+      } else if (cell.rain > 0.55) {
+        const r = 1800 + 1500 * cell.rain;
+        const deck = this.makeDeck(
+          x,
+          z,
+          1300 + 400 * cell.rain,
+          6 + Math.round(cell.rain * 3),
+          220 + 180 * cell.rain,
+          r * 0.55,
+        );
+        const zn: RainZone = { x, z, r, drops: [], deck, fade: 0 };
+        this.zones.push(zn);
+        cell.feature = zn;
+        cell.fade = 0;
+      } else if (cell.fog > 0.6) {
+        const r = 400 + 500 * cell.fog;
+        const y = Math.max(this.height(x, z), 0) + 60 + cell.phase * 260;
+        const fb: FogBank = { x, y, z, r, fade: 0 };
+        this.fogs.push(fb);
+        cell.feature = fb;
+        cell.fade = 0;
+      }
+    }
+    if (cell.cloud > 0.35) {
+      const target = Math.max(1, Math.round(cell.cloud * 6));
+      if (!cell.cloudObj) {
+        const puffs: CloudPuff[] = [];
+        for (let j = 0; j < target; j++) puffs.push(this.makePuff());
+        const c: Cloud = { x: cell.cx, y: 800 + 600 * cell.cloud, z: cell.cz, puffs, fade: 0 };
+        this.clouds.push(c);
+        cell.cloudObj = c;
+      } else {
+        const c = cell.cloudObj;
+        while (c.puffs.length < target) c.puffs.push(this.makePuff());
+        while (c.puffs.length > target + 2) c.puffs.pop();
+      }
+    }
+  }
+
+  private makePuff(): CloudPuff {
+    return {
+      dx: (this.rand() - 0.5) * Weather.CELL * 0.9,
+      dy: (this.rand() - 0.5) * 80,
+      dz: (this.rand() - 0.5) * Weather.CELL * 0.9,
+      r: 120 + this.rand() * 140,
+    };
+  }
+
+  private checkDespawn(cell: WeatherCell): void {
+    const f = cell.feature;
+    if (cell.dying || !f) return;
+    if ('core' in f) {
+      if (cell.storm < 0.54) cell.dying = true;
+    } else if ('y' in f) {
+      if (cell.fog < 0.52) cell.dying = true;
+    } else if (cell.rain < 0.47) cell.dying = true;
+  }
+
+  private stepCell(cell: WeatherCell, dt: number, wx: number, wz: number): void {
+    const f = cell.feature;
+    if (f) {
+      if (cell.dying) cell.fade = Math.max(0, cell.fade - dt / 6);
+      else cell.fade = Math.min(1, cell.fade + dt / 8);
+      f.fade = cell.fade;
+    }
+    const c = cell.cloudObj;
+    if (c) {
+      if (cell.dying || cell.cloud < 0.27) c.fade = Math.max(0, c.fade - dt / 6);
+      else c.fade = Math.min(1, c.fade + dt / 8);
+      for (const p of c.puffs) {
+        p.dx += wx * dt;
+        p.dz += wz * dt;
+        if (p.dx > Weather.CELL / 2) p.dx -= Weather.CELL;
+        else if (p.dx < -Weather.CELL / 2) p.dx += Weather.CELL;
+        if (p.dz > Weather.CELL / 2) p.dz -= Weather.CELL;
+        else if (p.dz < -Weather.CELL / 2) p.dz += Weather.CELL;
+      }
+      if (c.fade <= 0 && (cell.dying || cell.cloud <= 0.35)) {
+        const ci = this.clouds.indexOf(c);
+        if (ci >= 0) this.clouds.splice(ci, 1);
+        cell.cloudObj = null;
+      }
+    }
+    if (cell.dying) {
+      if (f && cell.fade <= 0) this.removeFeature(cell);
+      if (!cell.feature && !cell.cloudObj) this.cells.delete(cell.key);
+    }
+  }
+
+  private removeFeature(cell: WeatherCell): void {
+    const f = cell.feature;
+    if (!f) return;
+    if ('core' in f) {
+      const i = this.storms.indexOf(f);
+      if (i >= 0) this.storms.splice(i, 1);
+    } else if ('y' in f) {
+      const i = this.fogs.indexOf(f);
+      if (i >= 0) this.fogs.splice(i, 1);
+    } else {
+      const i = this.zones.indexOf(f);
+      if (i >= 0) this.zones.splice(i, 1);
+    }
+    cell.feature = null;
   }
 
   private buildShadows(): void {
@@ -367,53 +325,8 @@ export class Weather {
 
   update(dt: number, plane: Plane): void {
     this.t += dt;
-    this.updateCells(plane);
+    this.updateCells(plane.x, plane.z, dt);
     const [wx, wz] = this.windVec();
-    for (const c of this.clouds) {
-      c.x += wx * dt;
-      c.z += wz * dt;
-      if (c.x > 3400) c.x -= 6800;
-      else if (c.x < -3400) c.x += 6800;
-      if (c.z > 3400) c.z -= 6800;
-      else if (c.z < -3400) c.z += 6800;
-    }
-    for (const zn of this.zones) {
-      zn.x += wx * 0.3 * dt;
-      zn.z += wz * 0.3 * dt;
-      zn.deck.x = zn.x;
-      zn.deck.z = zn.z;
-      const zx = zn.x - plane.x,
-        zz = zn.z - plane.z;
-      if (zx * zx + zz * zz > (zn.r + 3600) * (zn.r + 3600)) {
-        const [nx, nz] = this.findSpawn(plane.x, plane.z, zn.r, zn.r + 1500, zn.r + 3000, zn);
-        const mx = nx - zn.x,
-          mz = nz - zn.z;
-        zn.x = nx;
-        zn.z = nz;
-        zn.deck.x = nx;
-        zn.deck.z = nz;
-        for (let j = zn.fogFrom; j < zn.fogFrom + zn.fogCount; j++) {
-          this.fogs[j].x += mx;
-          this.fogs[j].z += mz;
-        }
-      }
-    }
-    for (const s of this.storms) {
-      s.x += wx * 0.25 * dt;
-      s.z += wz * 0.25 * dt;
-      s.deck.x = s.x;
-      s.deck.z = s.z;
-      const sx = s.x - plane.x,
-        sz = s.z - plane.z;
-      if (sx * sx + sz * sz > (s.r + 4200) * (s.r + 4200)) {
-        const [nx, nz] = this.findSpawn(plane.x, plane.z, s.r, s.r + 2000, s.r + 3500, s);
-        s.x = nx;
-        s.z = nz;
-        s.deck.x = nx;
-        s.deck.z = nz;
-      }
-    }
-    this.relaxSpacing();
     this.buildShadows();
     for (const zn of this.zones) {
       const dx = plane.x - zn.x,

@@ -1,4 +1,4 @@
-﻿SKYDRIFT â€” WEATHER CELLS + FBM FIELD PLAN
+SKYDRIFT — WEATHER CELLS + FBM FIELD PLAN
 =========================================
 
 Goal: replace random weather-circle placement (Math.random + findSpawn +
@@ -74,24 +74,24 @@ W.2 WEATHER: seeded rng + cell grid + field evaluation
 ====================================================================
 W.3 WEATHER: features spawn/despawn from cells
 ====================================================================
-[ ] W.3.1 Classification per cell (priority storm > rain > fog):
+[x] W.3.1 Classification per cell (priority storm > rain > fog):
     if no feature and storm > 0.62 -> makeStorm; else rain > 0.55 ->
     makeZone; else fog > 0.6 -> push 1-2 FogBanks tagged to cell.
     On spawn: fade = 0, fade += dt/8 while alive.
-[ ] W.3.2 Hysteresis + death: alive feature re-checks its scalar; if
+[x] W.3.2 Hysteresis + death: alive feature re-checks its scalar; if
     below spawnThreshold - 0.08 -> dying = true; fade -= dt/6; at
     fade <= 0 remove feature (and its fogs for zones).
-[ ] W.3.3 Field-driven feature params (replace random radii):
+[x] W.3.3 Field-driven feature params (replace random radii):
       storm: r = 2200 + 2000*storm, core = r*(0.3 + 0.2*turb)
       zone:  r = 1800 + 1500*rain
       fog:   r = 400 + 500*fog
     Position jitter from phase = hash(cx, cz): +/- CELL*0.3.
     Deck builders (makeDeck) unchanged; drop pools unchanged.
-[ ] W.3.4 Delete findSpawn, relaxSpacing, minGap, MIN_GAP and the
+[x] W.3.4 Delete findSpawn, relaxSpacing, minGap, MIN_GAP and the
     constructor random zone/storm generation. Field clustering +
     one-feature-per-cell + threshold sparsity replaces the >=1 km gap
     machinery. Seed the ring around the plane at t = 0 on construction.
-[ ] W.3.5 Clouds: each cell with cloud > 0.35 holds round(cloud*6)
+[x] W.3.5 Clouds: each cell with cloud > 0.35 holds round(cloud*6)
     puffs scattered by hash(cx, cz) offsets (replaces fixed 70-cloud
     scatter). Puffs advect with wind within their cell; recycled when
     cell cloud drops. shadowCircles/shadowCells rebuild unchanged.
@@ -142,18 +142,13 @@ W.6 TESTS: rewrite weather invariants for the cell model
 [ ] W.6.7 sim.test.ts neutralization still works (windSpd = 0,
     storms = []); add cells.clear() helper if needed.
 [ ] W.6.8 Update/remove old constructor-count tests (70 clouds, 2
-    zones, 2 storms, MIN_GAP tests) â€” replaced by bounds-based
+    zones, 2 storms, MIN_GAP tests) — replaced by bounds-based
     assertions (counts within plausible ranges).
 
 ====================================================================
 COMMIT / WORKFLOW NOTES
 ====================================================================
 - One commit per W.x step; update this file's [x] marks + PROGRESS
-- W.2 done: Weather takes injected rand (default Math.random); types.ts gains WeatherCell;
-  Weather.cells Map keyed floor(x/1024)*8192+floor(z/1024); sampleField = macro/meso/
-  micro fbm3 layers combined into cloud/rain/storm/fog/turb scalars, sampled in a
-  wind-drifting frame; update() maintains a 5-cell activate / 7-cell deactivate ring
-  with amortized re-eval (key % 30 stagger). Old circle spawning still active.
   section below BEFORE each commit (same convention as plan.txt).
 - Verify in CI order: bun run typecheck -> bun run format -> bun run
   lint -> bun test -> bun run build.
@@ -161,6 +156,16 @@ COMMIT / WORKFLOW NOTES
   imports from render/platform/ui.
 
 PROGRESS
+- W.3 done: cells own ephemeral features. trySpawn (priority storm > rain > fog, one feature per
+  cell + one Cloud per cell with round(cloud*6) puffs advecting/wrapping in-cell); checkDespawn
+  hysteresis (storm < 0.54, rain < 0.47, fog < 0.52) sets dying; fade in 8 s / out 6 s on
+  cell.fade mirrored to feature.fade; removeFeature + cell deletion when fade hits 0. Field-driven
+  radii (storm r 2200-4200, core r*(0.3+0.2*turb); zone r 1800-3300; fog r 400-900); jitter
+  +/- CELL*0.3 from hash. Deleted findSpawn/minGap/MIN_GAP/relaxSpacing/moveFeature, constructor
+  random cloud/zone/storm/fog generation, and zone/storm drift + far-respawn; World ctor calls
+  weather.seed(plane.x, plane.z). Deviation: fog spawns a single FogBank per cell (not 1-2).
+  Added Weather.fieldEnabled test seam (skips evalCell; sim.test.ts uses it to stay deterministic).
+  weather.test.ts rewritten around cells (spawn, hysteresis, fade, ring drop, drops, humidity).
 - W.2 done: Weather takes injected rand (default Math.random); types.ts gains WeatherCell;
   Weather.cells Map keyed floor(x/1024)*8192+floor(z/1024); sampleField = macro/meso/
   micro fbm3 layers combined into cloud/rain/storm/fog/turb scalars, sampled in a
