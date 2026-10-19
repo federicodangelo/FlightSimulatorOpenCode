@@ -1,113 +1,221 @@
 import { describe, expect, test } from 'bun:test';
 import { Plane } from '../src/core/plane.ts';
-import { buildWater } from '../src/render/water.ts';
-import { allFinite, allVisiblePlanes, FakeCtx, makeWorld } from './renderhelpers.ts';
+import { BLOCK_IDX, BLOCK_VERTS, buildWater, WaterCache } from '../src/render/water.ts';
+import { allVisiblePlanes, makeWorld } from './renderhelpers.ts';
 
-const NX = 49;
-const VERTS = NX * NX;
-const K = (NX - 1) * (NX - 1) * 6;
+const BVIS_1X = 36;
 
-function setup(): { ctx: FakeCtx; world: ReturnType<typeof makeWorld>; plane: Plane } {
+function setup(): { world: ReturnType<typeof makeWorld>; plane: Plane } {
   const plane = new Plane(() => -10);
   plane.x = 0;
   plane.z = 0;
-  return { ctx: new FakeCtx(), world: makeWorld(1), plane };
+  return { world: makeWorld(1), plane };
 }
 
 describe('buildWater', () => {
-  test('flat build emits the full grid with depth and shadow channels', () => {
-    const { ctx, world, plane } = setup();
-    const d = new Float32Array(VERTS * 7);
-    const idx = new Uint16Array(K);
-    const [o, k] = buildWater(ctx, world, plane, () => -10, 6000, allVisiblePlanes(), d, 0, idx, 0);
-    expect(o).toBe(VERTS * 7);
-    expect(k).toBe(K);
-    expect(d[0]).toBe(-6000);
-    expect(d[1]).toBe(0);
-    expect(d[2]).toBe(-6000);
-    expect(d[3]).toBe(0.25);
-    expect(d[6]).toBeGreaterThanOrEqual(0.72);
-    expect(d[6]).toBeLessThanOrEqual(1);
-    for (let i = 0; i < k; i++) expect(idx[i]).toBeLessThan(VERTS);
-    for (let v = 0; v < VERTS; v++) expect(d[v * 7 + 1]).toBe(0);
-  });
-
-  test('dry land clamps depth to zero', () => {
-    const { ctx, world, plane } = setup();
-    const d = new Float32Array(VERTS * 7);
-    const idx = new Uint16Array(K);
-    buildWater(ctx, world, plane, () => 5, 6000, allVisiblePlanes(), d, 0, idx, 0);
-    for (let v = 0; v < VERTS; v++) expect(d[v * 7 + 3]).toBe(0);
-  });
-
-  test('grid stays 49 wide and follows the plane position', () => {
-    const { ctx, world, plane } = setup();
-    plane.x = 5000;
-    plane.z = -1000;
-    const d = new Float32Array(VERTS * 7);
-    const idx = new Uint16Array(K);
-    const [o, k] = buildWater(ctx, world, plane, () => -10, 6000, allVisiblePlanes(), d, 0, idx, 0);
-    expect(o).toBe(VERTS * 7);
-    expect(k).toBe(K);
-    expect(d[0]).toBe(Math.floor((5000 - 6000) / 250) * 250);
-    expect(allFinite(d, o)).toBe(true);
-  });
-
-  test('a 12000 m view distance widens the grid to 97', () => {
-    const { ctx, world, plane } = setup();
-    const n = 97;
-    const v = n * n;
-    const d = new Float32Array(v * 7);
-    const idx = new Uint16Array((n - 1) * (n - 1) * 6);
+  test('flat build blits whole blocks with depth and shadow channels', () => {
+    const { world, plane } = setup();
+    const cache = new WaterCache();
+    const d = new Float32Array(BVIS_1X * BLOCK_VERTS * 7);
+    const idx = new Uint16Array(BVIS_1X * BLOCK_IDX);
     const [o, k] = buildWater(
-      ctx,
       world,
       plane,
       () => -10,
-      12000,
+      0,
+      6000,
       allVisiblePlanes(),
+      cache,
       d,
       0,
       idx,
       0,
     );
-    expect(o).toBe(v * 7);
-    expect(k).toBe((n - 1) * (n - 1) * 6);
-    expect(d[0]).toBe(-12000);
-    for (let i = 0; i < k; i++) expect(idx[i]).toBeLessThan(v);
+    expect(o).toBe(BVIS_1X * BLOCK_VERTS * 7);
+    expect(k).toBe(BVIS_1X * BLOCK_IDX);
+    expect(d[0]).toBe(-6000);
+    expect(d[1]).toBe(0);
+    expect(d[2]).toBe(-6000);
+    expect(d[3]).toBe(0.25);
+    for (let v = 0; v < o / 7; v++) {
+      expect(d[v * 7 + 6]).toBeGreaterThanOrEqual(0.72);
+      expect(d[v * 7 + 6]).toBeLessThanOrEqual(1);
+    }
+    for (let i = 0; i < k; i++) expect(idx[i]).toBeLessThan(o / 7);
+    for (let v = 0; v < o / 7; v++) expect(d[v * 7 + 1]).toBe(0);
   });
 
-  test('frustum culling drops quads but keeps multiples of six', () => {
-    const { ctx, world, plane } = setup();
+  test('dry land clamps depth to zero', () => {
+    const { world, plane } = setup();
+    const cache = new WaterCache();
+    const d = new Float32Array(BVIS_1X * BLOCK_VERTS * 7);
+    const idx = new Uint16Array(BVIS_1X * BLOCK_IDX);
+    buildWater(world, plane, () => 5, 0, 6000, allVisiblePlanes(), cache, d, 0, idx, 0);
+    for (let v = 0; v < BVIS_1X * BLOCK_VERTS; v++) expect(d[v * 7 + 3]).toBe(0);
+  });
+
+  test('blocks snap to the 2000 m lattice around the plane position', () => {
+    const { world, plane } = setup();
+    plane.x = 5000;
+    plane.z = -1000;
+    const cache = new WaterCache();
+    const blocks = 49;
+    const d = new Float32Array(blocks * BLOCK_VERTS * 7);
+    const idx = new Uint16Array(blocks * BLOCK_IDX);
+    const [o, k] = buildWater(
+      world,
+      plane,
+      () => -10,
+      0,
+      6000,
+      allVisiblePlanes(),
+      cache,
+      d,
+      0,
+      idx,
+      0,
+    );
+    expect(o).toBe(blocks * BLOCK_VERTS * 7);
+    expect(k).toBe(blocks * BLOCK_IDX);
+    expect(d[0]).toBe(-2000);
+    expect(d[2]).toBe(-8000);
+  });
+
+  test('a 12000 m view distance doubles the block grid to 12x12', () => {
+    const { world, plane } = setup();
+    const cache = new WaterCache();
+    const blocks = 144;
+    const d = new Float32Array(blocks * BLOCK_VERTS * 7);
+    const idx = new Uint16Array(blocks * BLOCK_IDX);
+    const [o, k] = buildWater(
+      world,
+      plane,
+      () => -10,
+      0,
+      12000,
+      allVisiblePlanes(),
+      cache,
+      d,
+      0,
+      idx,
+      0,
+    );
+    expect(o).toBe(blocks * BLOCK_VERTS * 7);
+    expect(k).toBe(blocks * BLOCK_IDX);
+    expect(d[0]).toBe(-12000);
+    for (let i = 0; i < k; i++) expect(idx[i]).toBeLessThan(o / 7);
+  });
+
+  test('frustum culling skips whole blocks and keeps multiples of six', () => {
+    const { world, plane } = setup();
     const pl = allVisiblePlanes();
     pl[0] = 1;
-    pl[1] = 0;
-    pl[2] = 0;
     pl[3] = 0;
-    const d = new Float32Array(VERTS * 7);
-    const idx = new Uint16Array(K);
-    const [, k] = buildWater(ctx, world, plane, () => -10, 6000, pl, d, 0, idx, 0);
-    expect(k).toBeGreaterThan(0);
-    expect(k).toBeLessThan(K);
+    const cache = new WaterCache();
+    const d = new Float32Array(BVIS_1X * BLOCK_VERTS * 7);
+    const idx = new Uint16Array(BVIS_1X * BLOCK_IDX);
+    const [, k] = buildWater(world, plane, () => -10, 0, 6000, pl, cache, d, 0, idx, 0);
+    expect(k).toBe(18 * BLOCK_IDX + 6 * 8 * 6);
+    expect(k).toBeLessThan(BVIS_1X * BLOCK_IDX);
     expect(k % 6).toBe(0);
   });
 
   test('throws on index buffer overflow', () => {
-    const { ctx, world, plane } = setup();
-    const d = new Float32Array(VERTS * 7);
+    const { world, plane } = setup();
+    const cache = new WaterCache();
+    const d = new Float32Array(BVIS_1X * BLOCK_VERTS * 7);
     const idx = new Uint16Array(10);
     expect(() =>
-      buildWater(ctx, world, plane, () => -10, 6000, allVisiblePlanes(), d, 0, idx, 0),
+      buildWater(world, plane, () => -10, 0, 6000, allVisiblePlanes(), cache, d, 0, idx, 0),
     ).toThrow('index buffer overflow');
   });
 
   test('throws when a second pass would exceed 16-bit indices', () => {
-    const { ctx, world, plane } = setup();
+    const { world, plane } = setup();
+    const cache = new WaterCache();
     const o0 = 65530 * 7;
-    const d = new Float32Array(o0 + VERTS * 7);
-    const idx = new Uint16Array(K);
+    const d = new Float32Array(o0 + BLOCK_VERTS * 7);
+    const idx = new Uint16Array(BLOCK_IDX);
     expect(() =>
-      buildWater(ctx, world, plane, () => -10, 6000, allVisiblePlanes(), d, o0, idx, 0),
+      buildWater(world, plane, () => -10, 0, 6000, allVisiblePlanes(), cache, d, o0, idx, 0),
     ).toThrow('water exceeds 16-bit index range');
+  });
+});
+
+describe('WaterCache', () => {
+  test('ensure returns the same cached block regardless of the height fn', () => {
+    const { world } = setup();
+    const cache = new WaterCache();
+    const b1 = cache.ensure(0, 0, () => -10, world);
+    const b2 = cache.ensure(0, 0, () => 123, world);
+    expect(b2).toBe(b1);
+    expect(cache.size()).toBe(1);
+  });
+
+  test('checkGen clears the cache on terrain reseed', () => {
+    const { world } = setup();
+    const cache = new WaterCache();
+    cache.checkGen(5);
+    cache.ensure(0, 0, () => -10, world);
+    cache.ensure(1, 1, () => -10, world);
+    expect(cache.size()).toBe(2);
+    cache.checkGen(6);
+    expect(cache.size()).toBe(0);
+  });
+
+  test('repeat builds reuse blocks and emit identical indices', () => {
+    const { world, plane } = setup();
+    const cache = new WaterCache();
+    const n = BVIS_1X * BLOCK_VERTS * 7;
+    const d1 = new Float32Array(n);
+    const d2 = new Float32Array(n);
+    const i1 = new Uint16Array(BVIS_1X * BLOCK_IDX);
+    const i2 = new Uint16Array(BVIS_1X * BLOCK_IDX);
+    const [o1, k1] = buildWater(
+      world,
+      plane,
+      () => -10,
+      0,
+      6000,
+      allVisiblePlanes(),
+      cache,
+      d1,
+      0,
+      i1,
+      0,
+    );
+    const sizeAfter1 = cache.size();
+    const [o2, k2] = buildWater(
+      world,
+      plane,
+      () => -10,
+      0,
+      6000,
+      allVisiblePlanes(),
+      cache,
+      d2,
+      0,
+      i2,
+      0,
+    );
+    expect(o2).toBe(o1);
+    expect(k2).toBe(k1);
+    expect(cache.size()).toBe(sizeAfter1);
+    expect(i2.subarray(0, k2)).toEqual(i1.subarray(0, k1));
+    for (let v = 0; v < o1 / 7; v++) {
+      expect(d2[v * 7]).toBe(d1[v * 7]);
+      expect(d2[v * 7 + 3]).toBe(d1[v * 7 + 3]);
+    }
+  });
+
+  test('refreshShadow patches vertex alpha into the shadow range', () => {
+    const { world } = setup();
+    const cache = new WaterCache();
+    const blk = cache.ensure(0, 0, () => -10, world);
+    cache.refreshShadow(world);
+    for (let v = 0; v < BLOCK_VERTS; v++) {
+      expect(blk.verts[v * 7 + 6]).toBeGreaterThanOrEqual(0.72);
+      expect(blk.verts[v * 7 + 6]).toBeLessThanOrEqual(1);
+    }
   });
 });

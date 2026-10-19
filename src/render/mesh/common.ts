@@ -126,6 +126,31 @@ export function aBoxVisible(
   return true;
 }
 
+// Conservative "fully inside" test: the box corner closest to each plane
+// (along the plane normal) must still be on the inside. True => every point
+// of the box passes the frustum, so its quads need no per-quad test.
+export function boxInside(
+  pl: Float32Array,
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+): boolean {
+  for (let i = 0; i < 6; i++) {
+    const a = pl[i * 4],
+      b = pl[i * 4 + 1],
+      c = pl[i * 4 + 2],
+      d = pl[i * 4 + 3];
+    const nx = a >= 0 ? x0 : x1,
+      ny = b >= 0 ? y0 : y1,
+      nz = c >= 0 ? z0 : z1;
+    if (a * nx + b * ny + c * nz + d < 0) return false;
+  }
+  return true;
+}
+
 export interface MeshCtx {
   pushV(
     d: Float32Array,

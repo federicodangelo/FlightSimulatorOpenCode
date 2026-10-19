@@ -1,6 +1,5 @@
 DRAW DISTANCE & TERRAIN LOD SETTINGS
 ====================================
-
 Goal
 ----
 Settings menu entries:
@@ -45,6 +44,43 @@ Verification
 - CI chain + build; water/camera tests updated. Manual: 4x reveals distant
   terrain (fog-scaled), lod-off looks sharp to the horizon (watch draw
   calls/perf), 1x restores pop-in range; settings persist across reloads.
+
+
+WATER MESH CACHE (perf)
+=======================
+
+Problem
+-------
+buildWater rebuilds the whole water grid on the CPU EVERY frame; cost grows
+with mult^2: at 4x draw distance that is ~38k fbm terrain.height() calls +
+38k x 3 weather fieldAt() (shadowFactor) + 37k quadVisible tests + ~1.4 MB
+of STREAM_DRAW re-uploads per frame.
+
+Fix: cache everything world-fixed per fixed lattice block
+---------------------------------------------------------
+- Water lattice step stays 250 m; group it into 8x8-cell = 2000 m blocks
+  (9x9 = 81 cached verts + 64x6 local indices per block).
+- WaterCache (pure, testable): Map key -> { verts, idx }; height/depth baked
+  once, cleared when terrain.gen bumps (world reseed). shadowFactor baked
+  into vertex alpha and refreshed round-robin (1 block/frame patch, like
+  the chunk weather re-bake) since weather moves.
+- Per frame (buildWater, still pure): block range from plane pos + viewDist;
+  aBoxVisible on the flat 2000 m AABB -> skip whole blocks; NEW boxInside
+  helper in mesh/common.ts (min-corner-per-plane test) -> emit cached idx
+  offset by vbase with NO per-quad test; straddling blocks keep the
+  quadVisible path. Vertices are d.set() blits, no pushV/fbm/height work.
+- Boundary lattice points duplicate across neighbor blocks (identical
+  values, harmless: flat y=0 plane, same colors); 4x max 26x26 blocks x 81
+  = 54756 verts < 65536 index limit.
+- Water class owns the cache + sizes per-frame buffers from block counts;
+  draw() takes the TerrainField (was the height lambda). Renderer call
+  updated.
+
+Steps
+-----
+  [x] 1. WaterCache + boxInside + buildWater rewrite + Water/renderer
+         wiring; rewrite tests/water.test.ts (block counts, cache
+         determinism, gen invalidation, culling invariants).
 
 
 TERRAIN CHUNKING PLAN

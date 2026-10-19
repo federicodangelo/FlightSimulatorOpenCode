@@ -1,9 +1,17 @@
 import { clamp } from '../core/noise.ts';
 import type { Plane } from '../core/plane.ts';
+import type { TerrainField } from '../core/terrain.ts';
 import { waterDeep, waterShallow } from '../core/terrain.ts';
 import type { Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
-import { type MeshCtx, makeProgram, quadVisible, shadowFactor } from './mesh/common.ts';
+import {
+  aBoxVisible,
+  boxInside,
+  type MeshCtx,
+  makeProgram,
+  quadVisible,
+  shadowFactor,
+} from './mesh/common.ts';
 
 const VS_WATER = [
   'attribute vec3 aPos;',
@@ -78,55 +86,172 @@ const FS_WATER = [
   '}',
 ].join('\n');
 
+const WATER_STEP = 250;
+const BLOCK_CELLS = 8;
+const BLOCK_SPAN = WATER_STEP * BLOCK_CELLS;
+const BV = BLOCK_CELLS + 1;
+export const BLOCK_VERTS = BV * BV;
+export const BLOCK_IDX = BLOCK_CELLS * BLOCK_CELLS * 6;
+
+export interface WaterBlock {
+  verts: Float32Array;
+  idx: Uint16Array;
+}
+
+// Pure (no WebGL): world-anchored cache of 8x8-cell (2000 m) water lattice
+// blocks. Vertex positions and depths are world-fixed (cleared on terrain
+// reseed via gen); the weather shadow lives in the vertex alpha channel and
+// is patched round-robin since clouds move.
+export class WaterCache {
+  private map = new Map<number, WaterBlock>();
+  private gen = 0;
+  private sweep = 0;
+
+  private static key(bx: number, bz: number): number {
+    return (bx + 512) * 1024 + (bz + 512);
+  }
+
+  public checkGen(gen: number): void {
+    if (gen !== this.gen) {
+      this.map.clear();
+      this.gen = gen;
+      this.sweep = 0;
+    }
+  }
+
+  public clear(): void {
+    this.map.clear();
+    this.sweep = 0;
+  }
+
+  public size(): number {
+    return this.map.size;
+  }
+
+  public ensure(
+    bx: number,
+    bz: number,
+    height: (x: number, z: number) => number,
+    world: World,
+  ): WaterBlock {
+    const k = WaterCache.key(bx, bz);
+    let b = this.map.get(k);
+    if (!b) {
+      b = WaterCache.bake(bx, bz, height, world);
+      this.map.set(k, b);
+    }
+    return b;
+  }
+
+  private static bake(
+    bx: number,
+    bz: number,
+    height: (x: number, z: number) => number,
+    world: World,
+  ): WaterBlock {
+    const verts = new Float32Array(BLOCK_VERTS * 7);
+    let o = 0;
+    for (let a = 0; a < BV; a++) {
+      for (let c = 0; c < BV; c++) {
+        const x = bx * BLOCK_SPAN + a * WATER_STEP;
+        const z = bz * BLOCK_SPAN + c * WATER_STEP;
+        verts[o++] = x;
+        verts[o++] = 0;
+        verts[o++] = z;
+        verts[o++] = clamp(-height(x, z) / 40, 0, 1);
+        verts[o++] = 0;
+        verts[o++] = 0;
+        verts[o++] = shadowFactor(world, x, z);
+      }
+    }
+    const idx = new Uint16Array(BLOCK_IDX);
+    let k = 0;
+    for (let a = 0; a < BLOCK_CELLS; a++) {
+      for (let c = 0; c < BLOCK_CELLS; c++) {
+        const v00 = a * BV + c,
+          v10 = (a + 1) * BV + c;
+        const v11 = (a + 1) * BV + c + 1,
+          v01 = a * BV + c + 1;
+        idx[k++] = v00;
+        idx[k++] = v10;
+        idx[k++] = v11;
+        idx[k++] = v00;
+        idx[k++] = v11;
+        idx[k++] = v01;
+      }
+    }
+    return { verts, idx };
+  }
+
+  public refreshShadow(world: World): void {
+    if (!this.map.size) return;
+    this.sweep = (this.sweep + 1) % this.map.size;
+    let i = 0;
+    for (const b of this.map.values()) {
+      if (i++ !== this.sweep) continue;
+      for (let v = 0; v < BLOCK_VERTS; v++) {
+        const vi = v * 7;
+        b.verts[vi + 6] = shadowFactor(world, b.verts[vi], b.verts[vi + 2]);
+      }
+      break;
+    }
+  }
+}
+
 export function buildWater(
-  ctx: MeshCtx,
   world: World,
   plane: Plane,
   height: (x: number, z: number) => number,
+  gen: number,
   viewDist: number,
   pl: Float32Array,
+  cache: WaterCache,
   d: Float32Array,
   o: number,
   idx: Uint16Array,
   k: number,
 ): [number, number] {
-  const step = 250;
-  const ix0 = Math.floor((plane.x - viewDist) / step),
-    ix1 = Math.ceil((plane.x + viewDist) / step);
-  const iz0 = Math.floor((plane.z - viewDist) / step),
-    iz1 = Math.ceil((plane.z + viewDist) / step);
-  const nx = ix1 - ix0 + 1,
-    nz = iz1 - iz0 + 1;
-  const vbase = o / 7;
-  if (vbase + nx * nz > 65536) throw new Error('water exceeds 16-bit index range');
-  for (let ix = ix0; ix <= ix1; ix++) {
-    for (let iz = iz0; iz <= iz1; iz++) {
-      const x = ix * step,
-        z = iz * step;
-      const h = height(x, z);
-      const depth = clamp(-h / 40, 0, 1);
-      const sh = shadowFactor(world, x, z);
-      o = ctx.pushV(d, o, x, 0, z, depth, 0, 0, sh);
-    }
-  }
-  for (let a = 0; a < nx - 1; a++) {
-    for (let b = 0; b < nz - 1; b++) {
-      const x0 = (ix0 + a) * step,
-        x1 = x0 + step,
-        z0 = (iz0 + b) * step,
-        z1 = z0 + step;
-      if (!quadVisible(pl, x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1)) continue;
-      if (k + 6 > idx.length) throw new Error('index buffer overflow');
-      const v00 = vbase + a * nz + b,
-        v10 = vbase + (a + 1) * nz + b;
-      const v11 = vbase + (a + 1) * nz + b + 1,
-        v01 = vbase + a * nz + b + 1;
-      idx[k++] = v00;
-      idx[k++] = v10;
-      idx[k++] = v11;
-      idx[k++] = v00;
-      idx[k++] = v11;
-      idx[k++] = v01;
+  cache.checkGen(gen);
+  cache.refreshShadow(world);
+  const ix0 = Math.floor((plane.x - viewDist) / WATER_STEP),
+    ix1 = Math.ceil((plane.x + viewDist) / WATER_STEP);
+  const iz0 = Math.floor((plane.z - viewDist) / WATER_STEP),
+    iz1 = Math.ceil((plane.z + viewDist) / WATER_STEP);
+  const bx0 = Math.floor(ix0 / BLOCK_CELLS),
+    bx1 = Math.floor((ix1 - 1) / BLOCK_CELLS);
+  const bz0 = Math.floor(iz0 / BLOCK_CELLS),
+    bz1 = Math.floor((iz1 - 1) / BLOCK_CELLS);
+  for (let bx = bx0; bx <= bx1; bx++) {
+    for (let bz = bz0; bz <= bz1; bz++) {
+      const x0 = bx * BLOCK_SPAN,
+        z0 = bz * BLOCK_SPAN;
+      const x1 = x0 + BLOCK_SPAN,
+        z1 = z0 + BLOCK_SPAN;
+      if (!aBoxVisible(pl, x0, 0, z0, x1, 0, z1)) continue;
+      const blk = cache.ensure(bx, bz, height, world);
+      const vbase = o / 7;
+      if (vbase + BLOCK_VERTS > 65536) throw new Error('water exceeds 16-bit index range');
+      if (o + BLOCK_VERTS * 7 > d.length) throw new Error('vertex buffer overflow');
+      d.set(blk.verts, o);
+      o += BLOCK_VERTS * 7;
+      const qi = blk.idx;
+      if (boxInside(pl, x0, 0, z0, x1, 0, z1)) {
+        if (k + BLOCK_IDX > idx.length) throw new Error('index buffer overflow');
+        for (let i = 0; i < BLOCK_IDX; i++) idx[k++] = qi[i] + vbase;
+      } else {
+        for (let q = 0; q < BLOCK_CELLS * BLOCK_CELLS; q++) {
+          const a = (q / BLOCK_CELLS) | 0,
+            c = q % BLOCK_CELLS;
+          const qx0 = x0 + a * WATER_STEP,
+            qz0 = z0 + c * WATER_STEP;
+          const qx1 = qx0 + WATER_STEP,
+            qz1 = qz0 + WATER_STEP;
+          if (!quadVisible(pl, qx0, 0, qz0, qx1, 0, qz0, qx1, 0, qz1, qx0, 0, qz1)) continue;
+          if (k + 6 > idx.length) throw new Error('index buffer overflow');
+          const s = q * 6;
+          for (let i = 0; i < 6; i++) idx[k++] = qi[s + i] + vbase;
+        }
+      }
     }
   }
   return [o, k];
@@ -154,6 +279,7 @@ export class Water {
   private data!: Float32Array;
   private idx!: Uint16Array;
   private viewDist = 6000;
+  private cache = new WaterCache();
 
   constructor(gl: WebGLRenderingContext) {
     this.gl = gl;
@@ -178,9 +304,9 @@ export class Water {
   }
 
   private allocate(): void {
-    const n = Math.floor((2 * this.viewDist) / 250) + 3;
-    this.data = new Float32Array(n * n * 7);
-    this.idx = new Uint16Array((n - 1) * (n - 1) * 6);
+    const nb = Math.ceil((2 * this.viewDist) / BLOCK_SPAN) + 2;
+    this.data = new Float32Array(nb * nb * BLOCK_VERTS * 7);
+    this.idx = new Uint16Array(nb * nb * BLOCK_IDX);
   }
 
   public setViewScale(mult: number): void {
@@ -192,7 +318,7 @@ export class Water {
     ctx: MeshCtx,
     world: World,
     plane: Plane,
-    height: (x: number, z: number) => number,
+    terrain: TerrainField,
     pl: Float32Array,
     view: Float32Array,
     proj: Float32Array,
@@ -203,7 +329,19 @@ export class Water {
   ): [number, number] {
     let o = 0;
     let k = 0;
-    [o, k] = buildWater(ctx, world, plane, height, this.viewDist, pl, this.data, 0, this.idx, 0);
+    [o, k] = buildWater(
+      world,
+      plane,
+      (x, z) => terrain.height(x, z),
+      terrain.gen,
+      this.viewDist,
+      pl,
+      this.cache,
+      this.data,
+      0,
+      this.idx,
+      0,
+    );
     if (!k) return [0, 0];
     const gl = this.gl;
     gl.depthMask(true);

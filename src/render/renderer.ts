@@ -320,7 +320,7 @@ export class Renderer implements MeshCtx {
       this,
       world,
       plane,
-      (x, z) => this.terrain.height(x, z),
+      this.terrain,
       pl,
       view,
       proj,

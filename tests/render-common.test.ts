@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   aBoxVisible,
+  boxInside,
   frustumPlanes,
   quadVisible,
   shadowFactor,
@@ -50,6 +51,22 @@ describe('aBoxVisible', () => {
 
   test('box straddling a plane is visible', () => {
     expect(aBoxVisible(pl, -1, -0.5, -2, 1, 0.5, -0.5)).toBe(true);
+  });
+});
+
+describe('boxInside', () => {
+  const pl = frustumPlanes(identity, ortho);
+
+  test('box fully inside the frustum is inside', () => {
+    expect(boxInside(pl, -1, -0.5, -2, 1, 0.5, -1.5)).toBe(true);
+  });
+
+  test('box straddling a plane is not fully inside', () => {
+    expect(boxInside(pl, -2.5, -0.5, -2, 0, 0.5, -1.5)).toBe(false);
+  });
+
+  test('box beyond a plane is not inside', () => {
+    expect(boxInside(pl, 10, -0.5, -2, 11, 0.5, -1.5)).toBe(false);
   });
 });
 
