@@ -276,7 +276,13 @@ EXTRA INSTRUCTIONS
     the aero force fns and rigid-body integrators) and re-exports
     STALL/AOACRIT/liftCoef for existing importers. A glider variant would
     reuse aero.ts + rigidbody.ts and swap the thrust term.
-[ ] 8.3 Unit tests for new aero model (tests/ dir exists).
+[x] 8.3 Unit tests for new aero model (tests/ dir exists).
+    DONE: tests/aero.test.ts covers core/aero.ts directly: liftCoef linear
+    slope to AOACRIT, cambered zero-lift offset symmetry, post-stall decay
+    with 0.3*clMax floor, flap lift gains; groundEffect linear ramp and
+    band edges; dragCoef parasitic floor, induced cl^2 scaling, gear/flap
+    additions, ground-effect induced-drag cut; lift/drag v^2 scaling,
+    +22% ground-effect lift, thrust curve peaking at v=0 and zero at VMO.
 [ ] 8.4 Save/load of flight state (position, fuel, damage) — stretch.
 [x] 8.5 Headless simulation split (core/sim.ts)
     DONE: Simulation owns plane/world/scoring/fuel/ground/fx/pattern and
