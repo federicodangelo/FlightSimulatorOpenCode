@@ -35,60 +35,60 @@ import { makeFireSprite, makePuffSprites } from './sprites.ts';
 import { Water } from './water.ts';
 
 export class Renderer implements MeshCtx {
-  cv: HTMLCanvasElement;
-  gl: WebGLRenderingContext | null;
-  hudCv: HTMLCanvasElement;
-  ctx: CanvasRenderingContext2D;
-  cam = new Camera();
-  ps = new ParticleSystem();
-  planeMesh: MeshTri[];
-  W = 0;
-  H = 0;
-  env = new Env();
-  wind: Vec2 = [0, 0];
-  terrain: TerrainField;
-  main!: MainProg;
-  sprProg!: SprProg;
-  spr!: SpritePass;
-  bufOpaque!: WebGLBuffer;
-  bufBlend!: WebGLBuffer;
-  bufIdx!: WebGLBuffer;
-  opaqueData!: Float32Array;
-  blendData!: Float32Array;
-  idxData!: Uint16Array;
-  texPuff!: WebGLTexture;
-  texFire!: WebGLTexture;
-  sky!: Sky;
-  water!: Water;
-  statVerts = 0;
-  statTris = 0;
-  statCalls = 0;
+  public cv: HTMLCanvasElement;
+  public gl: WebGLRenderingContext | null;
+  private hudCv: HTMLCanvasElement;
+  public ctx: CanvasRenderingContext2D;
+  public cam = new Camera();
+  private ps = new ParticleSystem();
+  private planeMesh: MeshTri[];
+  public W = 0;
+  public H = 0;
+  public env = new Env();
+  public wind: Vec2 = [0, 0];
+  public terrain: TerrainField;
+  private main!: MainProg;
+  private sprProg!: SprProg;
+  private spr!: SpritePass;
+  private bufOpaque!: WebGLBuffer;
+  private bufBlend!: WebGLBuffer;
+  private bufIdx!: WebGLBuffer;
+  private opaqueData!: Float32Array;
+  private blendData!: Float32Array;
+  private idxData!: Uint16Array;
+  private texPuff!: WebGLTexture;
+  private texFire!: WebGLTexture;
+  private sky!: Sky;
+  private water!: Water;
+  public statVerts = 0;
+  public statTris = 0;
+  public statCalls = 0;
 
-  get camPos(): Vec3 | null {
+  public get camPos(): Vec3 | null {
     return this.cam.pos;
   }
-  set camPos(v: Vec3 | null) {
+  public set camPos(v: Vec3 | null) {
     this.cam.pos = v;
   }
-  get viewMode(): ViewMode {
+  public get viewMode(): ViewMode {
     return this.cam.viewMode;
   }
-  set viewMode(v: ViewMode) {
+  public set viewMode(v: ViewMode) {
     this.cam.viewMode = v;
   }
-  get shake(): number {
+  public get shake(): number {
     return this.cam.shake;
   }
-  set shake(v: number) {
+  public set shake(v: number) {
     this.cam.shake = v;
   }
-  get F(): Vec3 {
+  public get F(): Vec3 {
     return this.cam.F;
   }
-  get R(): Vec3 {
+  public get R(): Vec3 {
     return this.cam.R;
   }
-  get U(): Vec3 {
+  public get U(): Vec3 {
     return this.cam.U;
   }
 
@@ -104,7 +104,7 @@ export class Renderer implements MeshCtx {
     window.addEventListener('resize', () => this.resize());
   }
 
-  initGL() {
+  private initGL() {
     const gl = this.gl!;
     this.main = makeMainProg(gl, VS_MAIN, FS_MAIN);
     this.sprProg = makeSprProg(gl, VS_SPR, FS_SPR);
@@ -124,7 +124,7 @@ export class Renderer implements MeshCtx {
     this.water = new Water(gl);
   }
 
-  resize() {
+  private resize() {
     this.W = window.innerWidth;
     this.H = window.innerHeight;
     this.cv.width = this.W;
@@ -134,7 +134,7 @@ export class Renderer implements MeshCtx {
     this.cam.resize(this.W, this.H);
   }
 
-  emit(
+  public emit(
     x: number,
     y: number,
     z: number,
@@ -148,41 +148,41 @@ export class Renderer implements MeshCtx {
     this.ps.emit(x, y, z, vx, vy, vz, life, r, kind);
   }
 
-  explode(x: number, y: number, z: number) {
+  public explode(x: number, y: number, z: number) {
     this.ps.explode(x, y, z);
     this.shake = 1;
   }
 
-  splash(x: number, y: number, z: number) {
+  public splash(x: number, y: number, z: number) {
     this.ps.splash(x, y, z);
     this.shake = 0.6;
   }
 
-  vapor(x: number, y: number, z: number) {
+  public vapor(x: number, y: number, z: number) {
     this.ps.vapor(x, y, z);
   }
 
-  clearParts() {
+  public clearParts() {
     this.ps.clear();
   }
 
-  project(p: Vec3): [number, number, number] | null {
+  public project(p: Vec3): [number, number, number] | null {
     return this.cam.project(p);
   }
 
-  fogT(d: number): number {
+  public fogT(d: number): number {
     return this.cam.fogT(d * this.env.visMul);
   }
 
-  buildView(): Float32Array {
+  public buildView(): Float32Array {
     return this.cam.buildView();
   }
 
-  buildProj(): Float32Array {
+  public buildProj(): Float32Array {
     return this.cam.buildProj();
   }
 
-  pushV(
+  public pushV(
     d: Float32Array,
     o: number,
     x: number,
@@ -204,7 +204,7 @@ export class Renderer implements MeshCtx {
     return o + 7;
   }
 
-  pushS(
+  public pushS(
     d: Float32Array,
     o: number,
     x: number,
@@ -224,7 +224,7 @@ export class Renderer implements MeshCtx {
     return o + 6;
   }
 
-  render(plane: Plane, world: World, time: number, dt: number) {
+  public render(plane: Plane, world: World, time: number, dt: number) {
     if (!this.gl) return;
     const cockpit = this.viewMode === 'cockpit';
     this.wind = world.weather.windVec();
@@ -340,7 +340,7 @@ export class Renderer implements MeshCtx {
     this.statCalls = calls;
   }
 
-  drawMain(
+  private drawMain(
     view: Float32Array,
     proj: Float32Array,
     buf: WebGLBuffer,

@@ -12,7 +12,7 @@ export interface TouchState {
 }
 
 export class TouchInput {
-  state: TouchState = {
+  public state: TouchState = {
     active: false,
     stickOn: false,
     stickX: 0,
@@ -27,7 +27,7 @@ export class TouchInput {
   private ox = 0;
   private oy = 0;
 
-  attach(cv: HTMLCanvasElement, capture: () => boolean): void {
+  public attach(cv: HTMLCanvasElement, capture: () => boolean): void {
     cv.style.touchAction = 'none';
     const h = (e: TouchEvent) => {
       if (capture()) e.preventDefault();
@@ -39,7 +39,7 @@ export class TouchInput {
     cv.addEventListener('touchcancel', h, { passive: false });
   }
 
-  reset(): void {
+  public reset(): void {
     this.stickId = -1;
     this.thrId = -1;
     const s = this.state;

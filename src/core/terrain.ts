@@ -39,17 +39,17 @@ export function waterShallow(): Vec3 {
 }
 
 export abstract class TerrainField {
-  airports: Airport[] = [];
+  public airports: Airport[] = [];
 
-  abstract heightRaw(x: number, z: number): number;
-  abstract height(x: number, z: number): number;
-  abstract reseed(rand?: () => number): void;
-  abstract treeSeed(): number;
+  public abstract heightRaw(x: number, z: number): number;
+  public abstract height(x: number, z: number): number;
+  public abstract reseed(rand?: () => number): void;
+  public abstract treeSeed(): number;
 }
 
 export class TerrainFieldFbm extends TerrainField {
-  seed: number;
-  hscale: number;
+  private seed: number;
+  private hscale: number;
 
   constructor(rand: () => number = Math.random) {
     super();
@@ -58,17 +58,17 @@ export class TerrainFieldFbm extends TerrainField {
     this.airports = placeAirports((x, z) => this.heightRaw(x, z), rand);
   }
 
-  reseed(rand: () => number = Math.random): void {
+  public reseed(rand: () => number = Math.random): void {
     this.seed = (rand() * 0x7fffffff) | 0;
     this.hscale = 0.9 + rand() * 0.3;
     this.airports = placeAirports((x, z) => this.heightRaw(x, z), rand);
   }
 
-  treeSeed(): number {
+  public treeSeed(): number {
     return this.seed;
   }
 
-  heightRaw(x: number, z: number): number {
+  public heightRaw(x: number, z: number): number {
     const s = 0.00055;
     const wx = x * s + 13.7,
       wz = z * s + 7.3;
@@ -83,7 +83,7 @@ export class TerrainFieldFbm extends TerrainField {
     return (cont * 260 + ridge * (120 + mtn * 880) + detail * 24 * (0.4 + mtn) - 130) * this.hscale;
   }
 
-  height(x: number, z: number): number {
+  public height(x: number, z: number): number {
     return flattenHeight(this.airports, x, z, this.heightRaw(x, z));
   }
 }

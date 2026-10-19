@@ -6,10 +6,10 @@ export interface FxEmitters {
 }
 
 export class FlightFx {
-  vaporAcc = 0;
-  trailAcc = 0;
+  private vaporAcc = 0;
+  private trailAcc = 0;
 
-  update(dt: number, plane: Plane, humidity: number): FxEmitters {
+  public update(dt: number, plane: Plane, humidity: number): FxEmitters {
     let wings = false,
       tail = false;
     if ((Math.abs(Math.sin(plane.roll)) > 0.5 && plane.v > 55) || plane.isStalled()) {

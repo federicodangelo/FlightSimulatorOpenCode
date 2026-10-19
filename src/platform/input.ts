@@ -2,9 +2,9 @@ import { type GamepadType, gamepadType, mapGamepad, normalizeButtons } from '../
 import type { InputState } from '../core/types.ts';
 
 export class KeyInput {
-  keys: Record<string, boolean> = {};
+  public keys: Record<string, boolean> = {};
 
-  attach(press: (key: string, e: KeyboardEvent) => void): void {
+  public attach(press: (key: string, e: KeyboardEvent) => void): void {
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
       this.keys[k] = true;
@@ -30,7 +30,7 @@ export interface GamepadFrame {
 export class GamepadInput {
   private prev: number[] = [];
 
-  poll(invertY: boolean): GamepadFrame {
+  public poll(invertY: boolean): GamepadFrame {
     const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : [];
     const gp = pads.find((p) => p != null);
     if (!gp) {

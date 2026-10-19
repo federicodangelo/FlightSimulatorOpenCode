@@ -57,16 +57,16 @@ const TODS: Palette[] = [
 ];
 
 export class Env {
-  L: Vec3;
-  AMB: number;
-  FOG: Vec3;
-  SKY1: Vec3;
-  SKY2: Vec3;
-  SKY3: Vec3;
-  SKY4: Vec3;
-  SUNT: Vec3;
-  TINT: Vec3;
-  visMul = 1;
+  public L: Vec3;
+  public AMB: number;
+  public FOG: Vec3;
+  public SKY1: Vec3;
+  public SKY2: Vec3;
+  public SKY3: Vec3;
+  public SKY4: Vec3;
+  public SUNT: Vec3;
+  public TINT: Vec3;
+  public visMul = 1;
 
   constructor(tod = 0) {
     const d = TODS[tod] ?? TODS[0];
@@ -81,7 +81,7 @@ export class Env {
     this.TINT = d.TINT;
   }
 
-  setTod(t: number): void {
+  public setTod(t: number): void {
     const d = TODS[t] ?? TODS[0];
     this.L = norm(d.L);
     this.AMB = d.AMB;
@@ -94,7 +94,7 @@ export class Env {
     this.TINT = d.TINT;
   }
 
-  setVis(v: number): void {
+  public setVis(v: number): void {
     this.visMul = VIS_MUL[v] ?? 1;
   }
 }

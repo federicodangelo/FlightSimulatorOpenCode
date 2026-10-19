@@ -29,36 +29,36 @@ const FIXED_DT = 1 / 60;
 const MAX_STEPS = 5;
 
 export class Game {
-  terrain = new TerrainFieldFbm();
-  sim: Simulation;
-  renderer: Renderer;
-  audio: Audio;
-  input = new KeyInput();
-  gamepad = new GamepadInput();
-  gpState: InputState | null = null;
-  gpActive = false;
-  gpType: GamepadType = 'generic';
-  touch = new TouchInput();
-  keymap: KeyMap = defaultKeymap();
-  bindsOpen = false;
-  bindAction: KeyAction | null = null;
-  state: GameState = 'menu';
-  demoMode: Mode = 'rings';
-  demoIdx = 0;
-  compassRotate = true;
-  time = 0;
-  units: 'm' | 'ft' = 'm';
-  invertY = true;
-  settingsOpen = false;
-  showStats = false;
-  tod = 0;
-  vis = 0;
-  fps = 60;
-  lastT = 0;
+  public terrain = new TerrainFieldFbm();
+  public sim: Simulation;
+  public renderer: Renderer;
+  public audio: Audio;
+  public input = new KeyInput();
+  private gamepad = new GamepadInput();
+  public gpState: InputState | null = null;
+  public gpActive = false;
+  public gpType: GamepadType = 'generic';
+  public touch = new TouchInput();
+  public keymap: KeyMap = defaultKeymap();
+  public bindsOpen = false;
+  public bindAction: KeyAction | null = null;
+  public state: GameState = 'menu';
+  public demoMode: Mode = 'rings';
+  private demoIdx = 0;
+  public compassRotate = true;
+  private time = 0;
+  public units: 'm' | 'ft' = 'm';
+  public invertY = true;
+  public settingsOpen = false;
+  public showStats = false;
+  public tod = 0;
+  public vis = 0;
+  public fps = 60;
+  private lastT = 0;
   private acc = 0;
   private prevPose: PoseSample | null = null;
   private authPose: PoseSample | null = null;
-  ui: UI;
+  public ui: UI;
 
   constructor() {
     this.sim = new Simulation(this.terrain);
@@ -114,89 +114,89 @@ export class Game {
     requestAnimationFrame((t) => this.loop(t));
   }
 
-  get plane() {
+  public get plane() {
     return this.sim.plane;
   }
-  get world() {
+  public get world() {
     return this.sim.world;
   }
-  get scoring() {
+  public get scoring() {
     return this.sim.scoring;
   }
-  get fuel() {
+  public get fuel() {
     return this.sim.fuel;
   }
-  get ground() {
+  public get ground() {
     return this.sim.ground;
   }
-  get pattern() {
+  public get pattern() {
     return this.sim.pattern;
   }
-  get mode() {
+  public get mode() {
     return this.sim.mode;
   }
-  get clock() {
+  public get clock() {
     return this.sim.clock;
   }
-  get ringDl() {
+  public get ringDl() {
     return this.sim.ringDl;
   }
-  get xcLeg() {
+  public get xcLeg() {
     return this.sim.xcLeg;
   }
-  get crashed() {
+  public get crashed() {
     return this.sim.crashed;
   }
-  get over() {
+  public get over() {
     return this.sim.over;
   }
-  get landed() {
+  public get landed() {
     return this.sim.landed;
   }
-  get lastLanding() {
+  public get lastLanding() {
     return this.sim.lastLanding;
   }
-  get landTimer() {
+  public get landTimer() {
     return this.sim.landTimer;
   }
-  get landings() {
+  public get landings() {
     return this.sim.landings;
   }
-  get directTo() {
+  public get directTo() {
     return this.sim.directTo;
   }
-  get nav() {
+  public get nav() {
     return this.sim.nav;
   }
-  get vsi() {
+  public get vsi() {
     return this.sim.vsi;
   }
-  get helpTimer() {
+  public get helpTimer() {
     return this.sim.helpTimer;
   }
-  get fuelOn() {
+  public get fuelOn() {
     return this.sim.fuelOn;
   }
-  get turbulence() {
+  public get turbulence() {
     return this.sim.turbulence;
   }
-  get ringClock() {
+  public get ringClock() {
     return this.sim.ringClock;
   }
-  get score(): number {
+  public get score(): number {
     return this.sim.scoring.score;
   }
-  get combo(): number {
+  public get combo(): number {
     return this.sim.scoring.combo;
   }
-  get best(): number {
+  public get best(): number {
     return this.sim.scoring.best;
   }
-  get newBest(): boolean {
+  public get newBest(): boolean {
     return this.sim.scoring.newBest;
   }
 
-  loadBest(m: Mode): number {
+  public loadBest(m: Mode): number {
     try {
       const v = parseInt(localStorage.getItem(`skydrift_best_${m}`) || '0', 10) || 0;
       if (m === 'rings' && !v) {
@@ -216,7 +216,7 @@ export class Game {
     }
   }
 
-  saveBest(m: Mode): void {
+  private saveBest(m: Mode): void {
     try {
       localStorage.setItem(`skydrift_best_${m}`, String(this.sim.scoring.best));
     } catch {
@@ -224,7 +224,7 @@ export class Game {
     }
   }
 
-  loadSettings() {
+  private loadSettings() {
     try {
       const s = JSON.parse(localStorage.getItem('skydrift_settings') || 'null') as {
         turbulence?: boolean;
@@ -263,7 +263,7 @@ export class Game {
     this.renderer.env.setVis(this.vis);
   }
 
-  saveKeymap(): void {
+  private saveKeymap(): void {
     try {
       localStorage.setItem('skydrift_keymap', serializeKeymap(this.keymap));
     } catch {
@@ -271,24 +271,24 @@ export class Game {
     }
   }
 
-  openBinds(): void {
+  public openBinds(): void {
     this.bindsOpen = true;
     this.bindAction = null;
     this.ui.navFocus = -1;
   }
 
-  closeBinds(): void {
+  public closeBinds(): void {
     this.bindsOpen = false;
     this.bindAction = null;
     this.ui.navFocus = -1;
   }
 
-  resetKeymap(): void {
+  public resetKeymap(): void {
     this.keymap = defaultKeymap();
     this.saveKeymap();
   }
 
-  saveSettings() {
+  private saveSettings() {
     try {
       localStorage.setItem(
         'skydrift_settings',
@@ -311,75 +311,75 @@ export class Game {
     }
   }
 
-  toggleTurbulence() {
+  public toggleTurbulence() {
     this.sim.turbulence = !this.sim.turbulence;
     this.saveSettings();
   }
 
-  toggleUnits() {
+  public toggleUnits() {
     this.units = this.units === 'm' ? 'ft' : 'm';
     this.saveSettings();
   }
 
-  toggleInvertY() {
+  public toggleInvertY() {
     this.invertY = !this.invertY;
     this.saveSettings();
   }
 
-  toggleMute() {
+  public toggleMute() {
     this.audio.setMuted(!this.audio.muted);
     this.saveSettings();
   }
 
-  toggleStats() {
+  public toggleStats() {
     this.showStats = !this.showStats;
     this.saveSettings();
   }
 
-  cycleTod() {
+  public cycleTod() {
     this.tod = (this.tod + 1) % 3;
     this.renderer.env.setTod(this.tod);
     this.saveSettings();
   }
 
-  cycleVis() {
+  public cycleVis() {
     this.vis = (this.vis + 1) % 3;
     this.renderer.env.setVis(this.vis);
     this.saveSettings();
   }
 
-  toggleFuel() {
+  public toggleFuel() {
     this.sim.fuelOn = !this.sim.fuelOn;
     this.saveSettings();
   }
 
-  cycleRingClock() {
+  public cycleRingClock() {
     this.sim.ringClock = this.sim.ringClock === 120 ? 60 : 120;
     this.saveSettings();
   }
 
-  toggleCompass() {
+  public toggleCompass() {
     this.compassRotate = !this.compassRotate;
     this.saveSettings();
   }
 
-  setMode(m: Mode) {
+  public setMode(m: Mode) {
     this.sim.mode = m;
     this.saveSettings();
   }
 
-  openSettings() {
+  public openSettings() {
     this.settingsOpen = true;
     this.ui.modeOpen = false;
     this.ui.navFocus = -1;
   }
 
-  closeSettings() {
+  public closeSettings() {
     this.settingsOpen = false;
     this.ui.navFocus = -1;
   }
 
-  startFlight() {
+  public startFlight() {
     this.sim.start(this.mode);
     this.sim.scoring.best = this.loadBest(this.mode);
     this.state = 'playing';
@@ -397,11 +397,11 @@ export class Game {
     this.audio.setMusic(true);
   }
 
-  restart() {
+  public restart() {
     this.startFlight();
   }
 
-  startDemo() {
+  public startDemo() {
     this.demoIdx = (this.demoIdx + 1) % DEMO_MODES.length;
     this.demoMode = DEMO_MODES[this.demoIdx];
     this.sim.startDemo();
@@ -415,7 +415,7 @@ export class Game {
     this.audio.setMusic(true);
   }
 
-  togglePause() {
+  public togglePause() {
     if (this.state === 'playing' && !this.crashed) {
       this.state = 'paused';
       this.ui.navFocus = -1;
@@ -428,13 +428,13 @@ export class Game {
     }
   }
 
-  resume() {
+  public resume() {
     this.state = 'playing';
     this.ui.navFocus = -1;
     this.audio.setMusic(true);
   }
 
-  toMenu() {
+  public toMenu() {
     this.state = 'menu';
     this.ui.navFocus = -1;
     this.sim.toMenu();
@@ -453,7 +453,7 @@ export class Game {
     this.ui.modeOpen = false;
   }
 
-  toggleView(): void {
+  public toggleView(): void {
     if (this.state !== 'playing') return;
     this.renderer.viewMode = this.renderer.viewMode === 'chase' ? 'cockpit' : 'chase';
     this.renderer.camPos = null;
@@ -463,7 +463,7 @@ export class Game {
     }
   }
 
-  gamepadButton(b: number): void {
+  private gamepadButton(b: number): void {
     const menu =
       this.state === 'menu' ||
       this.state === 'paused' ||
@@ -501,7 +501,7 @@ export class Game {
     else if (b === 9) this.togglePause();
   }
 
-  readInput(): InputState {
+  private readInput(): InputState {
     const inp = mapKeys(this.input.keys, this.invertY, this.keymap);
     const gp = this.gpState;
     if (gp) {
@@ -524,7 +524,7 @@ export class Game {
     return inp;
   }
 
-  handleEvent(e: SimEvent): void {
+  private handleEvent(e: SimEvent): void {
     switch (e.type) {
       case 'ring':
       case 'checkpoint':
@@ -600,7 +600,7 @@ export class Game {
     this.authPose = null;
   }
 
-  loop(t: number) {
+  private loop(t: number) {
     let dt = (t - this.lastT) / 1000;
     this.lastT = t;
     if (dt > 0.05) dt = 0.05;

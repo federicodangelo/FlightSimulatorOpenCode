@@ -22,17 +22,17 @@ export const BLOWOVER = 85;
 export const ARRIVE_H = 5;
 
 export class GroundHandling {
-  phase: Phase = 'airborne';
-  strut = 0;
-  airMax = Number.POSITIVE_INFINITY;
+  public phase: Phase = 'airborne';
+  public strut = 0;
+  private airMax = Number.POSITIVE_INFINITY;
 
-  reset(): void {
+  public reset(): void {
     this.phase = 'airborne';
     this.strut = 0;
     this.airMax = Number.POSITIVE_INFINITY;
   }
 
-  update(plane: Plane, dt: number, airports: Airport[]): GroundEvent | null {
+  public update(plane: Plane, dt: number, airports: Airport[]): GroundEvent | null {
     if (this.phase === 'crashed') return null;
     const gh = plane.groundHeight();
     if (this.phase === 'airborne') {

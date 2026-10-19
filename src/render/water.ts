@@ -173,7 +173,7 @@ export class Water {
     this.idx = new Uint16Array(20000);
   }
 
-  draw(
+  public draw(
     ctx: MeshCtx,
     world: World,
     plane: Plane,

@@ -14,34 +14,34 @@ function rotAxis(a: Vec3, k: Vec3, ang: number): Vec3 {
 }
 
 export class Camera {
-  pos: Vec3 | null = null;
-  F: Vec3 = [0, 0, 1];
-  R: Vec3 = [1, 0, 0];
-  U: Vec3 = [0, 1, 0];
-  focal = 0;
-  w = 0;
-  h = 0;
-  cx = 0;
-  cy = 0;
-  sx = 0;
-  sy = 0;
-  shake = 0;
-  viewMode: ViewMode = 'chase';
-  panYaw = 0;
-  panPitch = 0;
-  panTYaw = 0;
-  panTPitch = 0;
+  public pos: Vec3 | null = null;
+  public F: Vec3 = [0, 0, 1];
+  public R: Vec3 = [1, 0, 0];
+  public U: Vec3 = [0, 1, 0];
+  public focal = 0;
+  private w = 0;
+  private h = 0;
+  private cx = 0;
+  private cy = 0;
+  public sx = 0;
+  public sy = 0;
+  public shake = 0;
+  public viewMode: ViewMode = 'chase';
+  public panYaw = 0;
+  public panPitch = 0;
+  public panTYaw = 0;
+  public panTPitch = 0;
 
-  addPan(dyaw: number, dpitch: number): void {
+  public addPan(dyaw: number, dpitch: number): void {
     this.panTYaw = clamp(this.panTYaw + dyaw, -0.7, 0.7);
     this.panTPitch = clamp(this.panTPitch + dpitch, -0.4, 0.4);
   }
 
-  resetPan(): void {
+  public resetPan(): void {
     this.panYaw = this.panPitch = this.panTYaw = this.panTPitch = 0;
   }
 
-  updatePan(dt: number): void {
+  public updatePan(dt: number): void {
     const k = 1 - Math.exp(-1.5 * dt);
     this.panTYaw -= this.panTYaw * k;
     this.panTPitch -= this.panTPitch * k;
@@ -50,14 +50,14 @@ export class Camera {
     this.panPitch += (this.panTPitch - this.panPitch) * s;
   }
 
-  resize(w: number, h: number): void {
+  public resize(w: number, h: number): void {
     this.w = w;
     this.h = h;
     this.cx = w / 2;
     this.cy = h / 2;
   }
 
-  follow(plane: Plane, dt: number): void {
+  public follow(plane: Plane, dt: number): void {
     this.updatePan(dt);
     this.F = plane.F;
     this.R = plane.R;
@@ -93,7 +93,7 @@ export class Camera {
     }
   }
 
-  updateShake(dt: number): void {
+  public updateShake(dt: number): void {
     this.sx = 0;
     this.sy = 0;
     if (this.shake > 0) {
@@ -103,7 +103,7 @@ export class Camera {
     }
   }
 
-  project(p: Vec3): [number, number, number] | null {
+  public project(p: Vec3): [number, number, number] | null {
     const cam = this.pos;
     if (!cam) return null;
     const dx = p[0] - cam[0],
@@ -117,12 +117,12 @@ export class Camera {
     return [this.cx + this.sx + xc * s, this.cy + this.sy - yc * s, zc];
   }
 
-  fogT(d: number): number {
+  public fogT(d: number): number {
     const t = (d - 1800) / 6500;
     return t < 0 ? 0 : t > 0.92 ? 0.92 : t;
   }
 
-  buildView(): Float32Array {
+  public buildView(): Float32Array {
     const c = this.pos!;
     const R = this.R,
       U = this.U,
@@ -147,7 +147,7 @@ export class Camera {
     ]);
   }
 
-  buildProj(): Float32Array {
+  public buildProj(): Float32Array {
     const f = (2 * this.focal) / this.h,
       a = this.w / this.h,
       zn = 2,

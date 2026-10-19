@@ -7,10 +7,10 @@ import type { Flock, Ring, WeatherCell } from './types.ts';
 import { Weather } from './weather.ts';
 
 export class World {
-  weather: Weather;
-  spawner: RingSpawner;
-  rings: Ring[] = [];
-  ringsEnabled: boolean;
+  public weather: Weather;
+  public spawner: RingSpawner;
+  public rings: Ring[] = [];
+  public ringsEnabled: boolean;
 
   constructor(
     plane: Plane,
@@ -44,18 +44,18 @@ export class World {
     }
   }
 
-  get flocks(): Flock[] {
+  public get flocks(): Flock[] {
     return this.weather.flocks;
   }
 
-  get cells(): ReadonlyMap<number, WeatherCell> {
+  public get cells(): ReadonlyMap<number, WeatherCell> {
     return this.weather.cells;
   }
-  get t(): number {
+  public get t(): number {
     return this.weather.t;
   }
 
-  update(dt: number, plane: Plane): number {
+  public update(dt: number, plane: Plane): number {
     this.weather.update(dt, plane);
     if (!this.ringsEnabled) return 0;
     let pts = 0;

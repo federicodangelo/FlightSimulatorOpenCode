@@ -3,19 +3,19 @@ import type { Plane } from './plane.ts';
 import type { Cloud, CloudPuff, Flock, RainDrop, Vec2, WeatherCell } from './types.ts';
 
 export class Weather {
-  static CELL = 1024;
-  height: (x: number, z: number) => number;
-  rand: () => number;
-  rainDrops: RainDrop[] = [];
-  stormDrops: RainDrop[] = [];
-  flocks: Flock[] = [];
-  cells: Map<number, WeatherCell> = new Map();
-  fieldEnabled = true;
-  fieldSeed: number;
-  windDir = 0;
-  windBase = 0;
-  windSpd = 0;
-  t = 0;
+  public static CELL = 1024;
+  private height: (x: number, z: number) => number;
+  private rand: () => number;
+  public rainDrops: RainDrop[] = [];
+  public stormDrops: RainDrop[] = [];
+  public flocks: Flock[] = [];
+  public cells: Map<number, WeatherCell> = new Map();
+  public fieldEnabled = true;
+  public fieldSeed: number;
+  public windDir = 0;
+  public windBase = 0;
+  public windSpd = 0;
+  public t = 0;
   private evalTick = 0;
 
   constructor(height: (x: number, z: number) => number, rand: () => number = Math.random) {
@@ -41,7 +41,7 @@ export class Weather {
     }
   }
 
-  seed(x: number, z: number): void {
+  public seed(x: number, z: number): void {
     this.updateCells(x, z, 0);
   }
 
@@ -67,7 +67,7 @@ export class Weather {
     return { x, y, z, puffs };
   }
 
-  windVec(): Vec2 {
+  public windVec(): Vec2 {
     return [Math.sin(this.windDir) * this.windSpd, Math.cos(this.windDir) * this.windSpd];
   }
 
@@ -84,7 +84,7 @@ export class Weather {
     return tmp[sel];
   }
 
-  fieldAt(x: number, z: number, sel: 'cloud' | 'rain' | 'storm' | 'fog' | 'turb'): number {
+  public fieldAt(x: number, z: number, sel: 'cloud' | 'rain' | 'storm' | 'fog' | 'turb'): number {
     const gx = Math.floor(x / Weather.CELL);
     const gz = Math.floor(z / Weather.CELL);
     const fx = x / Weather.CELL - gx;
@@ -96,11 +96,11 @@ export class Weather {
     return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
   }
 
-  turbAt(x: number, z: number): number {
+  public turbAt(x: number, z: number): number {
     return this.fieldAt(x, z, 'turb');
   }
 
-  humidity(x: number, z: number, y: number): number {
+  public humidity(x: number, z: number, y: number): number {
     const rainB = this.fieldAt(x, z, 'rain');
     const cloudB = this.fieldAt(x, z, 'cloud');
     let h = 0.15 + 0.85 * Math.min(1, rainB * 0.85 + cloudB * 0.4);
@@ -108,7 +108,7 @@ export class Weather {
     return Math.min(1, Math.max(0, h));
   }
 
-  static cellKey(x: number, z: number): number {
+  public static cellKey(x: number, z: number): number {
     return Math.floor(x / Weather.CELL) * 8192 + Math.floor(z / Weather.CELL);
   }
 
@@ -287,7 +287,7 @@ export class Weather {
     };
   }
 
-  update(dt: number, plane: Plane): void {
+  public update(dt: number, plane: Plane): void {
     this.t += dt;
     if (this.fieldEnabled) {
       const bwx = Math.sin(this.windBase) * this.windSpd;

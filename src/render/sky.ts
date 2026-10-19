@@ -87,7 +87,7 @@ export class Sky {
     );
   }
 
-  draw(W: number, H: number, sun: [number, number] | null, env: Env): void {
+  public draw(W: number, H: number, sun: [number, number] | null, env: Env): void {
     const gl = this.gl;
     gl.useProgram(this.prog);
     gl.uniform2f(this.uSize, W, H);

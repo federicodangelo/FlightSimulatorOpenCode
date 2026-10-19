@@ -31,47 +31,47 @@ const QMAX = 2.2;
 const RMAX = 0.7;
 
 export class Plane {
-  x = 0;
-  y = 0;
-  z = 0;
-  vx = 0;
-  vy = 0;
-  vz = 0;
-  v = 0;
-  alpha = 0;
-  beta = 0;
-  gLoad = 1;
-  peakG = 1;
-  fuelFrac = 1;
-  yaw = 0;
-  pitch = 0;
-  roll = 0;
-  throttle = 0;
-  propAngle = 0;
-  elev = 0;
-  ail = 0;
-  rud = 0;
-  flap = 0;
-  gear = 1;
-  gearCmd = 1;
-  flapDetent = 0;
-  trim = TRIM0;
-  wind: Vec3 = [0, 0, 0];
-  F: Vec3 = [0, 0, 1];
-  R: Vec3 = [1, 0, 0];
-  U: Vec3 = [0, 1, 0];
-  height: (x: number, z: number) => number;
+  public x = 0;
+  public y = 0;
+  public z = 0;
+  public vx = 0;
+  public vy = 0;
+  public vz = 0;
+  public v = 0;
+  public alpha = 0;
+  public beta = 0;
+  public gLoad = 1;
+  public peakG = 1;
+  public fuelFrac = 1;
+  public yaw = 0;
+  public pitch = 0;
+  public roll = 0;
+  public throttle = 0;
+  public propAngle = 0;
+  public elev = 0;
+  public ail = 0;
+  public rud = 0;
+  public flap = 0;
+  public gear = 1;
+  public gearCmd = 1;
+  public flapDetent = 0;
+  public trim = TRIM0;
+  public wind: Vec3 = [0, 0, 0];
+  public F: Vec3 = [0, 0, 1];
+  public R: Vec3 = [1, 0, 0];
+  public U: Vec3 = [0, 1, 0];
+  public height: (x: number, z: number) => number;
   private alphaPrev = 0;
-  pB = 0;
-  qB = 0;
-  rB = 0;
+  public pB = 0;
+  public qB = 0;
+  public rB = 0;
 
   constructor(height: (x: number, z: number) => number) {
     this.height = height;
     this.reset();
   }
 
-  reset() {
+  public reset() {
     const h = Math.max(this.height(0, 0), 0);
     this.x = 0;
     this.y = h + 500;
@@ -104,7 +104,7 @@ export class Plane {
     this.alphaPrev = TRIM0;
   }
 
-  place(x: number, y: number, z: number, yaw: number, v: number, throttle: number): void {
+  public place(x: number, y: number, z: number, yaw: number, v: number, throttle: number): void {
     this.x = x;
     this.y = y;
     this.z = z;
@@ -133,14 +133,14 @@ export class Plane {
     this.alphaPrev = TRIM0;
   }
 
-  axes() {
+  public axes() {
     alignAxes(this);
     this.pitch = Math.asin(clamp(this.F[1], -1, 1));
     this.roll = Math.atan2(-this.R[1], this.U[1]);
     this.yaw = Math.atan2(this.F[0], this.F[2]);
   }
 
-  update(dt: number, input: InputState) {
+  public update(dt: number, input: InputState) {
     if (input.throttleHold != null) {
       this.throttle += (input.throttleHold - this.throttle) * Math.min(1, 2 * dt);
     } else {
@@ -254,11 +254,11 @@ export class Plane {
     integratePosition(this, dt);
   }
 
-  isStalled() {
+  public isStalled() {
     return this.alpha > AOACRIT * 0.95;
   }
 
-  groundHeight() {
+  public groundHeight() {
     return Math.max(this.height(this.x, this.z), 0);
   }
 }

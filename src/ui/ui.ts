@@ -139,14 +139,14 @@ export function rr(
 }
 
 export class UI {
-  mx = -1;
-  my = -1;
-  hoverAny = false;
-  modeOpen = false;
-  modal = false;
-  navActive = false;
-  navFocus = -1;
-  navRects: { x: number; y: number; w: number; h: number }[] = [];
+  public mx = -1;
+  public my = -1;
+  public hoverAny = false;
+  public modeOpen = false;
+  public modal = false;
+  public navActive = false;
+  public navFocus = -1;
+  public navRects: { x: number; y: number; w: number; h: number }[] = [];
   private clicked = false;
 
   constructor() {
@@ -172,27 +172,27 @@ export class UI {
     );
   }
 
-  takeClick(): boolean {
+  public takeClick(): boolean {
     if (!this.clicked) return false;
     this.clicked = false;
     return true;
   }
 
-  clickAt(x: number, y: number): void {
+  public clickAt(x: number, y: number): void {
     this.mx = x;
     this.my = y;
     this.clicked = true;
   }
 
-  peekClick(): boolean {
+  public peekClick(): boolean {
     return this.clicked;
   }
 
-  clearClick(): void {
+  public clearClick(): void {
     this.clicked = false;
   }
 
-  endFrame(): void {
+  public endFrame(): void {
     document.body.style.cursor = this.hoverAny ? 'pointer' : 'default';
     this.hoverAny = false;
     this.modal = false;

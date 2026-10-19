@@ -83,13 +83,13 @@ export function gradeLanding(t: Touchdown): LandingResult {
 }
 
 export class PatternTracker {
-  leg = 0;
+  public leg = 0;
 
-  reset(): void {
+  public reset(): void {
     this.leg = 0;
   }
 
-  update(a: Airport, x: number, z: number, yaw: number): number {
+  public update(a: Airport, x: number, z: number, yaw: number): number {
     const [along, lat] = rwyLocal(a, x, z);
     const d = Math.atan2(Math.sin(yaw - a.hdg), Math.cos(yaw - a.hdg));
     const al = Math.abs(lat);

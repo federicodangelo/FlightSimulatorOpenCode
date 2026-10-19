@@ -1,9 +1,9 @@
 import type { Particle, Vec2 } from '../core/types.ts';
 
 export class ParticleSystem {
-  parts: Particle[] = [];
+  public parts: Particle[] = [];
 
-  emit(
+  public emit(
     x: number,
     y: number,
     z: number,
@@ -17,7 +17,7 @@ export class ParticleSystem {
     this.parts.push({ x, y, z, vx, vy, vz, life, max: life, r, kind });
   }
 
-  explode(x: number, y: number, z: number): void {
+  public explode(x: number, y: number, z: number): void {
     for (let i = 0; i < 34; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 20 + Math.random() * 70;
@@ -36,7 +36,7 @@ export class ParticleSystem {
     }
   }
 
-  splash(x: number, y: number, z: number): void {
+  public splash(x: number, y: number, z: number): void {
     for (let i = 0; i < 26; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 14 + Math.random() * 46;
@@ -68,7 +68,7 @@ export class ParticleSystem {
     }
   }
 
-  vapor(x: number, y: number, z: number): void {
+  public vapor(x: number, y: number, z: number): void {
     this.emit(
       x,
       y,
@@ -82,7 +82,7 @@ export class ParticleSystem {
     );
   }
 
-  update(dt: number, wind?: Vec2): void {
+  public update(dt: number, wind?: Vec2): void {
     const wx = wind ? wind[0] : 0;
     const wz = wind ? wind[1] : 0;
     for (let i = this.parts.length - 1; i >= 0; i--) {
@@ -104,7 +104,7 @@ export class ParticleSystem {
     if (this.parts.length > 400) this.parts.splice(0, this.parts.length - 400);
   }
 
-  clear(): void {
+  public clear(): void {
     this.parts.length = 0;
   }
 }

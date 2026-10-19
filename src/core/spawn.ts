@@ -2,7 +2,7 @@ import type { Plane } from './plane.ts';
 import type { Ring } from './types.ts';
 
 export class RingSpawner {
-  height: (x: number, z: number) => number;
+  private height: (x: number, z: number) => number;
   private avoid: ((x: number, z: number) => boolean) | null;
   private chainLeft = 0;
   private chainA = 0;
@@ -27,7 +27,7 @@ export class RingSpawner {
     r.flash = 0;
   }
 
-  spawn(r: Ring, plane: Plane) {
+  public spawn(r: Ring, plane: Plane) {
     if (this.chainLeft > 0) {
       this.chainLeft--;
       this.chainA += (Math.random() - 0.5) * 0.35;

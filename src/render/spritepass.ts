@@ -2,7 +2,7 @@ import type { Env } from './env.ts';
 import type { SprProg } from './gl.ts';
 
 export class SpritePass {
-  data: Float32Array;
+  public data: Float32Array;
   private gl: WebGLRenderingContext;
   private prog: SprProg;
   private buf: WebGLBuffer;
@@ -14,14 +14,14 @@ export class SpritePass {
     this.data = new Float32Array(6000 * 6);
   }
 
-  disableAttribs(): void {
+  public disableAttribs(): void {
     const gl = this.gl;
     gl.disableVertexAttribArray(this.prog.aPos);
     gl.disableVertexAttribArray(this.prog.aUV);
     gl.disableVertexAttribArray(this.prog.aA);
   }
 
-  draw(
+  public draw(
     view: Float32Array,
     proj: Float32Array,
     env: Env,

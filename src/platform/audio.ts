@@ -1,22 +1,22 @@
 export class Audio {
-  ready = false;
-  muted = false;
-  musicTimer: ReturnType<typeof setInterval> | null = null;
-  nextChord = 0;
-  chordIdx = 0;
-  ac!: AudioContext;
-  master!: GainNode;
-  engineGain!: GainNode;
-  engineFilter!: BiquadFilterNode;
-  osc1!: OscillatorNode;
-  osc2!: OscillatorNode;
-  noiseBuf!: AudioBuffer;
-  windSrc!: AudioBufferSourceNode;
-  windFilter!: BiquadFilterNode;
-  windGain!: GainNode;
-  musicGain!: GainNode;
+  private ready = false;
+  public muted = false;
+  private musicTimer: ReturnType<typeof setInterval> | null = null;
+  private nextChord = 0;
+  private chordIdx = 0;
+  private ac!: AudioContext;
+  private master!: GainNode;
+  private engineGain!: GainNode;
+  private engineFilter!: BiquadFilterNode;
+  private osc1!: OscillatorNode;
+  private osc2!: OscillatorNode;
+  private noiseBuf!: AudioBuffer;
+  private windSrc!: AudioBufferSourceNode;
+  private windFilter!: BiquadFilterNode;
+  private windGain!: GainNode;
+  private musicGain!: GainNode;
 
-  init() {
+  public init() {
     if (this.ready) return;
     const AC =
       window.AudioContext ||
@@ -73,7 +73,7 @@ export class Audio {
     this.setMusic(true);
   }
 
-  setMusic(on: boolean) {
+  public setMusic(on: boolean) {
     if (!this.ready) return;
     this.musicGain.gain.setTargetAtTime(on ? 0.11 : 0, this.ac.currentTime, 0.3);
     if (this.musicTimer) {
@@ -86,7 +86,7 @@ export class Audio {
     }
   }
 
-  scheduleMusic() {
+  private scheduleMusic() {
     if (!this.ready) return;
     const roots = [110, 87.31, 130.81, 98.0];
     while (this.nextChord < this.ac.currentTime + 2) {
@@ -112,12 +112,12 @@ export class Audio {
     }
   }
 
-  setMuted(m: boolean) {
+  public setMuted(m: boolean) {
     this.muted = m;
     if (this.ready) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ac.currentTime, 0.05);
   }
 
-  setEngine(speed: number, throttle: number) {
+  public setEngine(speed: number, throttle: number) {
     if (!this.ready) return;
     const t = this.ac.currentTime;
     const f = 55 + throttle * 90 + speed * 0.6;
@@ -128,7 +128,7 @@ export class Audio {
     this.windGain.gain.setTargetAtTime((speed / 120) * 0.16, t, 0.15);
   }
 
-  blip(freq: number, dur: number, type?: OscillatorType, gain?: number, delay?: number) {
+  private blip(freq: number, dur: number, type?: OscillatorType, gain?: number, delay?: number) {
     if (!this.ready) return;
     const t = this.ac.currentTime + (delay || 0);
     const o = this.ac.createOscillator();
@@ -143,19 +143,19 @@ export class Audio {
     o.stop(t + dur + 0.05);
   }
 
-  click() {
+  public click() {
     this.blip(700, 0.07, 'square', 0.12);
   }
-  ring() {
+  public ring() {
     this.blip(880, 0.35, 'sine', 0.25);
     this.blip(1318.5, 0.4, 'sine', 0.2, 0.09);
     this.blip(1760, 0.5, 'sine', 0.12, 0.18);
   }
-  stallBeep() {
+  public stallBeep() {
     this.blip(620, 0.13, 'square', 0.1);
   }
 
-  crash() {
+  public crash() {
     if (!this.ready) return;
     const t = this.ac.currentTime;
     const src = this.ac.createBufferSource();
@@ -185,7 +185,7 @@ export class Audio {
     o.stop(t + 0.9);
   }
 
-  silenceEngine() {
+  public silenceEngine() {
     if (!this.ready) return;
     const t = this.ac.currentTime;
     this.engineGain.gain.setTargetAtTime(0, t, 0.1);

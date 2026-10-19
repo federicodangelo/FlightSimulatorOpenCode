@@ -26,38 +26,38 @@ export type SimEvent =
   | { type: 'smoke'; x: number; y: number; z: number; vx: number; vy: number; vz: number };
 
 export class Simulation {
-  terrain: TerrainField;
-  plane: Plane;
-  world: World;
-  scoring = new Scoring(0);
-  fuel = new Fuel();
-  ground = new GroundHandling();
-  fx = new FlightFx();
-  pattern = new PatternTracker();
-  mode: Mode = 'rings';
-  clock = 0;
-  ringDl: number[] = [];
-  xcLeg = 0;
-  crashed = false;
-  over = false;
-  landed = false;
-  lastLanding: LandingResult | null = null;
-  landTimer = 0;
-  landings = 0;
-  helpTimer = 8;
-  stallTimer = 0;
-  smokeTimer = 0;
-  prevY: number | null = null;
-  vsi = 0;
-  nav: NavReadout | null = null;
-  directTo: number | null = null;
-  time = 0;
-  fuelOn = true;
-  turbulence = false;
-  ringClock = 120;
-  pendingGear: number | null = null;
-  pendingFlap: number | null = null;
-  pendingTrimReset = false;
+  public terrain: TerrainField;
+  public plane: Plane;
+  public world: World;
+  public scoring = new Scoring(0);
+  public fuel = new Fuel();
+  public ground = new GroundHandling();
+  private fx = new FlightFx();
+  public pattern = new PatternTracker();
+  public mode: Mode = 'rings';
+  public clock = 0;
+  public ringDl: number[] = [];
+  public xcLeg = 0;
+  public crashed = false;
+  public over = false;
+  public landed = false;
+  public lastLanding: LandingResult | null = null;
+  public landTimer = 0;
+  public landings = 0;
+  public helpTimer = 8;
+  private stallTimer = 0;
+  private smokeTimer = 0;
+  private prevY: number | null = null;
+  public vsi = 0;
+  public nav: NavReadout | null = null;
+  public directTo: number | null = null;
+  private time = 0;
+  public fuelOn = true;
+  public turbulence = false;
+  public ringClock = 120;
+  private pendingGear: number | null = null;
+  private pendingFlap: number | null = null;
+  private pendingTrimReset = false;
   private queue: SimEvent[] = [];
 
   constructor(terrain: TerrainField) {
@@ -66,29 +66,29 @@ export class Simulation {
     this.world = new World(this.plane, terrain);
   }
 
-  emit(ev: SimEvent): void {
+  private emit(ev: SimEvent): void {
     this.queue.push(ev);
   }
 
-  drainEvents(): SimEvent[] {
+  public drainEvents(): SimEvent[] {
     const out = this.queue;
     this.queue = [];
     return out;
   }
 
-  setGear(v: number): void {
+  public setGear(v: number): void {
     this.pendingGear = v;
   }
 
-  cycleFlaps(): void {
+  public cycleFlaps(): void {
     this.pendingFlap = (this.plane.flapDetent + 1) % 3;
   }
 
-  resetTrim(): void {
+  public resetTrim(): void {
     this.pendingTrimReset = true;
   }
 
-  cycleDirectTo(): void {
+  public cycleDirectTo(): void {
     const n = this.terrain.airports.length;
     if (n === 0) {
       this.directTo = null;
@@ -97,7 +97,7 @@ export class Simulation {
     this.directTo = this.directTo == null ? 0 : this.directTo + 1 >= n ? null : this.directTo + 1;
   }
 
-  spawnPlane(): void {
+  public spawnPlane(): void {
     const aps = this.terrain.airports;
     this.ground.reset();
     this.landed = false;
@@ -119,7 +119,7 @@ export class Simulation {
     this.ground.phase = 'onGround';
   }
 
-  start(mode: Mode, rand?: () => number): void {
+  public start(mode: Mode, rand?: () => number): void {
     this.mode = mode;
     this.terrain.reseed(rand);
     this.spawnPlane();
@@ -146,7 +146,7 @@ export class Simulation {
     this.queue = [];
   }
 
-  startDemo(): void {
+  public startDemo(): void {
     this.terrain.reseed();
     this.plane.reset();
     this.world = new World(this.plane, this.terrain);
@@ -155,7 +155,7 @@ export class Simulation {
     this.queue = [];
   }
 
-  toMenu(): void {
+  public toMenu(): void {
     this.crashed = false;
     this.over = false;
     this.time = 0;
@@ -165,7 +165,7 @@ export class Simulation {
     this.queue = [];
   }
 
-  crash(): void {
+  private crash(): void {
     const water = this.terrain.height(this.plane.x, this.plane.z) < 0;
     this.emit({ type: 'crash', x: this.plane.x, y: this.plane.y, z: this.plane.z, water });
     this.ground.phase = 'crashed';
@@ -180,12 +180,12 @@ export class Simulation {
     }
   }
 
-  finish(): void {
+  private finish(): void {
     this.over = true;
     this.emit({ type: 'finish' });
   }
 
-  step(dt: number, input: InputState): void {
+  public step(dt: number, input: InputState): void {
     this.time += dt;
     if (this.pendingGear != null) {
       input.gearSet = this.pendingGear;
@@ -402,14 +402,14 @@ export class Simulation {
     if (this.helpTimer > 0) this.helpTimer -= dt;
   }
 
-  menuStep(dt: number): void {
+  public menuStep(dt: number): void {
     this.time += dt;
     this.plane.update(dt, demoInput(this.plane, this.world.rings));
     this.world.update(dt, this.plane);
     if (this.plane.y < this.plane.groundHeight() + 3) this.plane.reset();
   }
 
-  demoStep(dt: number): boolean {
+  public demoStep(dt: number): boolean {
     this.time += dt;
     this.plane.update(dt, demoInput(this.plane, this.world.rings));
     this.world.update(dt, this.plane);
