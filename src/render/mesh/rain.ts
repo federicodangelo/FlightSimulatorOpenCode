@@ -52,29 +52,23 @@ export function buildRain(
   o: number,
 ): number {
   const [wx, wz] = ctx.wind;
-  for (const zn of world.zones) {
-    const dx = plane.x - zn.x,
-      dz = plane.z - zn.z;
-    const near = zn.r + 500;
-    if (dx * dx + dz * dz > near * near) continue;
-    o = pushDrops(
-      ctx,
-      d,
-      o,
-      zn.drops,
-      plane,
-      wx,
-      wz,
-      near + 60,
-      -600,
-      160,
-      0.12,
-      0.75,
-      0.82,
-      0.9,
-      0.35,
-    );
-  }
+  o = pushDrops(
+    ctx,
+    d,
+    o,
+    world.weather.rainDrops,
+    plane,
+    wx,
+    wz,
+    420,
+    -600,
+    160,
+    0.12,
+    0.75,
+    0.82,
+    0.9,
+    0.35,
+  );
   for (const st of world.weather.storms) {
     const dx = plane.x - st.x,
       dz = plane.z - st.z;

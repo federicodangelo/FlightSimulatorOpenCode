@@ -51,7 +51,7 @@ describe('Weather constructor', () => {
   test('starts empty until cells seed', () => {
     const { plane, weather } = make();
     expect(weather.clouds.length).toBe(0);
-    expect(weather.zones.length).toBe(0);
+    expect(weather.rainDrops.length).toBe(0);
     expect(weather.storms.length).toBe(0);
     expect(weather.fogs.length).toBe(0);
     weather.seed(plane.x, plane.z);
@@ -100,14 +100,26 @@ describe('Weather cell spawning', () => {
     expect(s.fade).toBeLessThan(1);
   });
 
-  test('rain cell spawns a zone with deck puffs inside it', () => {
+  test('rain cell grows a cell-anchored deck with hysteresis', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { rain: 0.9 });
-    expect(weather.zones.length).toBe(1);
-    const zn = weather.zones[0];
-    expect(zn.r).toBeGreaterThanOrEqual(1800);
-    expect(zn.r).toBeLessThan(3300);
-    for (const p of zn.deck.puffs) expect(Math.hypot(p.dx, p.dz)).toBeLessThanOrEqual(zn.r * 0.55);
+    const cell = weather.cells.get(Weather.cellKey(plane.x, plane.z));
+    expect(cell?.rainFade).toBeGreaterThan(0);
+    expect(cell?.rainFade).toBeLessThan(1);
+    const deck = cell?.deck;
+    expect(deck).not.toBeNull();
+    expect(Math.abs(deck!.x - cell!.cx)).toBeLessThanOrEqual(Weather.CELL * 0.35);
+    expect(Math.abs(deck!.z - cell!.cz)).toBeLessThanOrEqual(Weather.CELL * 0.35);
+    for (const p of deck!.puffs)
+      expect(Math.hypot(p.dx, p.dz)).toBeLessThanOrEqual(Weather.CELL * 0.55);
+    forceCells(weather, [plane.x, plane.z], { rain: 0.5 });
+    step(weather, plane, 31);
+    expect(weather.cells.get(Weather.cellKey(plane.x, plane.z))?.deck).not.toBeNull();
+    forceCells(weather, [plane.x, plane.z], { rain: 0.4 });
+    step(weather, plane, 420);
+    const dead = weather.cells.get(Weather.cellKey(plane.x, plane.z));
+    expect(dead?.rainFade).toBe(0);
+    expect(dead?.deck).toBeNull();
   });
 
   test('fog cell spawns a fog bank above terrain', () => {
@@ -141,11 +153,10 @@ describe('Weather cell spawning', () => {
     expect(moved).toBeGreaterThan(0);
   });
 
-  test('one dominant feature per cell (storm beats rain beats fog)', () => {
+  test('one dominant feature per cell (storm beats fog)', () => {
     const { plane, weather } = makeForced();
-    spawnAt(weather, plane, { storm: 0.9, rain: 0.9, fog: 0.9 });
+    spawnAt(weather, plane, { storm: 0.9, fog: 0.9 });
     expect(weather.storms.length).toBe(1);
-    expect(weather.zones.length).toBe(0);
     expect(weather.fogs.length).toBe(0);
   });
 
@@ -153,7 +164,7 @@ describe('Weather cell spawning', () => {
     const { plane, weather } = make();
     step(weather, plane, 600);
     const keys = new Set<number>();
-    for (const f of [...weather.zones, ...weather.storms]) {
+    for (const f of [...weather.storms, ...weather.fogs]) {
       const k = Weather.cellKey(f.x, f.z);
       expect(keys.has(k)).toBe(false);
       keys.add(k);
@@ -213,20 +224,10 @@ describe('Weather cell lifecycle', () => {
     const { plane, weather } = make();
     step(weather, plane, 120);
     const firstSeen = new Map<object, number>();
-    let prev = new Set<object>([
-      ...weather.zones,
-      ...weather.storms,
-      ...weather.fogs,
-      ...weather.clouds,
-    ]);
+    let prev = new Set<object>([...weather.storms, ...weather.fogs, ...weather.clouds]);
     for (let s = 1; s <= 600; s++) {
       weather.update(1 / 60, plane);
-      const cur = new Set<object>([
-        ...weather.zones,
-        ...weather.storms,
-        ...weather.fogs,
-        ...weather.clouds,
-      ]);
+      const cur = new Set<object>([...weather.storms, ...weather.fogs, ...weather.clouds]);
       for (const f of cur) if (!firstSeen.has(f)) firstSeen.set(f, s);
       for (const f of prev)
         if (!cur.has(f) && firstSeen.has(f))
@@ -254,74 +255,53 @@ describe('Weather cell lifecycle', () => {
   });
 });
 
-describe('Weather rain drops', () => {
-  function zoneNear() {
+describe('Weather rain drops (field)', () => {
+  function liveDrops(weather: Weather): number {
+    let live = 0;
+    for (const d of weather.rainDrops) if (d.spd > 0) live++;
+    return live;
+  }
+
+  function rainNear() {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { rain: 0.9 });
     step(weather, plane, 480);
-    return { plane, weather, zn: weather.zones[0] };
+    return { plane, weather };
   }
 
-  test('drop count scales with fade', () => {
-    const { plane, weather } = makeForced();
-    spawnAt(weather, plane, { rain: 0.9 });
+  test('drop count scales with local rain intensity', () => {
+    const { plane, weather } = rainNear();
+    expect(liveDrops(weather)).toBe(180);
+    forceCells(weather, [plane.x, plane.z], { rain: 0.6 });
     step(weather, plane, 31);
-    const zn = weather.zones[0];
-    let live = 0;
-    for (const d of zn.drops) if (d.spd > 0) live++;
-    expect(live).toBeGreaterThan(0);
-    expect(live).toBeLessThan(75);
-    step(weather, plane, 600);
-    live = 0;
-    for (const d of zn.drops) if (d.spd > 0) live++;
-    expect(live).toBe(150);
+    expect(liveDrops(weather)).toBe(120);
+    forceCells(weather, [plane.x, plane.z], { rain: 0.4 });
+    step(weather, plane, 31);
+    expect(liveDrops(weather)).toBe(0);
   });
 
-  test('drops fall in world space, not camera space', () => {
-    const { plane, weather, zn } = zoneNear();
+  test('drops die out when the plane leaves the rain field', () => {
+    const { plane, weather } = rainNear();
     step(weather, plane, 60);
-    expect(zn.drops.length).toBeGreaterThanOrEqual(100);
+    expect(liveDrops(weather)).toBe(180);
     plane.x += 5000;
-    step(weather, plane, 60);
-    let kept = 0;
-    for (const d of zn.drops) if (Math.abs(d.x - plane.x) > 1000) kept++;
-    expect(kept).toBeGreaterThan(100);
+    step(weather, plane, 1);
+    expect(liveDrops(weather)).toBe(0);
   });
 
-  test('zone drop speeds in range and drops stay near the plane', () => {
-    const { plane, weather, zn } = zoneNear();
+  test('drop speeds in range and drops stay near the plane', () => {
+    const { plane, weather } = rainNear();
     step(weather, plane, 120);
     let live = 0;
-    for (const d of zn.drops) {
+    for (const d of weather.rainDrops) {
       if (d.spd === 0) continue;
       live++;
       expect(d.spd).toBeGreaterThanOrEqual(60);
       expect(d.spd).toBeLessThan(92);
-      expect(Math.hypot(d.x - plane.x, d.z - plane.z)).toBeLessThanOrEqual(320);
+      expect(Math.hypot(d.x - plane.x, d.z - plane.z)).toBeLessThanOrEqual(370);
       expect(d.y).toBeLessThanOrEqual(plane.y + 160);
     }
-    expect(live).toBeGreaterThan(100);
-  });
-
-  test('drops spawn inside the zone when the plane is nearby but outside', () => {
-    const { plane, weather, zn } = zoneNear();
-    plane.x = zn.x + zn.r + 400;
-    step(weather, plane, 120);
-    for (const d of zn.drops) {
-      if (d.spd === 0) continue;
-      expect(Math.hypot(d.x - zn.x, d.z - zn.z)).toBeLessThanOrEqual(zn.r);
-    }
-  });
-
-  test('drops keep falling and stay inside the zone when the plane leaves', () => {
-    const { plane, weather, zn } = zoneNear();
-    step(weather, plane, 60);
-    plane.x = zn.x + zn.r + 2000;
-    step(weather, plane, 30);
-    for (const d of zn.drops) {
-      if (d.spd === 0) continue;
-      expect(Math.hypot(d.x - zn.x, d.z - zn.z)).toBeLessThanOrEqual(zn.r + 30);
-    }
+    expect(live).toBe(180);
   });
 
   test('storm core keeps a heavier drop pool', () => {
@@ -395,7 +375,7 @@ describe('Weather wind', () => {
     expect(moved).toBe(true);
     let puffs = 0;
     for (const cl of weather.clouds) puffs += cl.puffs.length;
-    for (const z of weather.zones) puffs += z.deck.puffs.length;
+    for (const c of weather.cells.values()) if (c.deck) puffs += c.deck.puffs.length;
     for (const s of weather.storms) puffs += s.deck.puffs.length;
     expect(weather.shadowCircles.length).toBe(puffs * 3);
   });
@@ -486,7 +466,7 @@ describe('Weather cells (field)', () => {
       expect(ca.fog).toBe(cb.fog);
       expect(ca.turb).toBe(cb.turb);
     }
-    expect(a.zones.length).toBe(b.zones.length);
+    expect(a.rainDrops.length).toBe(b.rainDrops.length);
     expect(a.storms.length).toBe(b.storms.length);
     expect(a.clouds.length).toBe(b.clouds.length);
   });
@@ -576,7 +556,6 @@ describe('Weather.humidity', () => {
   test('humidity is continuous along a line through cell centers', () => {
     const { plane, weather } = make();
     step(weather, plane, 120);
-    weather.zones = [];
     let prev = weather.humidity(-3 * Weather.CELL, 0, 800);
     for (let x = -3 * Weather.CELL + 37; x <= 3 * Weather.CELL; x += 37) {
       const h = weather.humidity(x, 0, 800);
@@ -585,21 +564,20 @@ describe('Weather.humidity', () => {
     }
   });
 
-  test('rain zones raise humidity inside the circle', () => {
+  test('rain field raises humidity where the field rains', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { rain: 0.9 });
-    const zn = weather.zones[0];
-    const before = weather.humidity(zn.x, zn.z, 500);
-    weather.zones = [];
-    const after = weather.humidity(zn.x, zn.z, 500);
+    const before = weather.humidity(plane.x, plane.z, 500);
+    forceCells(weather, [plane.x, plane.z], { rain: 0 });
+    const after = weather.humidity(plane.x, plane.z, 500);
     expect(before).toBeGreaterThan(after);
   });
 
   test('altitude adds humidity above 1500 m', () => {
     const { plane, weather } = makeForced();
     spawnAt(weather, plane, { rain: 0.9 });
-    const zn = weather.zones[0];
-    const x = zn.x + zn.r + 400;
-    expect(weather.humidity(x, zn.z, 2000)).toBeGreaterThan(weather.humidity(x, zn.z, 500));
+    expect(weather.humidity(plane.x, plane.z, 2000)).toBeGreaterThan(
+      weather.humidity(plane.x, plane.z, 500),
+    );
   });
 });

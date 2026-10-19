@@ -6,7 +6,6 @@ import type {
   Flock,
   FogBank,
   RainDrop,
-  RainZone,
   Storm,
   Vec2,
   WeatherCell,
@@ -20,7 +19,7 @@ export class Weather {
   shadowCircles: Float32Array = new Float32Array(0);
   shadowCells: Map<number, number[]> = new Map();
   flocks: Flock[] = [];
-  zones: RainZone[] = [];
+  rainDrops: RainDrop[] = [];
   fogs: FogBank[] = [];
   storms: Storm[] = [];
   cells: Map<number, WeatherCell> = new Map();
@@ -132,14 +131,6 @@ export class Weather {
     const cloudB = this.fieldAt(x, z, 'cloud');
     let h = 0.15 + 0.85 * Math.min(1, rainB * 0.85 + cloudB * 0.4);
     if (y > 1500) h += 0.25;
-    for (const zn of this.zones) {
-      const dx = x - zn.x,
-        dz = z - zn.z;
-      if (dx * dx + dz * dz < zn.r * zn.r) {
-        h += 0.4 * zn.fade;
-        break;
-      }
-    }
     return Math.min(1, Math.max(0, h));
   }
 
@@ -161,6 +152,8 @@ export class Weather {
       feature: null,
       cloudObj: null,
       fade: 0,
+      rainFade: 0,
+      deck: null,
       dying: false,
     };
   }
@@ -235,20 +228,6 @@ export class Weather {
         this.storms.push(s);
         cell.feature = s;
         cell.fade = 0;
-      } else if (cell.rain > 0.55) {
-        const r = 1800 + 1500 * cell.rain;
-        const deck = this.makeDeck(
-          x,
-          z,
-          1300 + 400 * cell.rain,
-          6 + Math.round(cell.rain * 3),
-          220 + 180 * cell.rain,
-          r * 0.55,
-        );
-        const zn: RainZone = { x, z, r, drops: [], deck, fade: 0 };
-        this.zones.push(zn);
-        cell.feature = zn;
-        cell.fade = 0;
       } else if (cell.fog > 0.6) {
         const r = 400 + 500 * cell.fog;
         const y = Math.max(this.height(x, z), 0) + 60 + cell.phase * 260;
@@ -288,9 +267,7 @@ export class Weather {
     if (cell.dying || !f) return;
     if ('core' in f) {
       if (cell.storm < 0.54) cell.dying = true;
-    } else if ('y' in f) {
-      if (cell.fog < 0.52) cell.dying = true;
-    } else if (cell.rain < 0.47) cell.dying = true;
+    } else if (cell.fog < 0.52) cell.dying = true;
   }
 
   private stepCell(cell: WeatherCell, dt: number, wx: number, wz: number): void {
@@ -318,9 +295,28 @@ export class Weather {
         cell.cloudObj = null;
       }
     }
+    if (cell.dying || cell.rain < 0.47) cell.rainFade = Math.max(0, cell.rainFade - dt / 6);
+    else if (cell.rain > 0.55) cell.rainFade = Math.min(1, cell.rainFade + dt / 8);
+    if (cell.rainFade > 0 && !cell.deck) {
+      const gx = Math.round(cell.cx / Weather.CELL);
+      const gz = Math.round(cell.cz / Weather.CELL);
+      const jx = (hash(gx * 7 + 11, gz * 13 + 3, this.fieldSeed) - 0.5) * Weather.CELL * 0.6;
+      const jz = (hash(gx * 13 + 5, gz * 7 + 17, this.fieldSeed) - 0.5) * Weather.CELL * 0.6;
+      cell.deck = this.makeDeck(
+        cell.cx + jx,
+        cell.cz + jz,
+        1300 + 400 * cell.rain,
+        6 + Math.round(cell.rain * 3),
+        220 + 180 * cell.rain,
+        Weather.CELL * 0.55,
+      );
+    } else if (cell.rainFade <= 0 && cell.deck) {
+      cell.deck = null;
+    }
     if (cell.dying) {
       if (f && cell.fade <= 0) this.removeFeature(cell);
-      if (!cell.feature && !cell.cloudObj) this.cells.delete(cell.key);
+      if (!cell.feature && !cell.cloudObj && cell.rainFade <= 0 && !cell.deck)
+        this.cells.delete(cell.key);
     }
   }
 
@@ -330,12 +326,9 @@ export class Weather {
     if ('core' in f) {
       const i = this.storms.indexOf(f);
       if (i >= 0) this.storms.splice(i, 1);
-    } else if ('y' in f) {
+    } else {
       const i = this.fogs.indexOf(f);
       if (i >= 0) this.fogs.splice(i, 1);
-    } else {
-      const i = this.zones.indexOf(f);
-      if (i >= 0) this.zones.splice(i, 1);
     }
     cell.feature = null;
   }
@@ -344,8 +337,9 @@ export class Weather {
     const circ: number[] = [];
     for (const c of this.clouds)
       for (const p of c.puffs) circ.push(c.x + p.dx, c.z + p.dz, p.r * 0.9);
-    for (const zn of this.zones)
-      for (const p of zn.deck.puffs) circ.push(zn.deck.x + p.dx, zn.deck.z + p.dz, p.r * 0.9);
+    for (const c of this.cells.values())
+      if (c.deck)
+        for (const p of c.deck.puffs) circ.push(c.deck.x + p.dx, c.deck.z + p.dz, p.r * 0.9);
     for (const s of this.storms)
       for (const p of s.deck.puffs) circ.push(s.deck.x + p.dx, s.deck.z + p.dz, p.r * 0.9);
     this.shadowCircles = new Float32Array(circ);
@@ -374,13 +368,23 @@ export class Weather {
     this.updateCells(plane.x, plane.z, dt);
     const [wx, wz] = this.windVec();
     this.buildShadows();
-    for (const zn of this.zones) {
-      const dx = plane.x - zn.x,
-        dz = plane.z - zn.z;
-      const near = zn.r + 500;
-      if (dx * dx + dz * dz > near * near) continue;
-      this.maintainDrops(zn.drops, plane, dt, wx, wz, zn.x, zn.z, zn.r, 260, 60, 92, 150, zn.fade);
-    }
+    const iv = this.fieldAt(plane.x, plane.z, 'rain');
+    const rainTarget = iv > 0.5 ? Math.round(200 * iv) : 0;
+    this.maintainDrops(
+      this.rainDrops,
+      plane,
+      dt,
+      wx,
+      wz,
+      plane.x,
+      plane.z,
+      340,
+      340,
+      60,
+      92,
+      rainTarget,
+      1,
+    );
     for (const st of this.storms) {
       const rr = st.core;
       const dx = plane.x - st.x,

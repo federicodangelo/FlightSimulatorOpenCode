@@ -23,8 +23,8 @@ import {
   buildClouds,
   buildFogs,
   buildParticles,
+  buildRainDecks,
   buildStormDecks,
-  buildZoneDecks,
 } from './mesh/sprites.ts';
 import { buildTerrain, buildTrees } from './mesh/terrain.ts';
 import { ParticleSystem } from './particles.ts';
@@ -306,7 +306,7 @@ export class Renderer implements MeshCtx {
     const sd = this.spr.data;
     s = buildClouds(this, world, cam, sd, s);
     const sprCloudEnd = s;
-    s = buildZoneDecks(this, world, cam, sd, s);
+    s = buildRainDecks(this, world, cam, sd, s);
     const sprGrayEnd = s;
     s = buildStormDecks(this, world, cam, sd, s);
     const sprStormEnd = s;

@@ -46,19 +46,21 @@ export function buildClouds(
   return o;
 }
 
-export function buildZoneDecks(
+export function buildRainDecks(
   ctx: MeshCtx,
   world: World,
   cam: Vec3,
   d: Float32Array,
   o: number,
 ): number {
-  for (const zn of world.zones) {
-    const dist = Math.hypot(zn.deck.x - cam[0], zn.deck.z - cam[2]);
+  for (const cell of world.cells.values()) {
+    const deck = cell.deck;
+    if (!deck || cell.rainFade <= 0) continue;
+    const dist = Math.hypot(deck.x - cam[0], deck.z - cam[2]);
     if (dist > 3600) continue;
-    const alpha = 0.8 * zn.fade * (1 - ctx.fogT(dist) * 0.95);
+    const alpha = 0.8 * cell.rainFade * (1 - ctx.fogT(dist) * 0.95);
     if (alpha < 0.05) continue;
-    o = pushCloud(ctx, d, o, zn.deck, alpha);
+    o = pushCloud(ctx, d, o, deck, alpha);
   }
   return o;
 }

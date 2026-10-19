@@ -69,15 +69,6 @@ export interface RainDrop {
   spd: number;
 }
 
-export interface RainZone {
-  x: number;
-  z: number;
-  r: number;
-  drops: RainDrop[];
-  deck: Cloud;
-  fade: number;
-}
-
 export interface FogBank {
   x: number;
   y: number;
@@ -106,9 +97,11 @@ export interface WeatherCell {
   fog: number;
   turb: number;
   phase: number;
-  feature: RainZone | Storm | FogBank | null;
+  feature: Storm | FogBank | null;
   cloudObj: Cloud | null;
   fade: number;
+  rainFade: number;
+  deck: Cloud | null;
   dying: boolean;
 }
 
