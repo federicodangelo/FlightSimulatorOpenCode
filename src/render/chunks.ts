@@ -13,6 +13,160 @@ const BAKE_BUDGET = 2;
 const BOOT_BUDGET = 12;
 const H_PAD = 600;
 
+export interface BakedLod {
+  verts: Float32Array;
+  idx: Uint16Array;
+  nVerts: number;
+  nTris: number;
+}
+
+export interface BakedChunk {
+  lods: BakedLod[];
+  minH: number;
+  maxH: number;
+}
+
+// Pure (no WebGL): bakes one chunk's 3 LOD meshes on the shared world lattice.
+// Height samples extend one cell beyond the chunk (halo) so border-vertex
+// normals use the same central differences as the neighbor chunk; without the
+// halo the clamped one-sided differences make lighting/color seams at chunk
+// borders. shadowAt is pre-normalized to ~[0.72, 1].
+export function bakeChunk(
+  x0: number,
+  z0: number,
+  heightAt: (x: number, z: number) => number,
+  shadowAt: (x: number, z: number) => number,
+): BakedChunk {
+  let minH = Infinity;
+  let maxH = -Infinity;
+  const lods: BakedLod[] = [];
+  for (let lod = 0; lod < LOD_COUNT; lod++) {
+    const n = 16 >> lod;
+    const step = TS << lod;
+    const s = n + 1;
+    const e = s + 2;
+    const h = new Float32Array(e * e);
+    for (let a = 0; a < e; a++) {
+      for (let b = 0; b < e; b++) {
+        h[a * e + b] = heightAt(x0 + (a - 1) * step, z0 + (b - 1) * step);
+      }
+    }
+    const nv = s * s + 4 * s;
+    const verts = new Float32Array(nv * 9);
+    const color = new Float32Array(s * s * 3);
+    for (let a = 0; a < s; a++) {
+      for (let b = 0; b < s; b++) {
+        const ea = a + 1;
+        const eb = b + 1;
+        const x = x0 + a * step;
+        const z = z0 + b * step;
+        const hv = h[ea * e + eb];
+        if (hv < minH) minH = hv;
+        if (hv > maxH) maxH = hv;
+        const nrm = norm([
+          -(h[(ea + 1) * e + eb] - h[(ea - 1) * e + eb]) / step,
+          1,
+          -(h[ea * e + eb + 1] - h[ea * e + eb - 1]) / step,
+        ]);
+        const sh = shadowAt(x, z);
+        const col = terrainColor(hv, 1, x, z, 1 - nrm[1]);
+        const ci = (a * s + b) * 3;
+        color[ci] = col[0] * sh;
+        color[ci + 1] = col[1] * sh;
+        color[ci + 2] = col[2] * sh;
+        const vi = (a * s + b) * 9;
+        verts[vi] = x;
+        verts[vi + 1] = hv;
+        verts[vi + 2] = z;
+        verts[vi + 3] = color[ci];
+        verts[vi + 4] = color[ci + 1];
+        verts[vi + 5] = color[ci + 2];
+        verts[vi + 6] = nrm[0];
+        verts[vi + 7] = nrm[1];
+        verts[vi + 8] = nrm[2];
+      }
+    }
+    let o = s * s * 9;
+    const push = (
+      x: number,
+      y: number,
+      z: number,
+      cr: number,
+      cg: number,
+      cb: number,
+      nx: number,
+      ny: number,
+      nz: number,
+    ): void => {
+      verts[o++] = x;
+      verts[o++] = y;
+      verts[o++] = z;
+      verts[o++] = cr;
+      verts[o++] = cg;
+      verts[o++] = cb;
+      verts[o++] = nx;
+      verts[o++] = ny;
+      verts[o++] = nz;
+    };
+    for (let edge = 0; edge < 4; edge++) {
+      for (let i = 0; i < s; i++) {
+        const a = edge === 0 ? 0 : edge === 1 ? n : i;
+        const b = edge === 2 ? 0 : edge === 3 ? n : i;
+        const ci = (a * s + b) * 3;
+        const vi = (a * s + b) * 9;
+        push(
+          x0 + a * step,
+          h[(a + 1) * e + (b + 1)] - step,
+          z0 + b * step,
+          color[ci],
+          color[ci + 1],
+          color[ci + 2],
+          verts[vi + 6],
+          verts[vi + 7],
+          verts[vi + 8],
+        );
+      }
+    }
+    const idx = new Uint16Array(n * n * 6 + 4 * n * 6);
+    let k = 0;
+    for (let a = 0; a < n; a++) {
+      for (let b = 0; b < n; b++) {
+        const v00 = a * s + b;
+        const v10 = (a + 1) * s + b;
+        const v11 = (a + 1) * s + b + 1;
+        const v01 = a * s + b + 1;
+        idx[k++] = v00;
+        idx[k++] = v10;
+        idx[k++] = v11;
+        idx[k++] = v00;
+        idx[k++] = v11;
+        idx[k++] = v01;
+      }
+    }
+    const ring = s * s;
+    for (let edge = 0; edge < 4; edge++) {
+      for (let i = 0; i < n; i++) {
+        const a0 = edge === 0 ? 0 : edge === 1 ? n : i;
+        const a1 = edge === 0 ? 0 : edge === 1 ? n : i + 1;
+        const b0 = edge === 2 ? 0 : edge === 3 ? n : i;
+        const b1 = edge === 2 ? 0 : edge === 3 ? n : i + 1;
+        const v0 = a0 * s + b0;
+        const v1 = a1 * s + b1;
+        const r0 = ring + edge * s + i;
+        const r1 = ring + edge * s + i + 1;
+        idx[k++] = v0;
+        idx[k++] = v1;
+        idx[k++] = r1;
+        idx[k++] = v0;
+        idx[k++] = r1;
+        idx[k++] = r0;
+      }
+    }
+    lods.push({ verts, idx, nVerts: nv, nTris: k / 3 });
+  }
+  return { lods, minH, maxH };
+}
+
 interface LodMesh {
   vbo: WebGLBuffer;
   ibo: WebGLBuffer;
@@ -141,151 +295,24 @@ export class TerrainChunks {
     cx: number,
     cz: number,
     world: World,
-  ): {
-    lods: LodMesh[];
-    minH: number;
-    maxH: number;
-  } {
+  ): { lods: LodMesh[]; minH: number; maxH: number } {
     const gl = this.gl;
-    const x0 = cx * CHUNK_CELL;
-    const z0 = cz * CHUNK_CELL;
-    let minH = Infinity;
-    let maxH = -Infinity;
+    const baked = bakeChunk(
+      cx * CHUNK_CELL,
+      cz * CHUNK_CELL,
+      (x, z) => this.terrain.height(x, z),
+      (x, z) => shadowFactor(world, x, z) / 255,
+    );
     const lods: LodMesh[] = [];
-    for (let lod = 0; lod < LOD_COUNT; lod++) {
-      const n = 16 >> lod;
-      const step = TS << lod;
-      const s = n + 1;
-      const h = new Float32Array(s * s);
-      for (let a = 0; a < s; a++) {
-        for (let b = 0; b < s; b++) {
-          const hv = this.terrain.height(x0 + a * step, z0 + b * step);
-          h[a * s + b] = hv;
-          if (hv < minH) minH = hv;
-          if (hv > maxH) maxH = hv;
-        }
-      }
-      const nv = s * s + 4 * s;
-      const verts = new Float32Array(nv * 9);
-      const color = new Float32Array(s * s * 3);
-      for (let a = 0; a < s; a++) {
-        const aL = a > 0 ? a - 1 : 0;
-        const aR = a < s - 1 ? a + 1 : s - 1;
-        const dx = (aR - aL) * step * 0.5;
-        for (let b = 0; b < s; b++) {
-          const bB = b > 0 ? b - 1 : 0;
-          const bF = b < s - 1 ? b + 1 : s - 1;
-          const dz = (bF - bB) * step * 0.5;
-          const x = x0 + a * step;
-          const z = z0 + b * step;
-          const hv = h[a * s + b];
-          const nrm = norm([
-            -(h[aR * s + b] - h[aL * s + b]) / dx,
-            1,
-            -(h[a * s + bF] - h[a * s + bB]) / dz,
-          ]);
-          const sh = shadowFactor(world, x, z) / 255;
-          const col = terrainColor(hv, 1, x, z, 1 - nrm[1]);
-          const ci = (a * s + b) * 3;
-          color[ci] = col[0] * sh;
-          color[ci + 1] = col[1] * sh;
-          color[ci + 2] = col[2] * sh;
-          const vi = (a * s + b) * 9;
-          verts[vi] = x;
-          verts[vi + 1] = hv;
-          verts[vi + 2] = z;
-          verts[vi + 3] = color[ci];
-          verts[vi + 4] = color[ci + 1];
-          verts[vi + 5] = color[ci + 2];
-          verts[vi + 6] = nrm[0];
-          verts[vi + 7] = nrm[1];
-          verts[vi + 8] = nrm[2];
-        }
-      }
-      let o = s * s * 9;
-      const push = (
-        x: number,
-        y: number,
-        z: number,
-        cr: number,
-        cg: number,
-        cb: number,
-        nx: number,
-        ny: number,
-        nz: number,
-      ): void => {
-        verts[o++] = x;
-        verts[o++] = y;
-        verts[o++] = z;
-        verts[o++] = cr;
-        verts[o++] = cg;
-        verts[o++] = cb;
-        verts[o++] = nx;
-        verts[o++] = ny;
-        verts[o++] = nz;
-      };
-      for (let e = 0; e < 4; e++) {
-        for (let i = 0; i < s; i++) {
-          const a = e === 0 ? 0 : e === 1 ? n : i;
-          const b = e === 2 ? 0 : e === 3 ? n : i;
-          const ci = (a * s + b) * 3;
-          const vi = (a * s + b) * 9;
-          push(
-            x0 + a * step,
-            h[a * s + b] - step,
-            z0 + b * step,
-            color[ci],
-            color[ci + 1],
-            color[ci + 2],
-            verts[vi + 6],
-            verts[vi + 7],
-            verts[vi + 8],
-          );
-        }
-      }
-      const idx = new Uint16Array(n * n * 6 + 4 * n * 6);
-      let k = 0;
-      for (let a = 0; a < n; a++) {
-        for (let b = 0; b < n; b++) {
-          const v00 = a * s + b;
-          const v10 = (a + 1) * s + b;
-          const v11 = (a + 1) * s + b + 1;
-          const v01 = a * s + b + 1;
-          idx[k++] = v00;
-          idx[k++] = v10;
-          idx[k++] = v11;
-          idx[k++] = v00;
-          idx[k++] = v11;
-          idx[k++] = v01;
-        }
-      }
-      const ring = s * s;
-      for (let e = 0; e < 4; e++) {
-        for (let i = 0; i < n; i++) {
-          const a0 = e === 0 ? 0 : e === 1 ? n : i;
-          const a1 = e === 0 ? 0 : e === 1 ? n : i + 1;
-          const b0 = e === 2 ? 0 : e === 3 ? n : i;
-          const b1 = e === 2 ? 0 : e === 3 ? n : i + 1;
-          const v0 = a0 * s + b0;
-          const v1 = a1 * s + b1;
-          const r0 = ring + e * s + i;
-          const r1 = ring + e * s + i + 1;
-          idx[k++] = v0;
-          idx[k++] = v1;
-          idx[k++] = r1;
-          idx[k++] = v0;
-          idx[k++] = r1;
-          idx[k++] = r0;
-        }
-      }
+    for (const b of baked.lods) {
       const vbo = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, b.verts, gl.STATIC_DRAW);
       const ibo = gl.createBuffer()!;
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-      lods.push({ vbo, ibo, nVerts: nv, nTris: k / 3 });
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, b.idx, gl.STATIC_DRAW);
+      lods.push({ vbo, ibo, nVerts: b.nVerts, nTris: b.nTris });
     }
-    return { lods, minH, maxH };
+    return { lods, minH: baked.minH, maxH: baked.maxH };
   }
 }

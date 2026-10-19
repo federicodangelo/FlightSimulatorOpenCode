@@ -23,7 +23,7 @@ Browser flight sim: raw WebGL 1 + a 2D HUD canvas, no framework. Bun + TypeScrip
 
 ## Testing conventions
 
-- Tests live in `tests/*.test.ts` and cover `src/core/` only (render/platform/ui are GL/DOM-bound).
+- Tests live in `tests/*.test.ts` and cover `src/core/` plus any `src/render/` mesh-generation or geometry helpers that do NOT touch WebGL/DOM. Keep GL entry points as thin wrappers around pure functions (e.g. `bakeChunk` in `render/chunks.ts` builds vertex/index arrays; `TerrainChunks.build` only uploads them) so the pure part is testable — `tests/chunks.test.ts` asserts chunk border invariants. `platform/`/`ui/` and GL/DOM-bound code stay untested.
 - Avoid `Math.random` flakiness: assert structural invariants (counts, bounds, distances) rather than exact random values; inject flat height fns (`() => 0`); park rings far away (`farRing()` helper in `world.test.ts`).
 
 ## Workflow

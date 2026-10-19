@@ -1,0 +1,117 @@
+import { describe, expect, test } from 'bun:test';
+import { TerrainFieldFbm } from '../src/core/terrain.ts';
+import { bakeChunk, CHUNK_CELL } from '../src/render/chunks.ts';
+
+function lcg(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+describe('bakeChunk', () => {
+  test('emits 3 LODs with skirt rings and in-range indices', () => {
+    const b = bakeChunk(
+      0,
+      0,
+      () => 0,
+      () => 1,
+    );
+    expect(b.lods.length).toBe(3);
+    for (let lod = 0; lod < 3; lod++) {
+      const n = 16 >> lod;
+      const s = n + 1;
+      const nv = s * s + 4 * s;
+      const { verts, idx, nVerts, nTris } = b.lods[lod];
+      expect(nVerts).toBe(nv);
+      expect(verts.length).toBe(nv * 9);
+      expect(idx.length).toBe(n * n * 6 + 4 * n * 6);
+      expect(nTris).toBe(idx.length / 3);
+      for (let k = 0; k < idx.length; k++) expect(idx[k]).toBeLessThan(nVerts);
+    }
+  });
+
+  test('interior and boundary heights land on the shared lattice', () => {
+    const f = new TerrainFieldFbm(lcg(3));
+    const b = bakeChunk(
+      1120,
+      2240,
+      (x, z) => f.height(x, z),
+      () => 1,
+    );
+    for (let lod = 0; lod < 3; lod++) {
+      const step = 70 << lod;
+      const s = (16 >> lod) + 1;
+      const v = b.lods[lod].verts;
+      for (let a = 0; a < s; a++) {
+        for (let bb = 0; bb < s; bb++) {
+          const vi = (a * s + bb) * 9;
+          const x = 1120 + a * step;
+          const z = 2240 + bb * step;
+          expect(v[vi + 1]).toBe(Math.fround(f.height(x, z)));
+        }
+      }
+    }
+  });
+
+  test('shared border vertices match the east neighbor exactly', () => {
+    const f = new TerrainFieldFbm(lcg(11));
+    const height = (x: number, z: number) => f.height(x, z);
+    const a0 = bakeChunk(0, 0, height, () => 1);
+    const a1 = bakeChunk(CHUNK_CELL, 0, height, () => 1);
+    for (let lod = 0; lod < 3; lod++) {
+      const n = 16 >> lod;
+      const s = n + 1;
+      const av = a0.lods[lod].verts;
+      const bv = a1.lods[lod].verts;
+      for (let b = 0; b < s; b++) {
+        const ai = (n * s + b) * 9;
+        const bi = b * 9;
+        for (let c = 0; c < 9; c++) expect(av[ai + c]).toBe(bv[bi + c]);
+      }
+    }
+  });
+
+  test('shared border vertices match the north neighbor exactly', () => {
+    const f = new TerrainFieldFbm(lcg(11));
+    const height = (x: number, z: number) => f.height(x, z);
+    const a0 = bakeChunk(0, 0, height, () => 1);
+    const a1 = bakeChunk(0, CHUNK_CELL, height, () => 1);
+    for (let lod = 0; lod < 3; lod++) {
+      const n = 16 >> lod;
+      const s = n + 1;
+      const av = a0.lods[lod].verts;
+      const bv = a1.lods[lod].verts;
+      for (let a = 0; a < s; a++) {
+        const ai = (a * s + n) * 9;
+        const bi = a * s * 9;
+        for (let c = 0; c < 9; c++) expect(av[ai + c]).toBe(bv[bi + c]);
+      }
+    }
+  });
+
+  test('boundary normals are not one-sided even on rough terrain', () => {
+    const f = new TerrainFieldFbm(lcg(5));
+    const b = bakeChunk(
+      0,
+      0,
+      (x, z) => f.height(x, z),
+      () => 1,
+    );
+    const lod = b.lods[0];
+    const s = 17;
+    const step = 70;
+    const x = 16 * step;
+    const z = 3 * step;
+    const hL = f.height(x - step, z);
+    const hR = f.height(x + step, z);
+    const hB = f.height(x, z - step);
+    const hF = f.height(x, z + step);
+    const len = Math.hypot(-(hR - hL) / step, 1, -(hF - hB) / step);
+    const ref = [-(hR - hL) / step / len, 1 / len, -(hF - hB) / step / len];
+    const vi = (16 * s + 3) * 9;
+    const got = [lod.verts[vi + 6], lod.verts[vi + 7], lod.verts[vi + 8]];
+    for (let c = 0; c < 3; c++) expect(got[c]).toBeCloseTo(ref[c], 5);
+  });
+});

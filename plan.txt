@@ -133,6 +133,16 @@ Implementation order (one commit each, verify CI between each)
           writes into it); idxData/bufIdx already gone from step 1; hysteresis
           and budget left as-is (boot 12 / 2 per frame / 1 re-bake) — LOD
           swaps are buffer rebinds only, no measurable churn.
+   [x] 4. Follow-up: border color seams between same-LOD neighbors. Cause:
+          boundary vertex normals used clamped one-sided differences inside
+          each chunk, so shared lattice vertices got different Lambert lit
+          color + slope-based rock blend than the neighbor chunk. Fix: bake
+          a 1-cell halo of height samples around each chunk and take central
+          differences from it (heights on the shared lattice -> neighbor
+          produces identical normals/colors). Mesh gen split into pure
+          bakeChunk() (no WebGL) + thin GL upload; tests/chunks.test.ts
+          asserts border-vertex equality. AGENTS.md: GL-free render helpers
+          are now test targets.
 
 Verification
 ------------
