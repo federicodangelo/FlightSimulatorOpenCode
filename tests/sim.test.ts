@@ -365,4 +365,25 @@ describe('Simulation headless loop', () => {
     sim.step(0.1, { throttleHold: 1 });
     expect(sim.plane.fuelFrac).toBe(1);
   });
+
+  test('cycleDirectTo steps forward and backward through a null state', () => {
+    const sim = makeSim(7);
+    const n = sim.terrain.airports.length;
+    expect(n).toBeGreaterThanOrEqual(2);
+    expect(sim.directTo).toBeNull();
+    sim.cycleDirectTo(1);
+    expect(sim.directTo).toBe(0);
+    sim.cycleDirectTo(1);
+    expect(sim.directTo).toBe(1);
+    sim.cycleDirectTo(-1);
+    expect(sim.directTo).toBe(0);
+    sim.cycleDirectTo(-1);
+    expect(sim.directTo).toBeNull();
+    sim.cycleDirectTo(-1);
+    expect(sim.directTo).toBe(n - 1);
+    sim.cycleDirectTo(1);
+    expect(sim.directTo).toBeNull();
+    for (let i = 0; i <= n; i++) sim.cycleDirectTo(1);
+    expect(sim.directTo).toBeNull();
+  });
 });

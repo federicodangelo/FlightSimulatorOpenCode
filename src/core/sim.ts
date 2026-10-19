@@ -126,13 +126,18 @@ export class Simulation {
     this.pendingTrimReset = true;
   }
 
-  public cycleDirectTo(): void {
+  public cycleDirectTo(dir = 1): void {
     const n = this.terrain.airports.length;
     if (n === 0) {
       this.directTo = null;
       return;
     }
-    this.directTo = this.directTo == null ? 0 : this.directTo + 1 >= n ? null : this.directTo + 1;
+    if (this.directTo == null) {
+      this.directTo = dir > 0 ? 0 : n - 1;
+      return;
+    }
+    const next = this.directTo + (dir > 0 ? 1 : -1);
+    this.directTo = next < 0 || next >= n ? null : next;
   }
 
   public spawnPlane(): void {

@@ -146,7 +146,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
       key: gp ? GL.back : 'C',
       value: game.renderer.viewMode === 'cockpit' ? 'COCKPIT' : 'CHASE',
     },
-    { label: 'NAV', key: gp ? '\u2014' : 'TAB', value: direct },
+    { label: 'NAV', key: gp ? 'DPAD' : 'TAB', value: direct },
   ];
   const panelY = 162;
   const panelH = 34 + rows.length * 16;
