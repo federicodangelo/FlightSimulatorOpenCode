@@ -3,7 +3,7 @@ import type { Plane } from '../core/plane.ts';
 import { waterDeep, waterShallow } from '../core/terrain.ts';
 import type { Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
-import { type MeshCtx, makeProgram, quadVisible, shadowFactor, VIEW } from './mesh/common.ts';
+import { type MeshCtx, makeProgram, quadVisible, shadowFactor } from './mesh/common.ts';
 
 const VS_WATER = [
   'attribute vec3 aPos;',
@@ -38,6 +38,7 @@ const FS_WATER = [
   'uniform vec3 uSkyZ;',
   'uniform vec3 uDeep;',
   'uniform vec3 uShallow;',
+  'uniform vec2 uFogR;',
   'uniform float uTime;',
   'void main() {',
   '  highp vec2 p = vWP.xz;',
@@ -71,7 +72,7 @@ const FS_WATER = [
   '  float fn = 0.55 + 0.45 * sin(dot(p, vec2(0.06, 0.05)) - t * 2.2) *',
   '                     sin(dot(p, vec2(-0.04, 0.07)) + t * 1.7);',
   '  col = mix(col, vec3(0.92, 0.95, 0.97), clamp(foam * fn, 0.0, 1.0) * 0.6);',
-  '  float ft = clamp((length(vVP) - 1800.0) / 6500.0, 0.0, 0.92);',
+  '  float ft = clamp((length(vVP) - uFogR.x) / uFogR.y, 0.0, 0.92);',
   '  col = mix(col, uFog, ft);',
   '  gl_FragColor = vec4(col, 1.0);',
   '}',
@@ -82,6 +83,7 @@ export function buildWater(
   world: World,
   plane: Plane,
   height: (x: number, z: number) => number,
+  viewDist: number,
   pl: Float32Array,
   d: Float32Array,
   o: number,
@@ -89,10 +91,10 @@ export function buildWater(
   k: number,
 ): [number, number] {
   const step = 250;
-  const ix0 = Math.floor((plane.x - VIEW) / step),
-    ix1 = Math.ceil((plane.x + VIEW) / step);
-  const iz0 = Math.floor((plane.z - VIEW) / step),
-    iz1 = Math.ceil((plane.z + VIEW) / step);
+  const ix0 = Math.floor((plane.x - viewDist) / step),
+    ix1 = Math.ceil((plane.x + viewDist) / step);
+  const iz0 = Math.floor((plane.z - viewDist) / step),
+    iz1 = Math.ceil((plane.z + viewDist) / step);
   const nx = ix1 - ix0 + 1,
     nz = iz1 - iz0 + 1;
   const vbase = o / 7;
@@ -146,10 +148,12 @@ export class Water {
   private uSkyZ: WebGLUniformLocation | null;
   private uDeep: WebGLUniformLocation | null;
   private uShallow: WebGLUniformLocation | null;
+  private uFogR: WebGLUniformLocation | null;
   private buf: WebGLBuffer;
   private bufIdx: WebGLBuffer;
-  private data: Float32Array;
-  private idx: Uint16Array;
+  private data!: Float32Array;
+  private idx!: Uint16Array;
+  private viewDist = 6000;
 
   constructor(gl: WebGLRenderingContext) {
     this.gl = gl;
@@ -167,10 +171,21 @@ export class Water {
     this.uSkyZ = gl.getUniformLocation(this.prog, 'uSkyZ');
     this.uDeep = gl.getUniformLocation(this.prog, 'uDeep');
     this.uShallow = gl.getUniformLocation(this.prog, 'uShallow');
+    this.uFogR = gl.getUniformLocation(this.prog, 'uFogR');
     this.buf = gl.createBuffer()!;
     this.bufIdx = gl.createBuffer()!;
-    this.data = new Float32Array(4000 * 7);
-    this.idx = new Uint16Array(20000);
+    this.allocate();
+  }
+
+  private allocate(): void {
+    const n = Math.floor((2 * this.viewDist) / 250) + 3;
+    this.data = new Float32Array(n * n * 7);
+    this.idx = new Uint16Array((n - 1) * (n - 1) * 6);
+  }
+
+  public setViewScale(mult: number): void {
+    this.viewDist = 6000 * mult;
+    this.allocate();
   }
 
   public draw(
@@ -182,11 +197,13 @@ export class Water {
     view: Float32Array,
     proj: Float32Array,
     cam: Vec3,
+    fogStart: number,
+    fogSpan: number,
     time: number,
   ): [number, number] {
     let o = 0;
     let k = 0;
-    [o, k] = buildWater(ctx, world, plane, height, pl, this.data, 0, this.idx, 0);
+    [o, k] = buildWater(ctx, world, plane, height, this.viewDist, pl, this.data, 0, this.idx, 0);
     if (!k) return [0, 0];
     const gl = this.gl;
     gl.depthMask(true);
@@ -204,6 +221,7 @@ export class Water {
     const sc = waterShallow();
     gl.uniform3f(this.uDeep, dc[0] / 255, dc[1] / 255, dc[2] / 255);
     gl.uniform3f(this.uShallow, sc[0] / 255, sc[1] / 255, sc[2] / 255);
+    gl.uniform2f(this.uFogR, fogStart, fogSpan);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
     gl.bufferData(gl.ARRAY_BUFFER, this.data.subarray(0, o), gl.STREAM_DRAW);
     gl.enableVertexAttribArray(this.aPos);

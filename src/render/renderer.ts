@@ -76,6 +76,8 @@ export class Renderer implements MeshCtx {
   public statVerts = 0;
   public statTris = 0;
   public statCalls = 0;
+  public drawDistMult = 1;
+  public lodOn = true;
 
   public get camPos(): Vec3 | null {
     return this.cam.pos;
@@ -190,6 +192,21 @@ export class Renderer implements MeshCtx {
 
   public fogT(d: number): number {
     return this.cam.fogT(d * this.env.visMul);
+  }
+
+  public setDrawDistance(mult: number): void {
+    const m = Math.min(4, Math.max(1, Math.round(mult)));
+    this.drawDistMult = m;
+    this.cam.setViewScale(m);
+    if (this.gl) {
+      this.chunks.setViewScale(m);
+      this.water.setViewScale(m);
+    }
+  }
+
+  public setLodEnabled(on: boolean): void {
+    this.lodOn = on;
+    if (this.gl) this.chunks.setLodEnabled(on);
   }
 
   public buildView(): Float32Array {
@@ -308,6 +325,8 @@ export class Renderer implements MeshCtx {
       view,
       proj,
       cam,
+      this.cam.fogStart,
+      this.cam.fogSpan,
       time,
     );
 
@@ -375,6 +394,7 @@ export class Renderer implements MeshCtx {
     gl.uniformMatrix4fv(t.uView, false, view);
     gl.uniformMatrix4fv(t.uProj, false, proj);
     gl.uniform3f(t.uFog, this.env.FOG[0], this.env.FOG[1], this.env.FOG[2]);
+    gl.uniform2f(t.uFogR, this.cam.fogStart, this.cam.fogSpan);
     gl.uniform1f(t.uAmb, this.env.AMB);
     gl.uniform3f(t.uL, this.env.L[0], this.env.L[1], this.env.L[2]);
     gl.enableVertexAttribArray(t.aPos);
@@ -411,6 +431,7 @@ export class Renderer implements MeshCtx {
     gl.uniformMatrix4fv(this.main.uView, false, view);
     gl.uniformMatrix4fv(this.main.uProj, false, proj);
     gl.uniform3f(this.main.uFog, this.env.FOG[0], this.env.FOG[1], this.env.FOG[2]);
+    gl.uniform2f(this.main.uFogR, this.cam.fogStart, this.cam.fogSpan);
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * 7), gl.STREAM_DRAW);
     gl.enableVertexAttribArray(this.main.aPos);

@@ -19,6 +19,7 @@ export interface MainProg {
   uView: WebGLUniformLocation | null;
   uProj: WebGLUniformLocation | null;
   uFog: WebGLUniformLocation | null;
+  uFogR: WebGLUniformLocation | null;
 }
 
 export interface SprProg {
@@ -41,6 +42,7 @@ export function makeMainProg(gl: WebGLRenderingContext, vs: string, fs: string):
     uView: gl.getUniformLocation(prog, 'uView'),
     uProj: gl.getUniformLocation(prog, 'uProj'),
     uFog: gl.getUniformLocation(prog, 'uFog'),
+    uFogR: gl.getUniformLocation(prog, 'uFogR'),
   };
 }
 
@@ -52,6 +54,7 @@ export interface TerrainProg {
   uView: WebGLUniformLocation | null;
   uProj: WebGLUniformLocation | null;
   uFog: WebGLUniformLocation | null;
+  uFogR: WebGLUniformLocation | null;
   uAmb: WebGLUniformLocation | null;
   uL: WebGLUniformLocation | null;
 }
@@ -66,6 +69,7 @@ export function makeTerrainProg(gl: WebGLRenderingContext, vs: string, fs: strin
     uView: gl.getUniformLocation(prog, 'uView'),
     uProj: gl.getUniformLocation(prog, 'uProj'),
     uFog: gl.getUniformLocation(prog, 'uFog'),
+    uFogR: gl.getUniformLocation(prog, 'uFogR'),
     uAmb: gl.getUniformLocation(prog, 'uAmb'),
     uL: gl.getUniformLocation(prog, 'uL'),
   };

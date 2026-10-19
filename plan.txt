@@ -33,7 +33,7 @@ Implementation order (one commit each, verify CI between each)
 --------------------------------------------------------------
   [x] 1. Camera: instance far/fogStart/fogSpan + setViewScale(mult);
          fogT/buildProj use them; tests for fogT shift + proj far entry.
-  [ ] 2. Render parameterization: TerrainChunks.setViewScale/setLodEnabled,
+  [x] 2. Render parameterization: TerrainChunks.setViewScale/setLodEnabled,
          Water viewDist param + sized buffers + uFogR, FS_MAIN uFogR,
          gl.ts uFogR locations, Renderer.setDrawDistance/setLodEnabled;
          water.test.ts passes viewDist=6000.

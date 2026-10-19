@@ -7,8 +7,8 @@ import { aBoxVisible, shadowFactor, TS, VIEW } from './mesh/common.ts';
 
 export const CHUNK_CELL = TS * 16;
 const LOD_COUNT = 3;
-const LOD_R = [1400, 3080, VIEW];
-const RES_R = VIEW + CHUNK_CELL;
+const LOD_R0 = 1400;
+const LOD_R1 = 3080;
 const BAKE_BUDGET = 2;
 const BOOT_BUDGET = 12;
 const H_PAD = 600;
@@ -194,6 +194,12 @@ export class TerrainChunks {
   private map = new Map<number, Chunk>();
   private gen: number;
   private rebake = 0;
+  private lodR0 = LOD_R0;
+  private lodR1 = LOD_R1;
+  private resR = VIEW + CHUNK_CELL;
+  private bootBudget = BOOT_BUDGET;
+  private bakeBudget = BAKE_BUDGET;
+  private useLod = true;
 
   constructor(gl: WebGLRenderingContext, terrain: TerrainField) {
     this.gl = gl;
@@ -205,8 +211,21 @@ export class TerrainChunks {
     return (cx + 512) * 1024 + (cz + 512);
   }
 
-  private static lodOf(d: number): number {
-    return d < LOD_R[0] ? 0 : d < LOD_R[1] ? 1 : 2;
+  public setViewScale(mult: number): void {
+    this.lodR0 = LOD_R0 * mult;
+    this.lodR1 = LOD_R1 * mult;
+    this.resR = VIEW * mult + CHUNK_CELL;
+    this.bootBudget = BOOT_BUDGET * mult;
+    this.bakeBudget = BAKE_BUDGET * mult;
+  }
+
+  public setLodEnabled(on: boolean): void {
+    this.useLod = on;
+  }
+
+  private lodOf(d: number): number {
+    if (!this.useLod) return 0;
+    return d < this.lodR0 ? 0 : d < this.lodR1 ? 1 : 2;
   }
 
   public clear(): void {
@@ -228,7 +247,7 @@ export class TerrainChunks {
       this.clear();
       this.gen = this.terrain.gen;
     }
-    const span = Math.ceil(RES_R / CHUNK_CELL);
+    const span = Math.ceil(this.resR / CHUNK_CELL);
     const ccx = Math.floor(cam[0] / CHUNK_CELL);
     const ccz = Math.floor(cam[2] / CHUNK_CELL);
     const want = new Set<number>();
@@ -238,7 +257,7 @@ export class TerrainChunks {
         const dx = (cx + 0.5) * CHUNK_CELL - cam[0];
         const dz = (cz + 0.5) * CHUNK_CELL - cam[2];
         const d2 = dx * dx + dz * dz;
-        if (d2 > RES_R * RES_R) continue;
+        if (d2 > this.resR * this.resR) continue;
         const k = TerrainChunks.key(cx, cz);
         want.add(k);
         if (!this.map.has(k)) missing.push({ cx, cz, d2 });
@@ -251,7 +270,7 @@ export class TerrainChunks {
       }
     }
     missing.sort((a, b) => a.d2 - b.d2);
-    let budget = this.map.size === 0 ? BOOT_BUDGET : BAKE_BUDGET;
+    let budget = this.map.size === 0 ? this.bootBudget : this.bakeBudget;
     while (missing.length > 0 && budget > 0) {
       const r = missing.shift() as { cx: number; cz: number; d2: number };
       const built = this.build(r.cx, r.cz, world);
@@ -280,7 +299,7 @@ export class TerrainChunks {
       const z0 = ch.cz * CHUNK_CELL;
       const dx = x0 + CHUNK_CELL / 2 - cam[0];
       const dz = z0 + CHUNK_CELL / 2 - cam[2];
-      const lod = TerrainChunks.lodOf(Math.hypot(dx, dz));
+      const lod = this.lodOf(Math.hypot(dx, dz));
       if (
         !aBoxVisible(pl, x0, ch.minH - H_PAD, z0, x0 + CHUNK_CELL, ch.maxH + H_PAD, z0 + CHUNK_CELL)
       )
