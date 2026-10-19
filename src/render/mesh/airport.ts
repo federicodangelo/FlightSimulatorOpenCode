@@ -35,6 +35,9 @@ const CON_AL = 110;
 const TOWER_AL = 20;
 const TOWER_LA = 40;
 const TOWER_BEACON_Y = 21.9;
+const BEACON_RATE = 2.1;
+const BEACON_R = 1.3;
+const BEACON_FACES = 4;
 
 const SEG = [
   [1.8, 7.2, 13.8, 16],
@@ -123,7 +126,7 @@ export function buildRunwayLights(
   const dark = Math.min(1, Math.max(0, (0.42 - ctx.env.AMB) / 0.12));
   if (dark < 0.03) return o;
   const aEdge = 0.35 + 0.55 * dark;
-  const beacon = aEdge * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time * 3.2)));
+  const spin = time * BEACON_RATE;
   for (const a of terrain.airports) {
     if (Math.hypot(a.x - cam[0], a.z - cam[2]) > DRAW_DIST_M) continue;
     const f = rwyFrame(a);
@@ -159,12 +162,21 @@ export function buildRunwayLights(
       o = glow(al, hw + TLY0 + 0.8, [0.25, 0.45, 1], aEdge * 0.85, 1.1);
       o = glow(al, hw + TLY1 - 0.8, [0.25, 0.45, 1], aEdge * 0.85, 1.1);
     }
-    const bp: P3 = [
-      a.x + f.ax * TOWER_AL + f.px * (hw + TOWER_LA),
-      a.padH + TOWER_BEACON_Y,
-      a.z + f.az * TOWER_AL + f.pz * (hw + TOWER_LA),
-    ];
-    o = glowAt(bp, [1, 0.15, 0.12], beacon, 1.5);
+    const tcx = a.x + f.ax * TOWER_AL + f.px * (hw + TOWER_LA);
+    const tcz = a.z + f.az * TOWER_AL + f.pz * (hw + TOWER_LA);
+    for (let k = 0; k < BEACON_FACES; k++) {
+      const ph = (k * Math.PI) / 2;
+      const dx = f.ax * Math.cos(ph) + f.px * Math.sin(ph);
+      const dz = f.az * Math.cos(ph) + f.pz * Math.sin(ph);
+      const lit = Math.max(0, Math.cos(spin - ph));
+      const aq = aEdge * (0.05 + 0.95 * lit * lit * lit * lit);
+      o = glowAt(
+        [tcx + dx * BEACON_R, a.padH + TOWER_BEACON_Y, tcz + dz * BEACON_R],
+        [1, 0.2, 0.15],
+        aq,
+        1.4,
+      );
+    }
   }
   return o;
 }
