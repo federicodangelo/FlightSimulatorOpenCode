@@ -5,15 +5,15 @@ import { CHUNK_CELLS, TS } from './common.ts';
 
 export const TREE_R = 2600;
 
-// Crossing yaw of the two quads per tree (45/135 deg); CULL_FACE is never
-// enabled so each quad reads from both sides.
+// Crossing yaw of the two triangles per tree (45/135 deg); CULL_FACE is never
+// enabled so each triangle reads from both sides.
 const CROSS_DIRS: [number, number][] = [
   [Math.SQRT1_2, Math.SQRT1_2],
   [-Math.SQRT1_2, Math.SQRT1_2],
 ];
 
 export interface BakedTrees {
-  verts: Float32Array; // stride 7 (pos + rgba), non-indexed triangles, 12 verts/tree
+  verts: Float32Array; // stride 7 (pos + rgba), non-indexed triangles, 6 verts/tree
   nTrees: number;
 }
 
@@ -26,7 +26,7 @@ export interface BakedTrees {
 // the distance cap moved to draw time (TREE_R * drawDistMult).
 export function bakeTrees(x0: number, z0: number, terrain: TerrainField): BakedTrees {
   const ts = terrain.treeSeed();
-  const d = new Float32Array(CHUNK_CELLS * CHUNK_CELLS * 12 * 7);
+  const d = new Float32Array(CHUNK_CELLS * CHUNK_CELLS * 6 * 7);
   const ix0 = Math.round(x0 / TS);
   const iz0 = Math.round(z0 / TS);
   let o = 0;
@@ -57,18 +57,11 @@ export function bakeTrees(x0: number, z0: number, terrain: TerrainField): BakedT
       const cb = 46 * g;
       nTrees++;
       for (const [ax, az] of CROSS_DIRS) {
-        const dx = ax * hw;
-        const dz = az * hw;
-        const xA = x - dx;
-        const xB = x + dx;
-        const zA = z - dz;
-        const zB = z + dz;
-        push(xA, th, zA, cr, cg, cb);
-        push(xB, th, zB, cr, cg, cb);
-        push(xB, th + h, zB, cr, cg, cb);
-        push(xA, th, zA, cr, cg, cb);
-        push(xB, th + h, zB, cr, cg, cb);
-        push(xA, th + h, zA, cr, cg, cb);
+        // Isosceles triangle: base along the crossing yaw, apex straight up
+        // over the tree center.
+        push(x - ax * hw, th, z - az * hw, cr, cg, cb);
+        push(x + ax * hw, th, z + az * hw, cr, cg, cb);
+        push(x, th + h, z, cr, cg, cb);
       }
     }
   }

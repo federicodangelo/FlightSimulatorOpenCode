@@ -33,29 +33,29 @@ class FlatField extends TerrainField {
 }
 
 const VSTRIDE = 7;
-const PER_TREE = 12 * VSTRIDE;
-const MAX_OVERHANG = 34 * 0.28 + 1; // largest corner offset of a quad
+const PER_TREE = 6 * VSTRIDE;
+const MAX_OVERHANG = 34 * 0.28 + 1; // largest corner offset of a triangle base
 
 function centroidXZ(b: { verts: Float32Array }, t: number): [number, number] {
   let cx = 0;
   let cz = 0;
-  for (let v = 0; v < 12; v++) {
+  for (let v = 0; v < 6; v++) {
     const i = t * PER_TREE + v * VSTRIDE;
     cx += b.verts[i];
     cz += b.verts[i + 2];
   }
-  return [cx / 12, cz / 12];
+  return [cx / 6, cz / 6];
 }
 
 describe('bakeTrees', () => {
-  test('flat habitable chunk bakes crossed quads with sane structure', () => {
+  test('flat habitable chunk bakes triangle pairs with sane structure', () => {
     const b = bakeTrees(0, 0, new FlatField());
     expect(b.nTrees).toBeGreaterThan(0);
     expect(b.nTrees).toBeLessThanOrEqual(256);
     expect(b.verts.length).toBe(b.nTrees * PER_TREE);
     for (let t = 0; t < b.nTrees; t++) {
       const base = t * PER_TREE;
-      for (let v = 0; v < 12; v++) {
+      for (let v = 0; v < 6; v++) {
         const i = base + v * VSTRIDE;
         const x = b.verts[i];
         const y = b.verts[i + 1];
@@ -73,27 +73,27 @@ describe('bakeTrees', () => {
         }
         expect(b.verts[i + 6]).toBe(1);
       }
-      // every tree is two quads: 4 corners on the base band, 4 on the top band
+      // every tree is two orthogonal triangles: 4 base verts, 2 apexes
       let top = 0;
-      for (let v = 0; v < 12; v++) if (b.verts[base + v * VSTRIDE + 1] > 200.5) top++;
-      expect(top).toBe(6);
+      for (let v = 0; v < 6; v++) if (b.verts[base + v * VSTRIDE + 1] > 200.5) top++;
+      expect(top).toBe(2);
     }
   });
 
-  test('quad corners stay within half-diagonals of the cell they belong to', () => {
+  test('triangle verts stay within hw of the cell they belong to', () => {
     const b = bakeTrees(0, 0, new FlatField());
     const TS = 70;
     const maxHw = 34 * 0.28;
     for (let t = 0; t < b.nTrees; t++) {
       let cx = 0;
       let cz = 0;
-      for (let v = 0; v < 12; v++) {
+      for (let v = 0; v < 6; v++) {
         const i = t * PER_TREE + v * VSTRIDE;
         cx += b.verts[i];
         cz += b.verts[i + 2];
       }
-      cx /= 12;
-      cz /= 12;
+      cx /= 6;
+      cz /= 6;
       const ix = Math.floor(cx / TS);
       const iz = Math.floor(cz / TS);
       expect(cx).toBeGreaterThanOrEqual(ix * TS - maxHw);
