@@ -3,12 +3,14 @@ import type { Plane } from '../core/plane.ts';
 import type { TerrainField } from '../core/terrain.ts';
 import type { Vec2, Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
+import { DebrisSystem } from './debris.ts';
 import { Env } from './env.ts';
 import { type MainProg, makeMainProg, makeSprProg, makeTexture, type SprProg } from './gl.ts';
 import { buildAirports, buildRunwayLights } from './mesh/airport.ts';
 import { buildBirds } from './mesh/birds.ts';
 import { buildCockpit } from './mesh/cockpit.ts';
 import { frustumPlanes, type MeshCtx } from './mesh/common.ts';
+import { buildDebris } from './mesh/debris.ts';
 import {
   buildPlane,
   buildPropBlades,
@@ -41,6 +43,8 @@ export class Renderer implements MeshCtx {
   public ctx: CanvasRenderingContext2D;
   public cam = new Camera();
   private ps = new ParticleSystem();
+  private debris = new DebrisSystem();
+  private wrecked = false;
   private planeMesh: MeshTri[];
   public W = 0;
   public H = 0;
@@ -148,13 +152,16 @@ export class Renderer implements MeshCtx {
     this.ps.emit(x, y, z, vx, vy, vz, life, r, kind);
   }
 
-  public explode(x: number, y: number, z: number) {
+  public explode(x: number, y: number, z: number, vx = 0, vy = 0, vz = 0) {
     this.ps.explode(x, y, z);
+    this.debris.burst(x, y, z, vx, vy, vz);
+    this.wrecked = true;
     this.shake = 1;
   }
 
   public splash(x: number, y: number, z: number) {
     this.ps.splash(x, y, z);
+    this.wrecked = true;
     this.shake = 0.6;
   }
 
@@ -164,6 +171,8 @@ export class Renderer implements MeshCtx {
 
   public clearParts() {
     this.ps.clear();
+    this.debris.clear();
+    this.wrecked = false;
   }
 
   public project(p: Vec3): [number, number, number] | null {
@@ -266,12 +275,16 @@ export class Renderer implements MeshCtx {
     o = buildAirports(this, this.terrain, cam, od, o);
     o = buildBirds(this, world, plane, time, od, o);
     o = buildRings(this, world, cam, time, od, o, false);
-    if (!cockpit) {
-      o = buildPlane(this, plane, this.planeMesh, od, o);
-      o = buildPropBlades(this, plane, od, o);
+    if (!this.wrecked) {
+      if (!cockpit) {
+        o = buildPlane(this, plane, this.planeMesh, od, o);
+        o = buildPropBlades(this, plane, od, o);
+      } else {
+        o = buildCockpit(this, plane, od, o);
+        o = buildPropBlades(this, plane, od, o);
+      }
     } else {
-      o = buildCockpit(this, plane, od, o);
-      o = buildPropBlades(this, plane, od, o);
+      o = buildDebris(this, this.debris.list, od, o);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufIdx);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.idxData.subarray(0, k), gl.STREAM_DRAW);
@@ -291,9 +304,9 @@ export class Renderer implements MeshCtx {
 
     let b = 0;
     const bd = this.blendData;
-    if (!cockpit) b = buildShadow(this, plane, bd, b);
+    if (!cockpit && !this.wrecked) b = buildShadow(this, plane, bd, b);
     b = buildRings(this, world, cam, time, bd, b, true);
-    b = buildPropDisc(this, plane, bd, b);
+    if (!this.wrecked) b = buildPropDisc(this, plane, bd, b);
     b = buildRain(this, world, plane, bd, b);
     b = buildRunwayLights(this, this.terrain, cam, bd, b);
     gl.enable(gl.BLEND);
@@ -302,6 +315,7 @@ export class Renderer implements MeshCtx {
     this.drawMain(view, proj, this.bufBlend, bd, b / 7, 0, 0);
 
     this.ps.update(dt, this.wind);
+    this.debris.update(dt, (x, z) => this.terrain.height(x, z));
     let s = 0;
     const sd = this.spr.data;
     s = buildClouds(this, world, cam, sd, s);

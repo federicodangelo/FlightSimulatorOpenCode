@@ -598,7 +598,7 @@ export class Game {
         this.audio.crash();
         this.audio.silenceEngine();
         if (e.water) this.renderer.splash(e.x, 0, e.z);
-        else this.renderer.explode(e.x, e.y, e.z);
+        else this.renderer.explode(e.x, e.y, e.z, this.plane.vx, this.plane.vy, this.plane.vz);
         if (this.sim.scoring.checkBest()) this.saveBest(this.mode);
         break;
       case 'finish':
