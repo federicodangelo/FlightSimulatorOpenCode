@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { mapKeys } from '../src/core/input.ts';
 import {
+  actionForKey,
   DEFAULT_KEYMAP,
   defaultKeymap,
   KEY_ACTIONS,
@@ -60,6 +61,27 @@ describe('rebind', () => {
     const m = defaultKeymap();
     rebind(m, 'throttleUp', 'q');
     expect(parseKeymap(serializeKeymap(m))).toEqual(m);
+  });
+});
+
+describe('actionForKey', () => {
+  test('maps default one-shot keys to their actions', () => {
+    const m = defaultKeymap();
+    expect(actionForKey(m, 'r')).toBe('restart');
+    expect(actionForKey(m, 'tab')).toBe('directTo');
+    expect(actionForKey(m, 'g')).toBe('gear');
+    expect(actionForKey(m, 'f')).toBe('flaps');
+    expect(actionForKey(m, 't')).toBe('trimReset');
+    expect(actionForKey(m, 'c')).toBe('view');
+  });
+
+  test('follows rebound keys and unmapped keys return null', () => {
+    const m = defaultKeymap();
+    rebind(m, 'gear', 'j');
+    rebind(m, 'rudderLeft', 'g');
+    expect(actionForKey(m, 'j')).toBe('gear');
+    expect(actionForKey(m, 'g')).toBe('rudderLeft');
+    expect(actionForKey(m, 'escape')).toBeNull();
   });
 });
 

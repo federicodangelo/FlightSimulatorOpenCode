@@ -3,7 +3,7 @@ import type { Plane } from './plane.ts';
 import type { Cloud, CloudPuff, Flock, RainDrop, Vec2, WeatherCell } from './types.ts';
 
 export class Weather {
-  public static CELL = 1024;
+  public static readonly CELL = 1024;
   private height: (x: number, z: number) => number;
   private rand: () => number;
   public rainDrops: RainDrop[] = [];

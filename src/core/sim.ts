@@ -1,4 +1,4 @@
-import { type Airport, rwyFrame } from './airport.ts';
+import { rwyFrame } from './airport.ts';
 import { demoInput } from './autopilot.ts';
 import { Fuel } from './fuel.ts';
 import { FlightFx } from './fx.ts';
@@ -356,16 +356,8 @@ export class Simulation {
       }
     }
     if (!this.crashed) {
-      let na: Airport | null = null;
-      let nd = 3000;
-      for (const a of this.terrain.airports) {
-        const d = Math.hypot(a.x - this.plane.x, a.z - this.plane.z);
-        if (d < nd) {
-          nd = d;
-          na = a;
-        }
-      }
-      if (na) {
+      const na = nearestAirport(this.terrain.airports, this.plane.x, this.plane.z);
+      if (na && Math.hypot(na.x - this.plane.x, na.z - this.plane.z) < 3000) {
         const pp = this.pattern.update(na, this.plane.x, this.plane.z, this.plane.yaw);
         if (pp) {
           this.scoring.addBonus(pp);

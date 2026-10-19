@@ -9,7 +9,13 @@ export type KeyAction =
   | 'rudderRight'
   | 'trimUp'
   | 'trimDown'
-  | 'brake';
+  | 'brake'
+  | 'restart'
+  | 'directTo'
+  | 'gear'
+  | 'flaps'
+  | 'trimReset'
+  | 'view';
 
 export const KEY_ACTIONS: KeyAction[] = [
   'throttleUp',
@@ -23,6 +29,12 @@ export const KEY_ACTIONS: KeyAction[] = [
   'trimUp',
   'trimDown',
   'brake',
+  'restart',
+  'directTo',
+  'gear',
+  'flaps',
+  'trimReset',
+  'view',
 ];
 
 export const KEY_LABELS: Record<KeyAction, string> = {
@@ -37,6 +49,12 @@ export const KEY_LABELS: Record<KeyAction, string> = {
   trimUp: 'Trim up',
   trimDown: 'Trim down',
   brake: 'Wheel brakes',
+  restart: 'Restart flight',
+  directTo: 'Cycle direct-to',
+  gear: 'Toggle gear',
+  flaps: 'Cycle flaps',
+  trimReset: 'Reset trim',
+  view: 'Toggle view',
 };
 
 export type KeyMap = Record<KeyAction, string[]>;
@@ -53,6 +71,12 @@ export const DEFAULT_KEYMAP: KeyMap = {
   trimUp: [','],
   trimDown: ['.'],
   brake: ['b', ' '],
+  restart: ['r'],
+  directTo: ['tab'],
+  gear: ['g'],
+  flaps: ['f'],
+  trimReset: ['t'],
+  view: ['c'],
 };
 
 export function defaultKeymap(): KeyMap {
@@ -87,4 +111,11 @@ export function rebind(map: KeyMap, action: KeyAction, key: string): void {
   const k = key.toLowerCase();
   for (const a of KEY_ACTIONS) map[a] = map[a].filter((x) => x !== k);
   map[action] = [...map[action], k];
+}
+
+export function actionForKey(map: KeyMap, key: string): KeyAction | null {
+  for (const a of KEY_ACTIONS) {
+    if (map[a].includes(key)) return a;
+  }
+  return null;
 }

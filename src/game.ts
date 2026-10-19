@@ -1,5 +1,6 @@
 import { type GamepadType, mapKeys, mapTouch } from './core/input.ts';
 import {
+  actionForKey,
   defaultKeymap,
   type KeyAction,
   type KeyMap,
@@ -82,12 +83,15 @@ export class Game {
         else if (this.over) this.toMenu();
         else this.togglePause();
       }
-      if (k === 'r' && (this.state === 'playing' || this.crashed || this.over)) this.restart();
-      if (k === 'tab' && this.state === 'playing') this.sim.cycleDirectTo();
-      if (k === 'g' && this.state === 'playing') this.sim.setGear(this.plane.gearCmd ? 0 : 1);
-      if (k === 'f' && this.state === 'playing') this.sim.cycleFlaps();
-      if (k === 't' && this.state === 'playing') this.sim.resetTrim();
-      if (k === 'c' && this.state === 'playing') this.toggleView();
+      const act = actionForKey(this.keymap, k);
+      if (act === 'restart' && (this.state === 'playing' || this.crashed || this.over))
+        this.restart();
+      else if (act === 'directTo' && this.state === 'playing') this.sim.cycleDirectTo();
+      else if (act === 'gear' && this.state === 'playing')
+        this.sim.setGear(this.plane.gearCmd ? 0 : 1);
+      else if (act === 'flaps' && this.state === 'playing') this.sim.cycleFlaps();
+      else if (act === 'trimReset' && this.state === 'playing') this.sim.resetTrim();
+      else if (act === 'view' && this.state === 'playing') this.toggleView();
     });
 
     this.renderer.cv.addEventListener('click', () => {
