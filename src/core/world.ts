@@ -1,9 +1,10 @@
 import { nearAirport } from './airport.ts';
+import { Flocks } from './flocks.ts';
 import type { Plane } from './plane.ts';
 import { crossesRing, RING_PTS } from './rings.ts';
 import { RingSpawner } from './spawn.ts';
 import type { TerrainField } from './terrain.ts';
-import type { Flock, Ring, WeatherCell } from './types.ts';
+import type { Ring, WeatherCell } from './types.ts';
 import { Weather } from './weather.ts';
 
 const RING_COUNT = 10;
@@ -12,6 +13,7 @@ const AIRPORT_AVOID_M = 700;
 
 export class World {
   public weather: Weather;
+  public flocks: Flocks;
   public spawner: RingSpawner;
   public rings: Ring[] = [];
   public ringsEnabled: boolean;
@@ -24,6 +26,7 @@ export class World {
   ) {
     const height = (x: number, z: number): number => terrain.height(x, z);
     this.weather = new Weather(height, rand);
+    this.flocks = new Flocks(height, rand);
     this.weather.seed(plane.x, plane.z);
     this.spawner = new RingSpawner(height, (x, z) =>
       nearAirport(terrain.airports, x, z, AIRPORT_AVOID_M),
@@ -50,10 +53,6 @@ export class World {
     }
   }
 
-  public get flocks(): Flock[] {
-    return this.weather.flocks;
-  }
-
   public get cells(): ReadonlyMap<number, WeatherCell> {
     return this.weather.cells;
   }
@@ -63,6 +62,7 @@ export class World {
 
   public update(dt: number, plane: Plane): number {
     this.weather.update(dt, plane);
+    this.flocks.update(dt, plane);
     if (!this.ringsEnabled) return 0;
     let pts = 0;
     const qx = plane.x - plane.vx * dt,

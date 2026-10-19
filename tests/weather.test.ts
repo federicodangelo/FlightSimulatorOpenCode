@@ -78,20 +78,6 @@ describe('Weather constructor', () => {
     expect(weather.cells.size).toBeGreaterThan(0);
   });
 
-  test('generates 4 flocks with matching phase arrays', () => {
-    const { weather } = make();
-    expect(weather.flocks.length).toBe(4);
-    for (const f of weather.flocks) {
-      expect(f.n).toBeGreaterThanOrEqual(7);
-      expect(f.n).toBeLessThanOrEqual(12);
-      expect(f.ph.length).toBe(f.n);
-      expect(f.y).toBeGreaterThanOrEqual(250);
-      expect(f.y).toBeLessThan(900);
-      expect(f.spd).toBeGreaterThanOrEqual(14);
-      expect(f.spd).toBeLessThan(24);
-    }
-  });
-
   test('seed populates a ring of cells around the plane', () => {
     const { plane, weather } = make();
     weather.seed(plane.x, plane.z);
@@ -341,31 +327,6 @@ describe('Weather.update', () => {
     const t0 = weather.t;
     step(weather, plane, 10);
     expect(weather.t).toBeCloseTo(t0 + 10 / 60, 10);
-  });
-
-  test('nearby flocks drift slowly', () => {
-    const { plane, weather } = make();
-    const f = weather.flocks[0];
-    f.x = plane.x + 100;
-    f.z = plane.z + 100;
-    const x0 = f.x;
-    weather.update(1 / 60, plane);
-    expect(Math.abs(f.x - x0)).toBeLessThan(1);
-  });
-
-  test('far flocks respawn near the plane, facing it', () => {
-    const { plane, weather } = make();
-    const f = weather.flocks[0];
-    f.x = plane.x + 9000;
-    f.z = plane.z;
-    weather.update(1 / 60, plane);
-    const d = Math.hypot(f.x - plane.x, f.z - plane.z);
-    expect(d).toBeGreaterThanOrEqual(1500);
-    expect(d).toBeLessThanOrEqual(2700);
-    const toPlane = Math.atan2(plane.z - f.z, plane.x - f.x);
-    let diff = Math.atan2(Math.sin(f.a - toPlane), Math.cos(f.a - toPlane));
-    if (diff < 0) diff = -diff;
-    expect(diff).toBeLessThanOrEqual(0.6);
   });
 });
 

@@ -10,7 +10,7 @@ export function buildBirds(
   d: Float32Array,
   o: number,
 ): number {
-  for (const f of world.flocks) {
+  for (const f of world.flocks.list) {
     const dx = f.x - plane.x,
       dz = f.z - plane.z;
     if (dx * dx + dz * dz > 3000 * 3000) continue;
