@@ -216,96 +216,95 @@ export function buildWater(
 ): [number, number] {
   cache.checkGen(gen);
   if (highQuality) cache.refreshShadow(world);
-  const lat = highQuality ? Math.min(viewDist, LATTICE_DIST) : 0;
-  if (lat > 0) {
-    const ix0 = Math.floor((plane.x - lat) / WATER_STEP),
-      ix1 = Math.ceil((plane.x + lat) / WATER_STEP);
-    const iz0 = Math.floor((plane.z - lat) / WATER_STEP),
-      iz1 = Math.ceil((plane.z + lat) / WATER_STEP);
-    const bx0 = Math.floor(ix0 / BLOCK_CELLS),
-      bx1 = Math.floor((ix1 - 1) / BLOCK_CELLS);
-    const bz0 = Math.floor(iz0 / BLOCK_CELLS),
-      bz1 = Math.floor((iz1 - 1) / BLOCK_CELLS);
-    for (let bx = bx0; bx <= bx1; bx++) {
-      for (let bz = bz0; bz <= bz1; bz++) {
-        const x0 = bx * BLOCK_SPAN,
-          z0 = bz * BLOCK_SPAN;
-        const x1 = x0 + BLOCK_SPAN,
-          z1 = z0 + BLOCK_SPAN;
-        if (!aBoxVisible(pl, x0, 0, z0, x1, 0, z1)) continue;
-        const blk = cache.ensure(bx, bz, height, world);
+  const px = plane.x,
+    pz = plane.z;
+  const ix0 = Math.floor((px - viewDist) / WATER_STEP),
+    ix1 = Math.ceil((px + viewDist) / WATER_STEP);
+  const iz0 = Math.floor((pz - viewDist) / WATER_STEP),
+    iz1 = Math.ceil((pz + viewDist) / WATER_STEP);
+  const bx0 = Math.floor(ix0 / BLOCK_CELLS),
+    bx1 = Math.floor((ix1 - 1) / BLOCK_CELLS);
+  const bz0 = Math.floor(iz0 / BLOCK_CELLS),
+    bz1 = Math.floor((iz1 - 1) / BLOCK_CELLS);
+  for (let bx = bx0; bx <= bx1; bx++) {
+    for (let bz = bz0; bz <= bz1; bz++) {
+      const x0 = bx * BLOCK_SPAN,
+        z0 = bz * BLOCK_SPAN;
+      const x1 = x0 + BLOCK_SPAN,
+        z1 = z0 + BLOCK_SPAN;
+      if (!aBoxVisible(pl, x0, 0, z0, x1, 0, z1)) continue;
+      const flat =
+        !highQuality ||
+        x1 <= px - LATTICE_DIST ||
+        x0 >= px + LATTICE_DIST ||
+        z1 <= pz - LATTICE_DIST ||
+        z0 >= pz + LATTICE_DIST;
+      if (flat) {
         const vbase = o / 7;
-        if (vbase + BLOCK_VERTS > 65536) throw new Error('water exceeds 16-bit index range');
-        if (o + BLOCK_VERTS * 7 > d.length) throw new Error('vertex buffer overflow');
-        d.set(blk.verts, o);
-        o += BLOCK_VERTS * 7;
-        const qi = blk.idx;
-        if (boxInside(pl, x0, 0, z0, x1, 0, z1)) {
-          if (k + BLOCK_IDX > idx.length) throw new Error('index buffer overflow');
-          for (let i = 0; i < BLOCK_IDX; i++) idx[k++] = qi[i] + vbase;
-        } else {
-          for (let q = 0; q < BLOCK_CELLS * BLOCK_CELLS; q++) {
-            const a = (q / BLOCK_CELLS) | 0,
-              c = q % BLOCK_CELLS;
-            const qx0 = x0 + a * WATER_STEP,
-              qz0 = z0 + c * WATER_STEP;
-            const qx1 = qx0 + WATER_STEP,
-              qz1 = qz0 + WATER_STEP;
-            if (!quadVisible(pl, qx0, 0, qz0, qx1, 0, qz0, qx1, 0, qz1, qx0, 0, qz1)) continue;
-            if (k + 6 > idx.length) throw new Error('index buffer overflow');
-            const s = q * 6;
-            for (let i = 0; i < 6; i++) idx[k++] = qi[s + i] + vbase;
-          }
+        if (vbase + 4 > 65536) throw new Error('water exceeds 16-bit index range');
+        if (o + 28 > d.length) throw new Error('vertex buffer overflow');
+        d[o] = x0;
+        d[o + 1] = 0;
+        d[o + 2] = z0;
+        d[o + 3] = 1;
+        d[o + 4] = 0;
+        d[o + 5] = 0;
+        d[o + 6] = 1;
+        d[o + 7] = x1;
+        d[o + 8] = 0;
+        d[o + 9] = z0;
+        d[o + 10] = 1;
+        d[o + 11] = 0;
+        d[o + 12] = 0;
+        d[o + 13] = 1;
+        d[o + 14] = x1;
+        d[o + 15] = 0;
+        d[o + 16] = z1;
+        d[o + 17] = 1;
+        d[o + 18] = 0;
+        d[o + 19] = 0;
+        d[o + 20] = 1;
+        d[o + 21] = x0;
+        d[o + 22] = 0;
+        d[o + 23] = z1;
+        d[o + 24] = 1;
+        d[o + 25] = 0;
+        d[o + 26] = 0;
+        d[o + 27] = 1;
+        o += 28;
+        if (k + 6 > idx.length) throw new Error('index buffer overflow');
+        idx[k++] = vbase;
+        idx[k++] = vbase + 1;
+        idx[k++] = vbase + 2;
+        idx[k++] = vbase;
+        idx[k++] = vbase + 2;
+        idx[k++] = vbase + 3;
+        continue;
+      }
+      const blk = cache.ensure(bx, bz, height, world);
+      const vbase = o / 7;
+      if (vbase + BLOCK_VERTS > 65536) throw new Error('water exceeds 16-bit index range');
+      if (o + BLOCK_VERTS * 7 > d.length) throw new Error('vertex buffer overflow');
+      d.set(blk.verts, o);
+      o += BLOCK_VERTS * 7;
+      const qi = blk.idx;
+      if (boxInside(pl, x0, 0, z0, x1, 0, z1)) {
+        if (k + BLOCK_IDX > idx.length) throw new Error('index buffer overflow');
+        for (let i = 0; i < BLOCK_IDX; i++) idx[k++] = qi[i] + vbase;
+      } else {
+        for (let q = 0; q < BLOCK_CELLS * BLOCK_CELLS; q++) {
+          const a = (q / BLOCK_CELLS) | 0,
+            c = q % BLOCK_CELLS;
+          const qx0 = x0 + a * WATER_STEP,
+            qz0 = z0 + c * WATER_STEP;
+          const qx1 = qx0 + WATER_STEP,
+            qz1 = qz0 + WATER_STEP;
+          if (!quadVisible(pl, qx0, 0, qz0, qx1, 0, qz0, qx1, 0, qz1, qx0, 0, qz1)) continue;
+          if (k + 6 > idx.length) throw new Error('index buffer overflow');
+          const s = q * 6;
+          for (let i = 0; i < 6; i++) idx[k++] = qi[s + i] + vbase;
         }
       }
-    }
-  }
-  if (viewDist > lat) {
-    const q = viewDist * 1.5;
-    const x0 = plane.x - q,
-      z0 = plane.z - q;
-    const x1 = plane.x + q,
-      z1 = plane.z + q;
-    if (quadVisible(pl, x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1)) {
-      const vbase = o / 7;
-      if (vbase + 4 > 65536) throw new Error('water exceeds 16-bit index range');
-      if (o + 28 > d.length) throw new Error('vertex buffer overflow');
-      d[o] = x0;
-      d[o + 1] = 0;
-      d[o + 2] = z0;
-      d[o + 3] = 1;
-      d[o + 4] = 0;
-      d[o + 5] = 0;
-      d[o + 6] = 1;
-      d[o + 7] = x1;
-      d[o + 8] = 0;
-      d[o + 9] = z0;
-      d[o + 10] = 1;
-      d[o + 11] = 0;
-      d[o + 12] = 0;
-      d[o + 13] = 1;
-      d[o + 14] = x1;
-      d[o + 15] = 0;
-      d[o + 16] = z1;
-      d[o + 17] = 1;
-      d[o + 18] = 0;
-      d[o + 19] = 0;
-      d[o + 20] = 1;
-      d[o + 21] = x0;
-      d[o + 22] = 0;
-      d[o + 23] = z1;
-      d[o + 24] = 1;
-      d[o + 25] = 0;
-      d[o + 26] = 0;
-      d[o + 27] = 1;
-      o += 28;
-      if (k + 6 > idx.length) throw new Error('index buffer overflow');
-      idx[k++] = vbase;
-      idx[k++] = vbase + 1;
-      idx[k++] = vbase + 2;
-      idx[k++] = vbase;
-      idx[k++] = vbase + 2;
-      idx[k++] = vbase + 3;
     }
   }
   return [o, k];
@@ -359,9 +358,9 @@ export class Water {
   }
 
   private allocate(): void {
-    const nb = Math.ceil((2 * Math.min(this.viewDist, LATTICE_DIST)) / BLOCK_SPAN) + 2;
-    this.data = new Float32Array(nb * nb * BLOCK_VERTS * 7 + 28);
-    this.idx = new Uint16Array(nb * nb * BLOCK_IDX + 6);
+    const nb = Math.ceil((2 * this.viewDist) / BLOCK_SPAN) + 2;
+    this.data = new Float32Array(nb * nb * BLOCK_VERTS * 7);
+    this.idx = new Uint16Array(nb * nb * BLOCK_IDX);
   }
 
   public setViewScale(mult: number): void {

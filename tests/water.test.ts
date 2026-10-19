@@ -1,12 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Plane } from '../src/core/plane.ts';
-import {
-  BLOCK_IDX,
-  BLOCK_VERTS,
-  buildWater,
-  LATTICE_DIST,
-  WaterCache,
-} from '../src/render/water.ts';
+import { BLOCK_IDX, BLOCK_VERTS, buildWater, WaterCache } from '../src/render/water.ts';
 import { allVisiblePlanes, makeWorld } from './renderhelpers.ts';
 
 const BVIS_1X = 36;
@@ -89,12 +83,13 @@ describe('buildWater', () => {
     expect(d[2]).toBe(-8000);
   });
 
-  test('high quality caps the lattice at 6000 m and adds one far quad at 12000 m view', () => {
+  test('high quality caps the lattice at 6000 m; far blocks become own flat quads', () => {
     const { world, plane } = setup();
     const cache = new WaterCache();
-    const blocks = 36;
-    const d = new Float32Array((blocks * BLOCK_VERTS + 4) * 7);
-    const idx = new Uint16Array(blocks * BLOCK_IDX + 6);
+    const lat = 36;
+    const flat = 108;
+    const d = new Float32Array((lat * BLOCK_VERTS + flat * 4) * 7);
+    const idx = new Uint16Array(lat * BLOCK_IDX + flat * 6);
     const [o, k] = buildWater(
       world,
       plane,
@@ -109,31 +104,24 @@ describe('buildWater', () => {
       idx,
       0,
     );
-    expect(cache.size()).toBe(blocks);
-    expect(o).toBe((blocks * BLOCK_VERTS + 4) * 7);
-    expect(k).toBe(blocks * BLOCK_IDX + 6);
-    expect(d[0]).toBe(-LATTICE_DIST);
-    const qo = blocks * BLOCK_VERTS * 7;
-    expect(d[qo]).toBe(-18000);
-    expect(d[qo + 2]).toBe(-18000);
-    expect(d[qo + 7]).toBe(18000);
-    expect(d[qo + 9]).toBe(-18000);
-    expect(d[qo + 16]).toBe(18000);
-    expect(d[qo + 23]).toBe(18000);
-    for (let v = 0; v < 4; v++) {
-      expect(d[qo + v * 7 + 1]).toBe(0);
-      expect(d[qo + v * 7 + 3]).toBe(1);
-      expect(d[qo + v * 7 + 6]).toBe(1);
-    }
-    expect(idx.subarray(k - 6)).toEqual(new Uint16Array([2916, 2917, 2918, 2916, 2918, 2919]));
+    expect(cache.size()).toBe(lat);
+    expect(o).toBe((lat * BLOCK_VERTS + flat * 4) * 7);
+    expect(k).toBe(lat * BLOCK_IDX + flat * 6);
+    expect(d[0]).toBe(-12000);
+    expect(d[2]).toBe(-12000);
+    expect(d[3]).toBe(1);
+    expect(d[6]).toBe(1);
+    expect(idx.subarray(0, 6)).toEqual(new Uint16Array([0, 1, 2, 0, 2, 3]));
+    for (let v = 0; v < 4; v++) expect(d[v * 7 + 1]).toBe(0);
     for (let i = 0; i < k; i++) expect(idx[i]).toBeLessThan(o / 7);
   });
 
-  test('low quality emits only the flat quad', () => {
+  test('low quality gives every block its own flat quad', () => {
     const { world, plane } = setup();
     const cache = new WaterCache();
-    const d = new Float32Array(28);
-    const idx = new Uint16Array(6);
+    const blocks = 36;
+    const d = new Float32Array(blocks * 4 * 7);
+    const idx = new Uint16Array(blocks * 6);
     const [o, k] = buildWater(
       world,
       plane,
@@ -148,15 +136,41 @@ describe('buildWater', () => {
       idx,
       0,
     );
-    expect(o).toBe(28);
-    expect(k).toBe(6);
+    expect(o).toBe(blocks * 4 * 7);
+    expect(k).toBe(blocks * 6);
     expect(cache.size()).toBe(0);
-    expect(d[0]).toBe(-9000);
-    expect(d[2]).toBe(-9000);
+    expect(d[0]).toBe(-6000);
+    expect(d[2]).toBe(-6000);
     expect(d[3]).toBe(1);
     expect(d[6]).toBe(1);
-    expect(d[7]).toBe(9000);
-    expect(idx).toEqual(new Uint16Array([0, 1, 2, 0, 2, 3]));
+    expect(idx.subarray(0, 6)).toEqual(new Uint16Array([0, 1, 2, 0, 2, 3]));
+    expect(idx.subarray(k - 6)).toEqual(new Uint16Array([140, 141, 142, 140, 142, 143]));
+  });
+
+  test('low quality at 12000 m view is 144 quads', () => {
+    const { world, plane } = setup();
+    const cache = new WaterCache();
+    const blocks = 144;
+    const d = new Float32Array(blocks * 4 * 7);
+    const idx = new Uint16Array(blocks * 6);
+    const [o, k] = buildWater(
+      world,
+      plane,
+      () => -10,
+      0,
+      12000,
+      false,
+      allVisiblePlanes(),
+      cache,
+      d,
+      0,
+      idx,
+      0,
+    );
+    expect(o).toBe(blocks * 4 * 7);
+    expect(k).toBe(blocks * 6);
+    expect(cache.size()).toBe(0);
+    expect(d[0]).toBe(-12000);
   });
 
   test('frustum culling skips whole blocks and keeps multiples of six', () => {

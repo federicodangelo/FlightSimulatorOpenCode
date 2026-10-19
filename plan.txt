@@ -88,21 +88,24 @@ WATER QUALITY TOGGLE + FLAT FAR WATER
 
 - Settings button "Water: High/Low" (waterHi, persisted like lodOn).
   High = cached lattice blocks; Low = the flat quad only.
-- High quality: the lattice is capped at LATTICE_DIST = 6000 m around the
-  plane regardless of draw distance; the sea farther than that (out to
-  1.5 x viewDist, which always passes the full-fog boundary and the far
-  clip corners) is covered by ONE flat deep-water quad: y=0, depth=1,
-  shadow alpha=1. Wave normals live in the fragment shader (world xz) so
-  the quad still shimmers; coincident lattice verts win the default LESS
-  depth test where they overlap at y=0.
-- No shader changes; the WaterCache is simply not fed in low mode and
-  survives toggles back.
+- High quality: quality is chosen per WHOLE 2000 m block. Blocks that touch
+  the LATTICE_DIST = 6000 m square around the plane get the full cached
+  lattice; blocks fully beyond it get ONE flat deep-water quad each (y=0,
+  depth=1, shadow alpha=1). The two sets tile without overlap, so nothing
+  is ever coplanar-on-top and no z-fighting is possible.
+- Wave normals live in the fragment shader (world xz) so the flat quads
+  still shimmer; terrain occludes them via the depth test.
+- Low quality = every block is a flat quad. No shader changes; the
+  WaterCache is simply not fed in low mode and survives toggles back.
 
 Steps
 -----
   [x] 1. LATTICE_DIST cap + flat far quad in buildWater;
          Water.setQualityHigh; renderer/game/ui wiring + persistence;
          extend tests/water.test.ts.
+  [x] 2. Rework: the single huge far quad could z-fight with the lattice,
+         so quality is picked per whole block and far blocks each get
+         their own quad (no overlap). Update tests/water.test.ts.
 
 
 TERRAIN CHUNKING PLAN
