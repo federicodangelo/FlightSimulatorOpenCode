@@ -136,12 +136,25 @@ export function buildRunwayLights(
       a.z + f.az * al + f.pz * la,
     ];
     const hw = a.wid / 2;
+    const GLOW_H = 1.8;
     const glowAt = (p: P3, c: C3, al: number, r: number): number => {
+      let tx = cam[0] - p[0],
+        tz = cam[2] - p[2];
+      let tl = Math.hypot(tx, tz);
+      if (tl < 0.001) {
+        tx = 1;
+        tz = 0;
+        tl = 1;
+      }
+      const ux = tz / tl,
+        uz = -tx / tl;
+      const yb = p[1];
+      const yt = p[1] + GLOW_H * r;
       const q: P3[] = [
-        [p[0] - r, p[1], p[2] - r],
-        [p[0] + r, p[1], p[2] - r],
-        [p[0] + r, p[1], p[2] + r],
-        [p[0] - r, p[1], p[2] + r],
+        [p[0] - ux * r, yb, p[2] - uz * r],
+        [p[0] + ux * r, yb, p[2] + uz * r],
+        [p[0] + ux * r, yt, p[2] + uz * r],
+        [p[0] - ux * r, yt, p[2] - uz * r],
       ];
       for (const i of [0, 1, 2, 0, 2, 3])
         o = ctx.pushV(d, o, q[i][0], q[i][1], q[i][2], c[0], c[1], c[2], al);
