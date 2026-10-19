@@ -27,13 +27,13 @@ Design summary
 ====================================================================
 W.1 NOISE: 3D value noise + fbm3 (src/core/noise.ts)
 ====================================================================
-[ ] W.1.1 hash3(x, y, z): extend existing integer hash with a third
+[x] W.1.1 hash3(x, y, z): extend existing integer hash with a third
     mixed-in constant (e.g. 1442695041), same finalizer, returns [0,1].
-[ ] W.1.2 vnoise3(x, y, z): trilinear interpolation of 8 hash3 lattice
+[x] W.1.2 vnoise3(x, y, z): trilinear interpolation of 8 hash3 lattice
     corners, reuse smooth() for all three axes.
-[ ] W.1.3 fbm3(x, y, z, oct = 4): same accumulate loop as fbm
+[x] W.1.3 fbm3(x, y, z, oct = 4): same accumulate loop as fbm
     (a = 0.5, f *= 2, a *= 0.5), z axis = time.
-[ ] W.1.4 tests/noise.test.ts: hash3 deterministic + in [0,1]; vnoise3
+[x] W.1.4 tests/noise.test.ts: hash3 deterministic + in [0,1]; vnoise3
     in [0,1] and matches corners at integer coords; fbm3 in [0, ~1) and
     differs when z changes.
 
@@ -156,7 +156,9 @@ COMMIT / WORKFLOW NOTES
   imports from render/platform/ui.
 
 PROGRESS
-- (not started)
+- W.1 done: core/noise.ts gains hash3 (3-int integer hash), vnoise3 (trilinear value noise)
+  and fbm3(x, y, z, oct = 4) with time as the z axis; noise.test.ts covers determinism,
+  [0,1] bounds, lattice-point exactness, time-axis and octave sensitivity.
 
 OPEN TUNING KNOBS (record final values here as they settle)
 - CELL size: 1024 m

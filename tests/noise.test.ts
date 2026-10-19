@@ -1,5 +1,18 @@
 import { describe, expect, test } from 'bun:test';
-import { clamp, cross, dot, fbm, fbmRidge, hash, norm, smooth, vnoise } from '../src/core/noise.ts';
+import {
+  clamp,
+  cross,
+  dot,
+  fbm,
+  fbm3,
+  fbmRidge,
+  hash,
+  hash3,
+  norm,
+  smooth,
+  vnoise,
+  vnoise3,
+} from '../src/core/noise.ts';
 import { TerrainFieldFbm } from '../src/core/terrain.ts';
 
 function lcg(seed: number): () => number {
@@ -50,6 +63,63 @@ describe('vnoise', () => {
       expect(v).toBeGreaterThanOrEqual(0);
       expect(v).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe('hash3', () => {
+  test('deterministic and in [0, 1]', () => {
+    expect(hash3(1, 2, 3)).toBe(hash3(1, 2, 3));
+    for (const [x, y, z] of [
+      [0, 0, 0],
+      [-5, 7, -9],
+      [12345, -6789, 2026],
+    ]) {
+      const h = hash3(x, y, z);
+      expect(h).toBeGreaterThanOrEqual(0);
+      expect(h).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('different coords give different values', () => {
+    expect(hash3(1, 2, 3)).not.toBe(hash3(1, 3, 2));
+    expect(hash3(1, 2, 3)).not.toBe(hash3(1, 2, 4));
+  });
+});
+
+describe('vnoise3', () => {
+  test('equals hash3 at integer lattice points', () => {
+    expect(vnoise3(3, 5, 7)).toBeCloseTo(hash3(3, 5, 7), 10);
+    expect(vnoise3(-2, 8, -4)).toBeCloseTo(hash3(-2, 8, -4), 10);
+  });
+
+  test('stays in [0, 1]', () => {
+    for (let i = 0; i < 50; i++) {
+      const v = vnoise3(i * 0.37, i * 0.91, i * -0.53);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('fbm3', () => {
+  test('stays in [0, 1)', () => {
+    for (let i = 0; i < 50; i++) {
+      const v = fbm3(i * 1.31, i * -0.77, i * 0.19);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(1);
+    }
+  });
+
+  test('time axis changes the field', () => {
+    let diffs = 0;
+    for (let i = 0; i < 20; i++) {
+      if (fbm3(i * 2.11, i * -1.37, 0) !== fbm3(i * 2.11, i * -1.37, 1.7)) diffs++;
+    }
+    expect(diffs).toBeGreaterThan(15);
+  });
+
+  test('octave count changes the field', () => {
+    expect(fbm3(1.5, 2.5, 3.5, 3)).not.toBe(fbm3(1.5, 2.5, 3.5, 5));
   });
 });
 
