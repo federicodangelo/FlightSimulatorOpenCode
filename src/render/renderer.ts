@@ -78,6 +78,7 @@ export class Renderer implements MeshCtx {
   public statCalls = 0;
   public drawDistMult = 1;
   public lodOn = true;
+  public waterHigh = true;
 
   public get camPos(): Vec3 | null {
     return this.cam.pos;
@@ -207,6 +208,11 @@ export class Renderer implements MeshCtx {
   public setLodEnabled(on: boolean): void {
     this.lodOn = on;
     if (this.gl) this.chunks.setLodEnabled(on);
+  }
+
+  public setWaterQuality(high: boolean): void {
+    this.waterHigh = high;
+    if (this.gl) this.water.setQualityHigh(high);
   }
 
   public buildView(): Float32Array {

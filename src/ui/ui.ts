@@ -611,7 +611,7 @@ function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
 
 function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = BW + PAD * 2;
-  const h = VPAD + 40 + (14 * BH + 13 * GAP) + VPAD;
+  const h = VPAD + 40 + (15 * BH + 14 * GAP) + VPAD;
   const cx = W / 2;
   const cy = H / 2;
   panel(ctx, cx, cy, w, h, false);
@@ -656,6 +656,11 @@ function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number,
   if (button(ctx, ui, cx, y, `Terrain LOD: ${g.lodOn ? 'On' : 'Off'}`)) {
     g.audio.click();
     g.toggleLod();
+  }
+  y += BH + GAP;
+  if (button(ctx, ui, cx, y, `Water: ${g.waterHi ? 'High' : 'Low'}`)) {
+    g.audio.click();
+    g.toggleWaterQuality();
   }
   y += BH + GAP;
   if (button(ctx, ui, cx, y, `Fuel: ${g.fuelOn ? 'On' : 'Off'}`)) {

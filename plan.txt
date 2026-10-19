@@ -83,6 +83,28 @@ Steps
          determinism, gen invalidation, culling invariants).
 
 
+WATER QUALITY TOGGLE + FLAT FAR WATER
+=====================================
+
+- Settings button "Water: High/Low" (waterHi, persisted like lodOn).
+  High = cached lattice blocks; Low = the flat quad only.
+- High quality: the lattice is capped at LATTICE_DIST = 6000 m around the
+  plane regardless of draw distance; the sea farther than that (out to
+  1.5 x viewDist, which always passes the full-fog boundary and the far
+  clip corners) is covered by ONE flat deep-water quad: y=0, depth=1,
+  shadow alpha=1. Wave normals live in the fragment shader (world xz) so
+  the quad still shimmers; coincident lattice verts win the default LESS
+  depth test where they overlap at y=0.
+- No shader changes; the WaterCache is simply not fed in low mode and
+  survives toggles back.
+
+Steps
+-----
+  [x] 1. LATTICE_DIST cap + flat far quad in buildWater;
+         Water.setQualityHigh; renderer/game/ui wiring + persistence;
+         extend tests/water.test.ts.
+
+
 TERRAIN CHUNKING PLAN
 =====================
 

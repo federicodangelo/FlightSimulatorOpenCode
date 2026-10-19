@@ -68,6 +68,7 @@ export class Game {
   public vis = 0;
   public drawDist = 1;
   public lodOn = true;
+  public waterHi = true;
   public fps = 60;
   private lastT = 0;
   private acc = 0;
@@ -294,6 +295,7 @@ export class Game {
         vis?: number;
         drawDist?: number;
         lodOn?: boolean;
+        waterHi?: boolean;
         fuelOn?: boolean;
         ringClock?: number;
         compassRotate?: boolean;
@@ -311,6 +313,7 @@ export class Game {
         if (typeof s.drawDist === 'number' && s.drawDist >= 1 && s.drawDist <= 4)
           this.drawDist = Math.round(s.drawDist);
         if (typeof s.lodOn === 'boolean') this.lodOn = s.lodOn;
+        if (typeof s.waterHi === 'boolean') this.waterHi = s.waterHi;
         if (typeof s.fuelOn === 'boolean') this.sim.fuelOn = s.fuelOn;
         if (s.ringClock === RING_CLOCK_SHORT_S || s.ringClock === RING_CLOCK_LONG_S)
           this.sim.ringClock = s.ringClock;
@@ -326,6 +329,7 @@ export class Game {
     this.renderer.env.setVis(this.vis);
     this.renderer.setDrawDistance(this.drawDist);
     this.renderer.setLodEnabled(this.lodOn);
+    this.renderer.setWaterQuality(this.waterHi);
   }
 
   private saveKeymap(): void {
@@ -367,6 +371,7 @@ export class Game {
           vis: this.vis,
           drawDist: this.drawDist,
           lodOn: this.lodOn,
+          waterHi: this.waterHi,
           fuelOn: this.sim.fuelOn,
           ringClock: this.sim.ringClock,
           compassRotate: this.compassRotate,
@@ -424,6 +429,12 @@ export class Game {
   public toggleLod() {
     this.lodOn = !this.lodOn;
     this.renderer.setLodEnabled(this.lodOn);
+    this.saveSettings();
+  }
+
+  public toggleWaterQuality() {
+    this.waterHi = !this.waterHi;
+    this.renderer.setWaterQuality(this.waterHi);
     this.saveSettings();
   }
 
