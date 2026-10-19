@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { TerrainState } from '../src/core/terrain.ts';
-import type { ChunkJob, ChunkResult, StateMsg } from '../src/render/chunkjobs.ts';
+import type { WeatherMirror } from '../src/core/weather.ts';
+import type { ChunkJob, ChunkResult, HashFailMsg, ToWorkerMsg } from '../src/render/chunkjobs.ts';
 import {
   bakeShadowSamples,
   ChunkScheduler,
@@ -11,9 +12,9 @@ import { ChunkStore } from '../src/render/chunks.ts';
 import { TS } from '../src/render/mesh/common.ts';
 
 class FakePort {
-  public posted: (StateMsg | ChunkJob)[] = [];
+  public posted: ToWorkerMsg[] = [];
 
-  public postMessage(msg: StateMsg | ChunkJob, _transfer?: Transferable[]): void {
+  public postMessage(msg: ToWorkerMsg, _transfer?: Transferable[]): void {
     this.posted.push(msg);
   }
 
@@ -25,6 +26,8 @@ class FakePort {
 function flatState(gen = 0): TerrainState {
   return { gen, seed: 12345, hscale: 1, treeSeed: 12345, airports: [] };
 }
+
+const mw: WeatherMirror = { fieldSeed: 1, windDir: 0, windBase: 0, windSpd: 0 };
 
 function fakeResult(gen: number, cx: number, cz: number): ChunkResult {
   return {
@@ -47,13 +50,8 @@ describe('ChunkScheduler', () => {
     const p0 = new FakePort();
     const p1 = new FakePort();
     const done: [number, number][] = [];
-    const sched = new ChunkScheduler(
-      [p0, p1],
-      1,
-      () => 0.9,
-      (cx, cz) => done.push([cx, cz]),
-    );
-    sched.setState(flatState(0));
+    const sched = new ChunkScheduler([p0, p1], 1, (cx, cz) => done.push([cx, cz]));
+    sched.setState(flatState(0), mw, 0, 0);
     expect(p0.posted[0].t).toBe('state');
     expect(p1.posted[0].t).toBe('state');
     sched.enqueue([
@@ -64,6 +62,8 @@ describe('ChunkScheduler', () => {
     ]);
     expect(p0.jobs().length).toBe(1);
     expect(p1.jobs().length).toBe(1);
+    // Jobs carry no shadow payload anymore: workers sample their own replica.
+    expect(p0.jobs()[0]).toEqual({ t: 'bake', gen: 0, cx: 0, cz: 0 });
     expect(sched.queued).toBe(2);
     expect(sched.inFlight).toBe(2);
     sched.handle(fakeResult(0, 0, 0), 0);
@@ -75,13 +75,8 @@ describe('ChunkScheduler', () => {
 
   test('enqueues each cell only once while pending', () => {
     const p0 = new FakePort();
-    const sched = new ChunkScheduler(
-      [p0],
-      1,
-      () => 0.9,
-      () => {},
-    );
-    sched.setState(flatState(0));
+    const sched = new ChunkScheduler([p0], 1, () => {});
+    sched.setState(flatState(0), mw, 0, 0);
     sched.enqueue([{ cx: 2, cz: 3 }]);
     sched.enqueue([
       { cx: 2, cz: 3 },
@@ -94,15 +89,10 @@ describe('ChunkScheduler', () => {
   test('setState clears queued jobs and discards results from a stale gen', () => {
     const p0 = new FakePort();
     const done: [number, number][] = [];
-    const sched = new ChunkScheduler(
-      [p0],
-      1,
-      () => 0.9,
-      (cx, cz) => done.push([cx, cz]),
-    );
-    sched.setState(flatState(0));
+    const sched = new ChunkScheduler([p0], 1, (cx, cz) => done.push([cx, cz]));
+    sched.setState(flatState(0), mw, 0, 0);
     sched.enqueue([{ cx: 4, cz: 4 }]);
-    sched.setState(flatState(5));
+    sched.setState(flatState(5), mw, 10, 10);
     expect(p0.posted.filter((m) => m.t === 'state').length).toBe(2);
     expect(sched.queued).toBe(0);
     expect(sched.inFlight).toBe(0);
@@ -118,13 +108,8 @@ describe('ChunkScheduler', () => {
   test('dropped (evicted) cells are discarded on arrival and re-enqueueable', () => {
     const p0 = new FakePort();
     const done: [number, number][] = [];
-    const sched = new ChunkScheduler(
-      [p0],
-      1,
-      () => 0.9,
-      (cx, cz) => done.push([cx, cz]),
-    );
-    sched.setState(flatState(0));
+    const sched = new ChunkScheduler([p0], 1, (cx, cz) => done.push([cx, cz]));
+    sched.setState(flatState(0), mw, 0, 0);
     sched.enqueue([
       { cx: 3, cz: 4 },
       { cx: 3, cz: 5 },
@@ -137,6 +122,48 @@ describe('ChunkScheduler', () => {
     expect(done).toEqual([[3, 4]]);
     sched.enqueue([{ cx: 3, cz: 5 }]);
     expect(p0.jobs().length).toBe(2);
+  });
+
+  test('mirror broadcasts one frame to every port in order', () => {
+    const p0 = new FakePort();
+    const p1 = new FakePort();
+    const sched = new ChunkScheduler([p0, p1], 2, () => {});
+    sched.setState(flatState(0), mw, -3, 4);
+    sched.mirror(0.016, 120, -45, 0xdeadbeef);
+    sched.mirror(0.016, 121, -44, 0x12345678);
+    for (const p of [p0, p1]) {
+      expect(p.posted.map((m) => m.t)).toEqual(['state', 'mirror', 'mirror']);
+      const m1 = p.posted[1];
+      expect(m1).toEqual({ t: 'mirror', dt: 0.016, x: 120, z: -45, h: 0xdeadbeef });
+    }
+    const st = p0.posted[0];
+    if (st.t === 'state') {
+      expect(st.seedX).toBe(-3);
+      expect(st.seedZ).toBe(4);
+    }
+  });
+
+  test('hashfail routes to onHashFail without releasing the in-flight slot', () => {
+    const p0 = new FakePort();
+    const fails: [number, number, number][] = [];
+    const done: [number, number][] = [];
+    const sched = new ChunkScheduler(
+      [p0],
+      1,
+      (cx, cz) => done.push([cx, cz]),
+      (port, theirs, mine) => fails.push([port, theirs, mine]),
+    );
+    sched.setState(flatState(0), mw, 0, 0);
+    sched.enqueue([{ cx: 1, cz: 1 }]);
+    expect(sched.inFlight).toBe(1);
+    const fail: HashFailMsg = { t: 'hashfail', theirs: 7, mine: 9 };
+    sched.handle(fail, 0);
+    expect(fails).toEqual([[0, 7, 9]]);
+    expect(sched.inFlight).toBe(1);
+    expect(done).toEqual([]);
+    sched.handle(fakeResult(0, 1, 1), 0);
+    expect(sched.inFlight).toBe(0);
+    expect(done).toEqual([[1, 1]]);
   });
 });
 

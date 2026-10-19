@@ -8,7 +8,8 @@ WEATHER MIRROR IN WORKERS (LOCKSTEP)
 ------------------------------------
   Remove bakeShadowSamples from the main thread: each worker keeps a Weather
   replica driven in lockstep - every weather.seed()/update() call is replayed
-  with the exact same (dt, plane.x, plane.y, plane.z) sequence. Deterministic
+  with the exact same (dt, plane.x, plane.z) sequence (plane.y only feeds
+  drop spawn height, which no bake or hash reads). Deterministic
   by construction: field scalars are written ONLY by evalCell (hash/fbm3 pure
   noise, no rand; drift pure fp), cell lifecycle (add/cull) is position-driven,
   and Math.random only feeds decks/drop positions which shadowFactor never
@@ -30,14 +31,20 @@ WEATHER MIRROR IN WORKERS (LOCKSTEP)
       (drop positions, puff internals) so rand-stream differences never
       false-positive; verified equal across lockstep instances and different
       after a single stray update().
-  [ ] Protocol: worker-state message carries weather seed/wind snapshot;
-      MirrorMsg(dt, x, y, z, h) added to chunkjobs - h is main's hashState()
-      taken right after that frame's weather.update(); shadows field dropped
-      from ChunkJob; scheduler mirrors to all ports and no longer samples
-      shadows at pump; worker composes its own shadowAt, replays each mirror
-      and compares its hashState() to h (mismatch logs + requests resync);
-      update mock-port scheduler tests and the real-worker byte-parity test
-      to stream a mirror sequence.
+  [x] Protocol: StateMsg carries weather seed/wind snapshot + seedX/seedZ
+       (Weather.seed() records its coords, replaying the World-constructor
+       seed); MirrorMsg(dt, x, z, h) added to chunkjobs - y dropped (it only
+       feeds drop spawn height, which the hash excludes) and h is main's
+       hashState() taken right after that frame's weather.update(); shadows
+       field dropped from ChunkJob; scheduler mirrors to all ports and no
+       longer samples shadows at pump; worker replays each mirror into its own
+       Weather replica and compares hashState() to h, latching one
+       HashFailMsg per state until the next 'state' (scheduler routes it to
+       onHashFail, in-flight slot untouched); worker composes its own
+       shadowAt (bakeShadowSamples of shadowFactorWeather/255); TerrainChunks
+       sends state on first update + on gen change, mirrors every frame
+       before enqueue/pump; update mock-port scheduler tests and the
+       real-worker byte-parity test to stream a mirror sequence.
   [ ] Game: create the worker pool before the first sim tick; replay every
       weather.update() call site (playing/menu states) as mirror events;
       reseed (new World) re-broadcasts weather state; browser verify.

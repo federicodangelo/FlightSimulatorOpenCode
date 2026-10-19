@@ -59,6 +59,13 @@ const HUM_CLOUD_WEIGHT = 0.4;
 const WIND_SPEED_MIN = 2;
 const WIND_SPEED_SPAN = 10;
 
+export interface WeatherMirror {
+  fieldSeed: number;
+  windDir: number;
+  windBase: number;
+  windSpd: number;
+}
+
 export class Weather {
   public static readonly CELL = 1024;
   private height: (x: number, z: number) => number;
@@ -72,6 +79,8 @@ export class Weather {
   public windBase = 0;
   public windSpd = 0;
   public t = 0;
+  public seedX = 0;
+  public seedZ = 0;
   private evalTick = 0;
 
   constructor(height: (x: number, z: number) => number, rand: () => number = Math.random) {
@@ -84,6 +93,8 @@ export class Weather {
   }
 
   public seed(x: number, z: number): void {
+    this.seedX = x;
+    this.seedZ = z;
     this.updateCells(x, z, 0);
   }
 
@@ -441,6 +452,25 @@ export class Weather {
     }
   }
 
+  // Lockstep replica glue: main snapshots the constructor-derived wind/seed
+  // fields (taken right after construction, before any update), workers apply
+  // them to a fresh Weather and replay every seed()/update() call.
+  public mirrorState(): WeatherMirror {
+    return {
+      fieldSeed: this.fieldSeed,
+      windDir: this.windDir,
+      windBase: this.windBase,
+      windSpd: this.windSpd,
+    };
+  }
+
+  public applyMirrorState(s: WeatherMirror): void {
+    this.fieldSeed = s.fieldSeed;
+    this.windDir = s.windDir;
+    this.windBase = s.windBase;
+    this.windSpd = s.windSpd;
+  }
+
   // 32-bit FNV-1a over bit-exact float64 mixes, covering all lockstep-driven
   // sim state. Excludes rand-only payloads (drop positions, puff details) so
   // replicas with different rand streams still hash equal; deck presence flags
@@ -459,6 +489,8 @@ export class Weather {
     put(this.t);
     put(this.evalTick);
     put(this.fieldSeed);
+    put(this.seedX);
+    put(this.seedZ);
     put(this.windDir);
     put(this.windBase);
     put(this.windSpd);

@@ -1,4 +1,5 @@
 import type { Vec2, Vec3 } from '../../core/types.ts';
+import type { Weather } from '../../core/weather.ts';
 import type { World } from '../../core/world.ts';
 import type { Env } from '../env.ts';
 
@@ -6,12 +7,16 @@ export const TS = 70;
 export const VIEW = 6000;
 export const CHUNK_CELLS = 16;
 
-export function shadowFactor(world: World, x: number, z: number): number {
-  const cloud = world.weather.fieldAt(x, z, 'cloud');
-  const rain = world.weather.fieldAt(x, z, 'rain');
-  const storm = world.weather.fieldAt(x, z, 'storm');
+export function shadowFactorWeather(weather: Weather, x: number, z: number): number {
+  const cloud = weather.fieldAt(x, z, 'cloud');
+  const rain = weather.fieldAt(x, z, 'rain');
+  const storm = weather.fieldAt(x, z, 'storm');
   const cover = Math.min(1, cloud * 0.45 + rain * 0.35 + storm * 0.75);
   return 1 - 0.28 * cover;
+}
+
+export function shadowFactor(world: World, x: number, z: number): number {
+  return shadowFactorWeather(world.weather, x, z);
 }
 
 export function makeShader(gl: WebGLRenderingContext, type: number, src: string): WebGLShader {

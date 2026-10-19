@@ -4,13 +4,29 @@
 // against the current gen and the pending set, so stale-world or evicted
 // results never reach the GL upload path.
 import type { TerrainState } from '../core/terrain.ts';
+import type { WeatherMirror } from '../core/weather.ts';
 import type { BakedChunk, ChunkCoord } from './chunks.ts';
 import { CHUNK_CELLS, TS } from './mesh/common.ts';
 import type { BakedTrees } from './mesh/terrain.ts';
 
+// Weather lockstep: main broadcasts the constructor-derived mirror state plus
+// the World-constructor seed coords, then replays every weather.update() call
+// as a mirror message. The worker replays them into its own Weather replica
+// and compares hashState() to h, latching a hashfail until the next 'state'.
 export interface StateMsg {
   t: 'state';
   state: TerrainState;
+  weather: WeatherMirror;
+  seedX: number;
+  seedZ: number;
+}
+
+export interface MirrorMsg {
+  t: 'mirror';
+  dt: number;
+  x: number;
+  z: number;
+  h: number;
 }
 
 export interface ChunkJob {
@@ -18,9 +34,6 @@ export interface ChunkJob {
   gen: number;
   cx: number;
   cz: number;
-  // Float64: shadowAt returns doubles and multiplies vertex colors, so a
-  // float32 grid would break byte-identical parity with a main-thread bake.
-  shadows: Float64Array;
 }
 
 export interface ChunkResult {
@@ -32,15 +45,24 @@ export interface ChunkResult {
   trees: BakedTrees;
 }
 
+export interface HashFailMsg {
+  t: 'hashfail';
+  theirs: number;
+  mine: number;
+}
+
+export type ToWorkerMsg = StateMsg | MirrorMsg | ChunkJob;
+export type FromWorkerMsg = ChunkResult | HashFailMsg;
+
 export interface WorkerPort {
-  postMessage(msg: StateMsg | ChunkJob, transfer?: Transferable[]): void;
+  postMessage(msg: ToWorkerMsg, transfer?: Transferable[]): void;
 }
 
 // Worker-side glue kept in workerpool.ts (DOM-bound): the scheduler only ever
 // touches ports + results, so a port array alone is a valid unbounded pool.
 export interface ChunkPool {
   ports: WorkerPort[];
-  onMessage(cb: (msg: ChunkResult, port: number) => void): void;
+  onMessage(cb: (msg: FromWorkerMsg, port: number) => void): void;
   terminate(): void;
 }
 
@@ -81,8 +103,8 @@ export function makeShadowSampler(
 export class ChunkScheduler {
   private ports: WorkerPort[];
   private cap: number;
-  private shadowAt: (x: number, z: number) => number;
   private onBaked: (cx: number, cz: number, baked: BakedChunk, trees: BakedTrees) => void;
+  private onHashFail?: ((port: number, theirs: number, mine: number) => void) | undefined;
   private gen = 0;
   private queue: ChunkCoord[] = [];
   private pending = new Map<number, number>();
@@ -91,13 +113,13 @@ export class ChunkScheduler {
   constructor(
     ports: WorkerPort[],
     capPerPort: number,
-    shadowAt: (x: number, z: number) => number,
     onBaked: (cx: number, cz: number, baked: BakedChunk, trees: BakedTrees) => void,
+    onHashFail?: (port: number, theirs: number, mine: number) => void,
   ) {
     this.ports = ports;
     this.cap = capPerPort;
-    this.shadowAt = shadowAt;
     this.onBaked = onBaked;
+    this.onHashFail = onHashFail;
     this.inflight = new Array<number>(ports.length).fill(0);
   }
 
@@ -116,12 +138,19 @@ export class ChunkScheduler {
     return n;
   }
 
-  public setState(state: TerrainState): void {
+  public setState(state: TerrainState, weather: WeatherMirror, seedX: number, seedZ: number): void {
     this.gen = state.gen;
     this.queue.length = 0;
     this.pending.clear();
     this.inflight.fill(0);
-    for (const p of this.ports) p.postMessage({ t: 'state', state });
+    for (const p of this.ports) p.postMessage({ t: 'state', state, weather, seedX, seedZ });
+  }
+
+  // Broadcast in-order lockstep replay of one weather.update() frame. Sent to
+  // every port (not just busy ones) so each replica stays aligned for whenever
+  // its next bake job runs.
+  public mirror(dt: number, x: number, z: number, h: number): void {
+    for (const p of this.ports) p.postMessage({ t: 'mirror', dt, x, z, h });
   }
 
   // Missing cells arrive near->far from ChunkStore.sync; FIFO keeps that order.
@@ -140,8 +169,11 @@ export class ChunkScheduler {
     this.pending.delete(ChunkScheduler.key(cx, cz));
   }
 
-  public handle(msg: ChunkResult, port = 0): void {
-    if (msg.t !== 'baked') return;
+  public handle(msg: FromWorkerMsg, port = 0): void {
+    if (msg.t === 'hashfail') {
+      this.onHashFail?.(port, msg.theirs, msg.mine);
+      return;
+    }
     this.inflight[port] = Math.max(0, this.inflight[port] - 1);
     const k = ChunkScheduler.key(msg.cx, msg.cz);
     const pg = this.pending.get(k);
@@ -164,11 +196,7 @@ export class ChunkScheduler {
       const k = ChunkScheduler.key(j.cx, j.cz);
       if (this.pending.get(k) !== this.gen) continue;
       this.inflight[best]++;
-      const cell = TS * CHUNK_CELLS;
-      const shadows = bakeShadowSamples(j.cx * cell, j.cz * cell, this.shadowAt);
-      this.ports[best].postMessage({ t: 'bake', gen: this.gen, cx: j.cx, cz: j.cz, shadows }, [
-        shadows.buffer,
-      ]);
+      this.ports[best].postMessage({ t: 'bake', gen: this.gen, cx: j.cx, cz: j.cz });
     }
   }
 }

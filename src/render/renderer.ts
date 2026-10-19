@@ -317,7 +317,7 @@ export class Renderer implements MeshCtx {
     let o = 0;
     const od = this.opaqueData;
     const pl = frustumPlanes(view, proj);
-    this.chunks.update(cam, world);
+    this.chunks.update(cam, world, dt, plane.x, plane.z);
     const tdraws = this.chunks.visibleFor(cam, pl);
     const terr = this.drawTerrain(tdraws, view, proj);
     const trees = this.drawTrees(tdraws, view, proj);

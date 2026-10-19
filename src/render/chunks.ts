@@ -312,7 +312,8 @@ export class TerrainChunks {
   private bakeBudget = BAKE_BUDGET;
   private useLod = true;
   private scheduler: ChunkScheduler | null = null;
-  private liveWorld: World | null = null;
+  private stateSent = false;
+  public hashFails = 0;
 
   constructor(gl: WebGLRenderingContext, terrain: TerrainField, pool?: ChunkPool) {
     this.gl = gl;
@@ -322,11 +323,13 @@ export class TerrainChunks {
       this.scheduler = new ChunkScheduler(
         pool.ports,
         2,
-        (x, z) => (this.liveWorld ? shadowFactor(this.liveWorld, x, z) / 255 : 1),
         (cx, cz, baked, trees) => this.store.set(cx, cz, this.upload(cx, cz, baked, trees)),
+        (port, theirs, mine) => {
+          this.hashFails++;
+          console.warn(`weather mirror desync on worker ${port}: ${theirs} !== ${mine}`);
+        },
       );
       pool.onMessage((m, p) => this.scheduler?.handle(m, p));
-      this.scheduler.setState(terrain.bakeState());
     }
   }
 
@@ -372,12 +375,26 @@ export class TerrainChunks {
     if (ch.trees) gl.deleteBuffer(ch.trees.vbo);
   }
 
-  public update(cam: Vec3, world: World): void {
-    this.liveWorld = world;
+  public update(cam: Vec3, world: World, dt: number, px: number, pz: number): void {
     if (this.terrain.gen !== this.gen) {
       this.clear();
       this.gen = this.terrain.gen;
-      this.scheduler?.setState(this.terrain.bakeState());
+      this.stateSent = false;
+    }
+    if (this.scheduler) {
+      // (Re)send the replica state on boot and on every world recreation; the
+      // weather seed coords come from the World constructor, not the plane's
+      // current position. Mirrors then replay each frame's weather.update().
+      if (!this.stateSent) {
+        this.scheduler.setState(
+          this.terrain.bakeState(),
+          world.weather.mirrorState(),
+          world.weather.seedX,
+          world.weather.seedZ,
+        );
+        this.stateSent = true;
+      }
+      this.scheduler.mirror(dt, px, pz, world.weather.hashState());
     }
     const missing = this.store.sync(cam[0], cam[2], this.resR, (ch) => {
       this.release(ch);
