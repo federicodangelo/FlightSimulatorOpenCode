@@ -4,6 +4,7 @@ import type { TerrainField } from '../core/terrain.ts';
 import { waterDeep, waterShallow } from '../core/terrain.ts';
 import type { Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
+import { ChunkStore } from './chunks.ts';
 import {
   aBoxVisible,
   boxInside,
@@ -99,33 +100,37 @@ export interface WaterBlock {
 }
 
 // Pure (no WebGL): world-anchored cache of 8x8-cell (2000 m) water lattice
-// blocks. Vertex positions and depths are world-fixed (cleared on terrain
-// reseed via gen); the weather shadow lives in the vertex alpha channel and
-// is patched round-robin since clouds move.
+// blocks on the shared ChunkStore residency (square wanted region, evicted
+// every frame around the plane). Vertex positions and depths are world-fixed
+// (cleared on terrain reseed via gen); the weather shadow lives in the vertex
+// alpha channel and is patched round-robin since clouds move. Blocks own no
+// GL buffers, so eviction is plain GC.
 export class WaterCache {
-  private map = new Map<number, WaterBlock>();
+  private store = new ChunkStore<WaterBlock>(BLOCK_SPAN);
   private gen = 0;
   private sweep = 0;
 
-  private static key(bx: number, bz: number): number {
-    return (bx + 512) * 1024 + (bz + 512);
-  }
-
   public checkGen(gen: number): void {
     if (gen !== this.gen) {
-      this.map.clear();
+      this.store.clear();
       this.gen = gen;
       this.sweep = 0;
     }
   }
 
   public clear(): void {
-    this.map.clear();
+    this.store.clear();
     this.sweep = 0;
   }
 
   public size(): number {
-    return this.map.size;
+    return this.store.size;
+  }
+
+  // Bounds residency: blocks fully outside the (half + half-block) square
+  // around the camera can no longer be drawn this frame.
+  public evict(camX: number, camZ: number, half: number): void {
+    this.store.evictRect(camX, camZ, half);
   }
 
   public ensure(
@@ -134,11 +139,10 @@ export class WaterCache {
     height: (x: number, z: number) => number,
     world: World,
   ): WaterBlock {
-    const k = WaterCache.key(bx, bz);
-    let b = this.map.get(k);
+    let b = this.store.get(bx, bz);
     if (!b) {
       b = WaterCache.bake(bx, bz, height, world);
-      this.map.set(k, b);
+      this.store.set(bx, bz, b);
     }
     return b;
   }
@@ -184,11 +188,13 @@ export class WaterCache {
   }
 
   public refreshShadow(world: World): void {
-    if (!this.map.size) return;
-    this.sweep = (this.sweep + 1) % this.map.size;
+    const size = this.store.size;
+    if (!size) return;
+    this.sweep = (this.sweep + 1) % size;
     let i = 0;
-    for (const b of this.map.values()) {
+    for (const e of this.store.entries()) {
       if (i++ !== this.sweep) continue;
+      const b = e.value;
       for (let v = 0; v < BLOCK_VERTS; v++) {
         const vi = v * 7;
         b.verts[vi + 6] = shadowFactor(world, b.verts[vi], b.verts[vi + 2]);
@@ -218,6 +224,7 @@ export function buildWater(
   if (highQuality) cache.refreshShadow(world);
   const px = plane.x,
     pz = plane.z;
+  cache.evict(px, pz, viewDist);
   const ix0 = Math.floor((px - viewDist) / WATER_STEP),
     ix1 = Math.ceil((px + viewDist) / WATER_STEP);
   const iz0 = Math.floor((pz - viewDist) / WATER_STEP),

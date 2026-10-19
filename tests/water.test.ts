@@ -277,6 +277,50 @@ describe('WaterCache', () => {
     }
   });
 
+  test('cache stays bounded: blocks left behind are evicted, not kept', () => {
+    const { world, plane } = setup();
+    const cache = new WaterCache();
+    const n = BVIS_1X * BLOCK_VERTS * 7;
+    const d = new Float32Array(n);
+    const idx = new Uint16Array(BVIS_1X * BLOCK_IDX);
+    const [o1, k1] = buildWater(
+      world,
+      plane,
+      () => -10,
+      0,
+      6000,
+      true,
+      allVisiblePlanes(),
+      cache,
+      d,
+      0,
+      idx,
+      0,
+    );
+    const sizeHere = cache.size();
+    plane.x = 1_000_000;
+    const d2 = new Float32Array(n);
+    const i2 = new Uint16Array(BVIS_1X * BLOCK_IDX);
+    const [o2, k2] = buildWater(
+      world,
+      plane,
+      () => -10,
+      0,
+      6000,
+      true,
+      allVisiblePlanes(),
+      cache,
+      d2,
+      0,
+      i2,
+      0,
+    );
+    expect(cache.size()).toBe(sizeHere);
+    expect(o2).toBe(o1);
+    expect(k2).toBe(k1);
+    expect(i2.subarray(0, k2)).toEqual(idx.subarray(0, k1));
+  });
+
   test('refreshShadow patches vertex alpha into the shadow range', () => {
     const { world } = setup();
     const cache = new WaterCache();

@@ -240,6 +240,24 @@ export class ChunkStore<V> {
     missing.sort((a, b) => a.d2 - b.d2);
     return missing;
   }
+
+  // Drops every resident cell whose whole cell-square fails to overlap the
+  // axis-aligned square centered at (camX, camZ) with half-extent `half`.
+  // Water wants a square region (its viewDist box), not a disk; values own
+  // no native resources here, but onEvict is accepted for symmetry.
+  public evictRect(camX: number, camZ: number, half: number, onEvict?: (value: V) => void): void {
+    const cell = this.cell;
+    const lim = half + cell / 2;
+    for (const [k, e] of this.map) {
+      if (
+        Math.abs((e.cx + 0.5) * cell - camX) > lim ||
+        Math.abs((e.cz + 0.5) * cell - camZ) > lim
+      ) {
+        if (onEvict) onEvict(e.value);
+        this.map.delete(k);
+      }
+    }
+  }
 }
 
 interface LodMesh {

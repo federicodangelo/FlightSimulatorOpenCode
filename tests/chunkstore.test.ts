@@ -48,6 +48,36 @@ describe('ChunkStore', () => {
     for (const m of far) expect(st.get(m.cx, m.cz)).toBeDefined();
   });
 
+  test('evictRect keeps cells overlapping the square and drops the rest', () => {
+    const st = new ChunkStore<number>(100);
+    // half=150, cell=100 -> a cell center may be at most 200 from the camera.
+    for (let cx = -4; cx <= 4; cx++) {
+      for (let cz = -4; cz <= 4; cz++) st.set(cx, cz, cx * 10 + cz);
+    }
+    const evicted: number[] = [];
+    st.evictRect(0, 0, 150, (v) => evicted.push(v));
+    for (const e of st.entries()) {
+      expect(Math.abs((e.cx + 0.5) * 100)).toBeLessThanOrEqual(200);
+      expect(Math.abs((e.cz + 0.5) * 100)).toBeLessThanOrEqual(200);
+    }
+    expect(st.size).toBeGreaterThan(0);
+    expect(st.size + evicted.length).toBe(81);
+    expect(st.size).toBe(16);
+    expect(st.get(-3, -3)).toBeUndefined();
+    expect(st.get(-2, -2)).toBeDefined();
+    expect(st.get(1, 1)).toBeDefined();
+    expect(st.get(2, 0)).toBeUndefined();
+  });
+
+  test('evictRect without onEvict still drops out-of-square cells', () => {
+    const st = new ChunkStore<number>(500);
+    st.set(0, 0, 1);
+    st.set(10, 10, 2);
+    st.evictRect(0, 0, 100);
+    expect(st.size).toBe(1);
+    expect(st.get(0, 0)).toBe(1);
+  });
+
   test('get/set roundtrip, entries expose cell coords, clear empties', () => {
     const st = new ChunkStore<number>(100);
     st.set(-3, 7, 42);
