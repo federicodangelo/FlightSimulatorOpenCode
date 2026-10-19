@@ -4,6 +4,33 @@ SKYDRIFT ROADMAP
 Completed work lives in git history (plan.txt at the parent of each feature
 commit holds the full design notes). Only pending ideas belong here.
 
+TREES ON CHUNKS
+---------------
+  Trees are still rebuilt every frame: buildTrees (mesh/terrain.ts) scans a ~22k
+  cell TS lattice, calls height() per tree, billboards camera-facing triangles
+  with ctx.R and hard-caps distance at 2600 m (ignores the draw distance
+  setting). Goal: cache tree geometry on the terrain chunk grid so one
+  residency pattern serves all world-fixed caches - terrain (TerrainChunks),
+  water (WaterCache), trees. Baked once per chunk, invalidated by terrain gen,
+  zero per-frame lattice work.
+  Trees become static crossed quads (no billboard program; CULL_FACE is never
+  on so the two quads read fine from any yaw), stride-7 pos+color vertices,
+  drawn from per-chunk STATIC VBOs through the main program (same as today's
+  opaque pass, flat colors, fog handled by FS_MAIN).
+
+  [ ] Chunks: extract pure ChunkStore (key packing, wanted disk around camera,
+      evict callback, missing sorted near->far) from TerrainChunks.update;
+      tests for keys, wanted disk, eviction, no-missing resync.
+  [ ] Mesh: pure bakeTrees(x0, z0, terrain) in mesh/terrain.ts replacing
+      buildTrees: crossed static quads, non-indexed stride-7 triangles (12
+      verts/tree, max 256 trees/chunk); identical hash, height band [10,430]
+      and airport-clearance rules; distance cap moves to draw time
+      (2600 * drawDistMult). Tests: counts/bounds, determinism, gen-sensitivity.
+  [ ] Renderer: chunk payload gains trees {vbo,nVerts} baked in build() next to
+      the LODs, released with the chunk and on gen clear; drawTrees() binds
+      each visible chunk's tree VBO on the main program gated by chunk-center
+      d2 <= (2600*mult)^2; drop buildTrees from the frame path; stats updated.
+
 BACKLOG
 -------
   (none)
