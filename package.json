@@ -7,6 +7,7 @@
     "dev": "bun scripts/dev.ts",
     "build:worker": "bun build src/render/chunk.worker.ts --target browser --format iife --outfile gen/chunk.worker.gen.txt --minify",
     "build": "bun run build:worker && bun build index.html --outdir dist --minify",
+    "preview": "bun scripts/preview.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "lint": "biome check src tests",
