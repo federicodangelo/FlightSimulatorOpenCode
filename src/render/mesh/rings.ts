@@ -12,6 +12,7 @@ export function buildRings(
   o: number,
   glow: boolean,
 ): number {
+  if (!world.ringsEnabled) return o;
   for (const r of world.rings) {
     const dist = Math.hypot(r.x - cam[0], r.y - cam[1], r.z - cam[2]);
     if (dist > 3400) continue;

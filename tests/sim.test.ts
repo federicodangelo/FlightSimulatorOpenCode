@@ -104,6 +104,22 @@ describe('Simulation headless loop', () => {
     expect(sim.plane.y).toBeCloseTo(a.padH + RIDE_H, 6);
   });
 
+  test('non-ring modes start without rings', () => {
+    for (const mode of ['free', 'landing', 'xc'] as const) {
+      const sim = makeSim();
+      sim.start(mode, seeded(3));
+      expect(sim.world.rings.length).toBe(0);
+      expect(sim.world.ringsEnabled).toBe(false);
+    }
+  });
+
+  test('ring mode starts with rings', () => {
+    const sim = makeSim();
+    sim.start('rings', seeded(3));
+    expect(sim.world.rings.length).toBe(10);
+    expect(sim.world.ringsEnabled).toBe(true);
+  });
+
   test('a parked plane stays on the ground without crashing', () => {
     const sim = makeSim();
     sim.start('free', seeded(3));

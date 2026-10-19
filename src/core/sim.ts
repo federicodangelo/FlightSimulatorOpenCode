@@ -123,7 +123,7 @@ export class Simulation {
     this.mode = mode;
     this.terrain.reseed(rand);
     this.spawnPlane();
-    this.world = new World(this.plane, this.terrain, rand);
+    this.world = new World(this.plane, this.terrain, rand, mode === 'rings');
     this.time = 0;
     this.scoring.reset();
     this.crashed = false;

@@ -83,7 +83,8 @@ EXTRA INSTRUCTIONS
 [x] 2.2 Per-mode HUD configuration (hide ring widgets in free flight,
     show ILS/CDI in nav modes).
     DONE: ring widgets (RINGS/combo score, minimap dots, NEXT RING readout
-    + marker) only in Ring Challenge; free flight scores no rings;
+    + marker) only in Ring Challenge; ring objects are only spawned, updated
+    and drawn in Ring Challenge, so free/landing/xc worlds have no rings;
     POINTS readout for landing/xc; NAV panel always in landing (nearest)
     and xc (checkpoint, TO obs), only with TAB direct-to elsewhere;
     minimap dashed line + highlight to xc checkpoint; help line adapts.

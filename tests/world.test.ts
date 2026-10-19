@@ -38,6 +38,12 @@ describe('World constructor', () => {
       expect(r.flash).toBe(0);
     }
   });
+
+  test('ringless worlds start empty', () => {
+    const world = new World(new Plane(flat), terrain(), Math.random, false);
+    expect(world.rings.length).toBe(0);
+    expect(world.ringsEnabled).toBe(false);
+  });
 });
 
 describe('World.update', () => {
@@ -87,5 +93,13 @@ describe('World.update', () => {
     world.rings[0] = r;
     world.update(1, plane);
     expect(world.rings[0].flash).toBeCloseTo(0.5, 6);
+  });
+
+  test('ringless worlds update weather but score nothing', () => {
+    const plane = new Plane(flat);
+    const world = new World(plane, terrain(), Math.random, false);
+    const t0 = world.t;
+    expect(world.update(0.5, plane)).toBe(0);
+    expect(world.t).toBeGreaterThan(t0);
   });
 });

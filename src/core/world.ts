@@ -10,12 +10,20 @@ export class World {
   weather: Weather;
   spawner: RingSpawner;
   rings: Ring[] = [];
+  ringsEnabled: boolean;
 
-  constructor(plane: Plane, terrain: TerrainField, rand: () => number = Math.random) {
+  constructor(
+    plane: Plane,
+    terrain: TerrainField,
+    rand: () => number = Math.random,
+    ringsEnabled = true,
+  ) {
     const height = (x: number, z: number): number => terrain.height(x, z);
     this.weather = new Weather(height, rand);
     this.weather.seed(plane.x, plane.z);
     this.spawner = new RingSpawner(height, (x, z) => nearAirport(terrain.airports, x, z, 700));
+    this.ringsEnabled = ringsEnabled;
+    if (!this.ringsEnabled) return;
     for (let i = 0; i < 10; i++) {
       const r: Ring = {
         x: 0,
@@ -49,6 +57,7 @@ export class World {
 
   update(dt: number, plane: Plane): number {
     this.weather.update(dt, plane);
+    if (!this.ringsEnabled) return 0;
     let pts = 0;
     const qx = plane.x - plane.vx * dt,
       qy = plane.y - plane.vy * dt,
