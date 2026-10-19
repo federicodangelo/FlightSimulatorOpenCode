@@ -228,7 +228,7 @@ export function buildPlane(
 
   if (plane.gear > 0.03) {
     const g = plane.gear;
-    const wy = -0.25 - 1.25 * g;
+    const wy = -0.08 - 0.45 * g;
     for (const [gx, gz] of [
       [0, 2.0],
       [1.7, 0.1],
@@ -251,7 +251,7 @@ export function buildPlane(
           o,
         );
       }
-      const wr = 0.45 * g,
+      const wr = 0.3 * g,
         ww = 0.13;
       for (let i = 0; i < 6; i++) {
         const a0 = (i / 6) * Math.PI * 2,
@@ -372,7 +372,7 @@ export function buildShadow(ctx: MeshCtx, plane: Plane, d: Float32Array, o: numb
   const alt = plane.y - gh;
   if (alt > 350) return o;
   const alpha = 0.35 * (1 - alt / 350);
-  const cy = gh + 1;
+  const cy = gh + 0.08;
   for (let i = 0; i < 16; i++) {
     const a0 = (i / 16) * Math.PI * 2,
       a1 = ((i + 1) / 16) * Math.PI * 2;

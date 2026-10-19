@@ -106,7 +106,7 @@ export function buildRunwayLights(
     const f = rwyFrame(a);
     const rp = (al: number, la: number): P3 => [
       a.x + f.ax * al + f.px * la,
-      a.padH + 0.7,
+      a.padH + 0.3,
       a.z + f.az * al + f.pz * la,
     ];
     const hw = a.wid / 2;
@@ -167,19 +167,19 @@ function buildAirport(ctx: MeshCtx, a: Airport, d: Float32Array, o: number): num
       ctx,
       d,
       o,
-      pt(0, 0, y0 + 0.35),
-      pt(Math.cos(a0) * a.padR, Math.sin(a0) * a.padR, y0 + 0.35),
-      pt(Math.cos(a1) * a.padR, Math.sin(a1) * a.padR, y0 + 0.35),
+      pt(0, 0, y0 + 0.02),
+      pt(Math.cos(a0) * a.padR, Math.sin(a0) * a.padR, y0 + 0.02),
+      pt(Math.cos(a1) * a.padR, Math.sin(a1) * a.padR, y0 + 0.02),
       PAD,
       gsh,
     );
   }
 
   const hw = a.wid / 2;
-  o = rect(-140, 140, hw + 8, hw + 108, y0 + 0.45, CONCRETE, gsh);
-  o = rect(-a.len / 2, a.len / 2, -hw, hw, y0 + 0.5, ASPHALT, gsh);
+  o = rect(-140, 140, hw + 8, hw + 108, y0 + 0.04, CONCRETE, gsh);
+  o = rect(-a.len / 2, a.len / 2, -hw, hw, y0 + 0.06, ASPHALT, gsh);
 
-  const my = y0 + 0.62;
+  const my = y0 + 0.1;
   const sw = (a.wid - 10) / 6;
   for (const e of [1, -1]) {
     const base = e * (a.len / 2 - 4);
@@ -334,7 +334,7 @@ function buildHangar(
 ): number {
   const ha = -80,
     hl = a.wid / 2 + 62;
-  const y0 = a.padH + 0.5,
+  const y0 = a.padH + 0.04,
     y1 = y0 + 12;
   const A0 = ha - 25,
     A1 = ha + 25,
