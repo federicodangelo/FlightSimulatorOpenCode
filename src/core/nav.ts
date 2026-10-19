@@ -43,7 +43,10 @@ export function navReadout(a: Airport, x: number, y: number, z: number, obs: num
   const d = radial - obs;
   const toFrom = Math.cos(d) < 0;
   const cdi = toFrom ? Math.sin(d) : -Math.sin(d);
-  const [along, lat] = rwyLocal(a, x, z);
+  const [along0, lat0] = rwyLocal(a, x, z);
+  const rev = along0 > 0;
+  const along = rev ? -along0 : along0;
+  const lat = rev ? -lat0 : lat0;
   const before = -(along + a.len / 2);
   const onIls = before > 0 && before < ILS_RANGE_M && Math.abs(lat) < ILS_LAT_MAX_M;
   const loc = Math.max(-1, Math.min(1, lat / LOC_FULL_SCALE_M));

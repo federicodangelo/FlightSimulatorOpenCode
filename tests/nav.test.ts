@@ -92,6 +92,19 @@ describe('navReadout ILS', () => {
     expect(navReadout(a, -150, 52, -1500, 0).loc).toBeCloseTo(-1, 9);
   });
 
+  test('the reverse end publishes ILS too', () => {
+    const gsAlt = (1000 + 340) * Math.tan((3 * Math.PI) / 180);
+    const r = navReadout(a, 0, gsAlt, 1500, 0);
+    expect(r.onIls).toBe(true);
+    expect(r.loc).toBeCloseTo(0, 9);
+    expect(r.gs).toBeCloseTo(0, 6);
+  });
+
+  test('reverse-end lateral offset mirrors the localizer needle', () => {
+    expect(navReadout(a, 75, 52, -1500, 0).loc).toBeCloseTo(0.5, 9);
+    expect(navReadout(a, 75, 52, 1500, 0).loc).toBeCloseTo(-0.5, 9);
+  });
+
   test('above the glideslope reads positive', () => {
     const r = navReadout(a, 0, 132, -1500, 0);
     expect(r.gs).toBeGreaterThan(0.5);
