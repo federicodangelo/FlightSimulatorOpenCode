@@ -21,7 +21,7 @@ TREES ON CHUNKS
   [x] Chunks: extract pure ChunkStore (key packing, wanted disk around camera,
       evict callback, missing sorted near->far) from TerrainChunks.update;
       tests for keys, wanted disk, eviction, no-missing resync.
-  [ ] Mesh: pure bakeTrees(x0, z0, terrain) in mesh/terrain.ts replacing
+  [x] Mesh: pure bakeTrees(x0, z0, terrain) in mesh/terrain.ts replacing
       buildTrees: crossed static quads, non-indexed stride-7 triangles (12
       verts/tree, max 256 trees/chunk); identical hash, height band [10,430]
       and airport-clearance rules; distance cap moves to draw time

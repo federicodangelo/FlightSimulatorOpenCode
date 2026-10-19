@@ -3,9 +3,9 @@ import type { TerrainField } from '../core/terrain.ts';
 import { terrainColor } from '../core/terrain.ts';
 import type { Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
-import { aBoxVisible, shadowFactor, TS, VIEW } from './mesh/common.ts';
+import { aBoxVisible, CHUNK_CELLS, shadowFactor, TS, VIEW } from './mesh/common.ts';
 
-export const CHUNK_CELL = TS * 16;
+export const CHUNK_CELL = TS * CHUNK_CELLS;
 const LOD_COUNT = 3;
 const LOD_R0 = 1400;
 const LOD_R1 = 3080;

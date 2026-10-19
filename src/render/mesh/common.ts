@@ -4,6 +4,7 @@ import type { Env } from '../env.ts';
 
 export const TS = 70;
 export const VIEW = 6000;
+export const CHUNK_CELLS = 16;
 
 export function shadowFactor(world: World, x: number, z: number): number {
   const cloud = world.weather.fieldAt(x, z, 'cloud');
