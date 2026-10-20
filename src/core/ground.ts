@@ -9,6 +9,7 @@ export interface GroundEvent {
   sink: number;
   speed: number;
   arrived: boolean;
+  rough?: boolean;
 }
 
 export const RIDE_H = 0.9;
@@ -22,6 +23,11 @@ export const BLOWOVER = 85;
 export const ARRIVE_H = 5;
 export const STRIP_MARGIN_M = 6;
 export const GEAR_CONTACT_MIN = 0.5;
+export const OFF_STRIP_SLOPE = 0.25;
+export const OFF_STRIP_SPEED = 45;
+export const OFF_STRIP_SINK = 3;
+export const OFF_STRIP_BANK = 0.35;
+export const SLOPE_PROBE_M = 12;
 const TAIL_STRIKE_SINK = 1.5;
 const BOUNCE_RESTITUTION = 0.35;
 const STRUT_GAIN = 0.05;
@@ -31,6 +37,18 @@ const LEVEL_RUDDER_DZ = 0.05;
 const LIFTOFF_PITCH = 0.08;
 const BLOWOVER_ELEV = -0.3;
 const ROTATE_ELEV = 0.3;
+
+export function localSlope(
+  height: (x: number, z: number) => number,
+  x: number,
+  z: number,
+  probe = SLOPE_PROBE_M,
+): number {
+  const h = (xx: number, zz: number): number => Math.max(height(xx, zz), 0);
+  const gx = (h(x + probe, z) - h(x - probe, z)) / (2 * probe);
+  const gz = (h(x, z + probe) - h(x, z - probe)) / (2 * probe);
+  return Math.hypot(gx, gz);
+}
 
 export class GroundHandling {
   public phase: Phase = 'airborne';
@@ -54,11 +72,17 @@ export class GroundHandling {
       const onStrip = airports.some((a) => onRunway(a, plane.x, plane.z, STRIP_MARGIN_M));
       const tailStrike = plane.pitch > TAIL_STRIKE_PITCH && sink > TAIL_STRIKE_SINK;
       const gearDown = plane.gear > GEAR_CONTACT_MIN;
+      const softField =
+        !onStrip &&
+        plane.height(plane.x, plane.z) >= 0 &&
+        localSlope(plane.height, plane.x, plane.z) <= OFF_STRIP_SLOPE &&
+        speed <= OFF_STRIP_SPEED &&
+        gearDown;
       if (
-        !onStrip ||
+        (!onStrip && !softField) ||
         !gearDown ||
-        sink > CRASH_SINK ||
-        Math.abs(plane.roll) > CRASH_BANK ||
+        sink > (softField ? OFF_STRIP_SINK : CRASH_SINK) ||
+        Math.abs(plane.roll) > (softField ? OFF_STRIP_BANK : CRASH_BANK) ||
         tailStrike
       ) {
         this.phase = 'crashed';
@@ -74,7 +98,13 @@ export class GroundHandling {
       this.strut = 0;
       plane.y = gh + RIDE_H;
       if (plane.vy < 0) plane.vy = 0;
-      return { type: 'touchdown', sink, speed, arrived: this.airMax > ARRIVE_H };
+      return {
+        type: 'touchdown',
+        sink,
+        speed,
+        arrived: this.airMax > ARRIVE_H,
+        rough: softField,
+      };
     }
 
     if (

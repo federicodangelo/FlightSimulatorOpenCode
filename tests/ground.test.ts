@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import type { Airport } from '../src/core/airport.ts';
-import { BOUNCE_SINK, CRASH_SINK, GroundHandling, RIDE_H } from '../src/core/ground.ts';
+import {
+  BOUNCE_SINK,
+  CRASH_SINK,
+  GroundHandling,
+  localSlope,
+  OFF_STRIP_SINK,
+  RIDE_H,
+} from '../src/core/ground.ts';
 import { Plane } from '../src/core/plane.ts';
 import { rotateVec } from '../src/core/rigidbody.ts';
 
@@ -81,11 +88,55 @@ describe('GroundHandling touchdown', () => {
     expect(g.update(p, 0.02, rwy)?.type).toBe('crash');
   });
 
-  test('contact off the runway strip crashes', () => {
+  test('fast contact off the runway strip crashes', () => {
     const g = new GroundHandling();
     const p = new Plane(flat);
     p.place(0, RIDE_H - 0.01, 900, 0, 60, 0);
     p.vy = -1;
+    expect(g.update(p, 0.02, rwy)?.type).toBe('crash');
+  });
+
+  test('slow touchdown on flat off-strip terrain survives', () => {
+    const g = new GroundHandling();
+    const p = new Plane(flat);
+    p.place(0, RIDE_H - 0.01, 900, 0, 30, 0);
+    p.vy = -1;
+    const ev = g.update(p, 0.02, rwy);
+    expect(ev?.type).toBe('touchdown');
+    expect(ev?.rough).toBe(true);
+    expect(g.phase).toBe('onGround');
+  });
+
+  test('firm sink off-strip crashes', () => {
+    const g = new GroundHandling();
+    const p = new Plane(flat);
+    p.place(0, RIDE_H - 0.01, 900, 0, 30, 0);
+    p.vy = -(OFF_STRIP_SINK + 0.5);
+    expect(g.update(p, 0.02, rwy)?.type).toBe('crash');
+  });
+
+  test('steep off-strip terrain crashes', () => {
+    const g = new GroundHandling();
+    const p = new Plane((x) => x * 0.5);
+    p.place(100, 50 + RIDE_H - 0.01, 900, 0, 30, 0);
+    p.vy = -1;
+    expect(g.update(p, 0.02, rwy)?.type).toBe('crash');
+  });
+
+  test('off-strip touchdown on water crashes', () => {
+    const g = new GroundHandling();
+    const p = new Plane(() => -5);
+    p.place(0, RIDE_H - 0.01, 900, 0, 30, 0);
+    p.vy = -1;
+    expect(g.update(p, 0.02, rwy)?.type).toBe('crash');
+  });
+
+  test('off-strip touchdown with the gear up crashes', () => {
+    const g = new GroundHandling();
+    const p = new Plane(flat);
+    p.place(0, RIDE_H - 0.01, 900, 0, 30, 0);
+    p.vy = -1;
+    p.gear = 0;
     expect(g.update(p, 0.02, rwy)?.type).toBe('crash');
   });
 
@@ -97,6 +148,34 @@ describe('GroundHandling touchdown', () => {
     p.gear = 0;
     expect(g.update(p, 0.02, rwy)?.type).toBe('crash');
     expect(g.phase).toBe('crashed');
+  });
+});
+
+describe('localSlope', () => {
+  test('flat ground has zero slope', () => {
+    expect(localSlope(flat, 0, 0)).toBe(0);
+  });
+
+  test('a constant grade reports its gradient', () => {
+    expect(localSlope((x) => 3 * x, 100, 0)).toBeCloseTo(3, 6);
+  });
+
+  test('water clamps to level surface', () => {
+    expect(localSlope(() => -5, 0, 0)).toBe(0);
+  });
+});
+
+describe('localSlope', () => {
+  test('flat ground has zero slope', () => {
+    expect(localSlope(flat, 0, 0)).toBe(0);
+  });
+
+  test('a constant grade reports its gradient', () => {
+    expect(localSlope((x) => 3 * x, 100, 0)).toBeCloseTo(3, 6);
+  });
+
+  test('water clamps to a level surface', () => {
+    expect(localSlope(() => -5, 0, 0)).toBe(0);
   });
 });
 
