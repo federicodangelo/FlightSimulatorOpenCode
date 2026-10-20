@@ -467,11 +467,6 @@ export function drawHUD(ctx: CanvasRenderingContext2D, game: Game) {
     ctx.fillStyle = Date.now() % 600 < 300 ? '#ff5555' : '#aa2222';
     ctx.fillText('STALL', W / 2, H / 2 - 92);
   }
-  const clearance = plane.y - plane.groundHeight();
-  if (clearance < 80 && clearance > 3 && !game.crashed && !game.landed) {
-    ctx.fillStyle = '#ffb040';
-    ctx.fillText('PULL UP', W / 2, H / 2 + 112);
-  }
   if (game.fuelOn && !game.crashed) {
     if (game.fuel.empty()) {
       ctx.fillStyle = Date.now() % 600 < 300 ? '#ff5555' : '#aa2222';
