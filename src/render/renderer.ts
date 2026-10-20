@@ -1,7 +1,7 @@
 import { Camera, type ViewMode } from '../core/camera.ts';
 import type { Plane } from '../core/plane.ts';
 import type { TerrainField } from '../core/terrain.ts';
-import type { Vec2, Vec3 } from '../core/types.ts';
+import type { Matrix4, Vec2, Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
 import { TerrainChunks, type TerrainDraw } from './chunks.ts';
 import { DebrisSystem } from './debris.ts';
@@ -207,7 +207,7 @@ export class Renderer implements MeshCtx {
     this.wrecked = false;
   }
 
-  public project(p: Vec3): [number, number, number] | null {
+  public project(p: Vec3): Vec3 | null {
     return this.cam.project(p);
   }
 
@@ -235,11 +235,11 @@ export class Renderer implements MeshCtx {
     if (this.gl) this.water.setQualityHigh(high);
   }
 
-  public buildView(): Float32Array {
+  public buildView(): Matrix4 {
     return this.cam.buildView();
   }
 
-  public buildProj(): Float32Array {
+  public buildProj(): Matrix4 {
     return this.cam.buildProj();
   }
 
@@ -410,8 +410,8 @@ export class Renderer implements MeshCtx {
 
   private drawTerrain(
     draws: TerrainDraw[],
-    view: Float32Array,
-    proj: Float32Array,
+    view: Matrix4,
+    proj: Matrix4,
   ): { verts: number; tris: number; calls: number } {
     const out = { verts: 0, tris: 0, calls: 0 };
     if (!draws.length || !this.gl) return out;
@@ -453,8 +453,8 @@ export class Renderer implements MeshCtx {
   // scaled with the draw distance setting).
   private drawTrees(
     draws: TerrainDraw[],
-    view: Float32Array,
-    proj: Float32Array,
+    view: Matrix4,
+    proj: Matrix4,
   ): { verts: number; tris: number; calls: number } {
     const out = { verts: 0, tris: 0, calls: 0 };
     if (!draws.length || !this.gl) return out;
@@ -492,8 +492,8 @@ export class Renderer implements MeshCtx {
   }
 
   private drawMain(
-    view: Float32Array,
-    proj: Float32Array,
+    view: Matrix4,
+    proj: Matrix4,
     buf: WebGLBuffer,
     data: Float32Array,
     count: number,

@@ -1,3 +1,4 @@
+import type { Matrix4 } from '../core/types.ts';
 import type { Env } from './env.ts';
 import type { SprProg } from './gl.ts';
 
@@ -22,8 +23,8 @@ export class SpritePass {
   }
 
   public draw(
-    view: Float32Array,
-    proj: Float32Array,
+    view: Matrix4,
+    proj: Matrix4,
     env: Env,
     texPuff: WebGLTexture,
     texFire: WebGLTexture,

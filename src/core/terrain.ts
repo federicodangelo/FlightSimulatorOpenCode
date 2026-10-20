@@ -1,8 +1,8 @@
 import { type Airport, flattenHeight, placeAirports } from './airport.ts';
 import { clamp, fbm, fbmRidge } from './noise.ts';
-import type { Vec3 } from './types.ts';
+import type { RGB, Vec3 } from './types.ts';
 
-const BANDS: [number, [number, number, number]][] = [
+const BANDS: [number, RGB][] = [
   [0, [196, 186, 130]],
   [30, [88, 152, 72]],
   [180, [60, 120, 60]],

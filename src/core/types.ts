@@ -1,6 +1,8 @@
 export type Vec3 = [number, number, number];
 export type Vec2 = [number, number];
 export type RGBA = [number, number, number, number];
+export type RGB = [number, number, number];
+export type Matrix4 = Float32Array;
 
 export interface InputState {
   throttleUp?: boolean;

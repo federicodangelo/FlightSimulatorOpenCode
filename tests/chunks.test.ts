@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { TerrainFieldFbm } from '../src/core/terrain.ts';
+import type { Vec3 } from '../src/core/types.ts';
 import { bakeChunk, CHUNK_CELL } from '../src/render/chunks.ts';
 
 function lcg(seed: number): () => number {
@@ -129,11 +130,7 @@ describe('bakeChunk', () => {
       const n = 16 >> lod;
       const step = 70 << lod;
       const { verts, idx } = b.lods[lod];
-      const pos = (vi: number): [number, number, number] => [
-        verts[vi * 9],
-        verts[vi * 9 + 1],
-        verts[vi * 9 + 2],
-      ];
+      const pos = (vi: number): Vec3 => [verts[vi * 9], verts[vi * 9 + 1], verts[vi * 9 + 2]];
       for (let t = 0; t < n * n * 2; t++) {
         const p0 = pos(idx[t * 3]);
         const p1 = pos(idx[t * 3 + 1]);

@@ -1,4 +1,4 @@
-import type { Vec2, Vec3 } from '../../core/types.ts';
+import type { Matrix4, Vec2, Vec3 } from '../../core/types.ts';
 import type { Weather } from '../../core/weather.ts';
 import type { World } from '../../core/world.ts';
 import type { Env } from '../env.ts';
@@ -38,8 +38,8 @@ export function makeProgram(gl: WebGLRenderingContext, vs: string, fs: string): 
   return p;
 }
 
-export function frustumPlanes(view: Float32Array, proj: Float32Array): Float32Array {
-  const m = new Float32Array(16);
+export function frustumPlanes(view: Matrix4, proj: Matrix4): Float32Array {
+  const m: Matrix4 = new Float32Array(16);
   for (let c = 0; c < 4; c++)
     for (let r = 0; r < 4; r++)
       m[c * 4 + r] =

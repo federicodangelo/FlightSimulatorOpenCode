@@ -1,6 +1,6 @@
 import { clamp, dot } from './noise.ts';
 import type { Plane } from './plane.ts';
-import type { Vec3 } from './types.ts';
+import type { Matrix4, Vec3 } from './types.ts';
 
 export type ViewMode = 'chase' | 'cockpit';
 
@@ -161,7 +161,7 @@ export class Camera {
     }
   }
 
-  public project(p: Vec3): [number, number, number] | null {
+  public project(p: Vec3): Vec3 | null {
     const cam = this.pos;
     if (!cam) return null;
     const dx = p[0] - cam[0],
@@ -180,7 +180,7 @@ export class Camera {
     return t < 0 ? 0 : t > FOG_MAX_T ? FOG_MAX_T : t;
   }
 
-  public buildView(): Float32Array {
+  public buildView(): Matrix4 {
     const c = this.pos!;
     const R = this.R,
       U = this.U,
@@ -205,7 +205,7 @@ export class Camera {
     ]);
   }
 
-  public buildProj(): Float32Array {
+  public buildProj(): Matrix4 {
     const f = (2 * this.focal) / this.h,
       a = this.w / this.h,
       zn = NEAR_CLIP_M,

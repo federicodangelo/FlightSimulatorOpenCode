@@ -2,7 +2,7 @@ import { clamp } from '../core/noise.ts';
 import type { Plane } from '../core/plane.ts';
 import type { TerrainField } from '../core/terrain.ts';
 import { waterDeep, waterShallow } from '../core/terrain.ts';
-import type { Vec3 } from '../core/types.ts';
+import type { Matrix4, Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
 import { ChunkStore } from './chunks.ts';
 import {
@@ -385,8 +385,8 @@ export class Water {
     plane: Plane,
     terrain: TerrainField,
     pl: Float32Array,
-    view: Float32Array,
-    proj: Float32Array,
+    view: Matrix4,
+    proj: Matrix4,
     cam: Vec3,
     fogStart: number,
     fogSpan: number,
