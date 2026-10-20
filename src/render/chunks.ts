@@ -480,7 +480,7 @@ export class TerrainChunks {
         continue;
       out.push({ chunk: ch, lod, d2: dx * dx + dz * dz });
     }
-    out.sort((a, b) => b.d2 - a.d2);
+    out.sort((a, b) => a.d2 - b.d2);
     return out;
   }
 

@@ -5,8 +5,8 @@ import { CHUNK_CELLS, TS } from './common.ts';
 
 export const TREE_R = 2600;
 
-// Crossing yaw of the two triangles per tree (45/135 deg); CULL_FACE is never
-// enabled so each triangle reads from both sides.
+// Crossing yaw of the two triangles per tree (45/135 deg); CULL_FACE is kept
+// disabled outside the terrain pass so each triangle reads from both sides.
 const CROSS_DIRS: [number, number][] = [
   [Math.SQRT1_2, Math.SQRT1_2],
   [-Math.SQRT1_2, Math.SQRT1_2],

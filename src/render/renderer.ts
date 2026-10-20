@@ -427,6 +427,8 @@ export class Renderer implements MeshCtx {
     gl.enableVertexAttribArray(t.aPos);
     gl.enableVertexAttribArray(t.aCol);
     gl.enableVertexAttribArray(t.aNor);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
     for (const d of draws) {
       const l = d.chunk.lods[d.lod];
       gl.bindBuffer(gl.ARRAY_BUFFER, l.vbo);
@@ -442,6 +444,7 @@ export class Renderer implements MeshCtx {
     gl.disableVertexAttribArray(t.aPos);
     gl.disableVertexAttribArray(t.aCol);
     gl.disableVertexAttribArray(t.aNor);
+    gl.disable(gl.CULL_FACE);
     return out;
   }
 

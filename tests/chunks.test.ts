@@ -114,4 +114,41 @@ describe('bakeChunk', () => {
     const got = [lod.verts[vi + 6], lod.verts[vi + 7], lod.verts[vi + 8]];
     for (let c = 0; c < 3; c++) expect(got[c]).toBeCloseTo(ref[c], 5);
   });
+
+  // Geometric cross-product normals point into the chunk solid; the camera
+  // view matrix has determinant -1, so with default frontFace(CCW) the
+  // outward-facing faces still read as front faces for CULL_FACE BACK.
+  test('triangle cross normals point into the chunk solid', () => {
+    const b = bakeChunk(
+      0,
+      0,
+      () => 0,
+      () => 1,
+    );
+    for (let lod = 0; lod < 3; lod++) {
+      const n = 16 >> lod;
+      const step = 70 << lod;
+      const { verts, idx } = b.lods[lod];
+      const pos = (vi: number): [number, number, number] => [
+        verts[vi * 9],
+        verts[vi * 9 + 1],
+        verts[vi * 9 + 2],
+      ];
+      for (let t = 0; t < n * n * 2; t++) {
+        const p0 = pos(idx[t * 3]);
+        const p1 = pos(idx[t * 3 + 1]);
+        const p2 = pos(idx[t * 3 + 2]);
+        const ny = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]);
+        expect(ny).toBeCloseTo(-step * step, 3);
+      }
+      const skirt0 = n * n * 2;
+      for (let t = 0; t < n * 2; t++) {
+        const p0 = pos(idx[(skirt0 + t) * 3]);
+        const p1 = pos(idx[(skirt0 + t) * 3 + 1]);
+        const p2 = pos(idx[(skirt0 + t) * 3 + 2]);
+        const nx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]);
+        expect(nx).toBeCloseTo(step * step, 3);
+      }
+    }
+  });
 });
