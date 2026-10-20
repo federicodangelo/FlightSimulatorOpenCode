@@ -47,8 +47,9 @@ const AUTH_MIN = 0.15;
 const AUTH_MAX = 1.6;
 const STAB_DAMP = 0.1;
 const TURN_V_MIN = 25;
-const GROUND_STEER = 0.6;
+const GROUND_STEER = 1.0;
 const GROUND_STEER_V = 25;
+const GROUND_RMAX = 0.7;
 const RUDDER_AUTH = 0.55;
 const PITCH_EFF = 1.15;
 const ROLL_EFF = 2.1;
@@ -236,7 +237,9 @@ export class Plane {
     this.alphaPrev = alpha;
     const stab = KSTAB * (this.trim - alpha) * auth - KDAMP * aRate * auth * STAB_DAMP;
     const turn = (G * -R[1]) / Math.max(v, TURN_V_MIN);
-    const steer = onGround ? this.rud * GROUND_STEER * Math.min(1, gs / GROUND_STEER_V) : 0;
+    const steer = onGround
+      ? this.rud * GROUND_STEER * Math.sqrt(Math.min(1, gs / GROUND_STEER_V))
+      : 0;
     const rudd = onGround ? 0 : (input.rudder || 0) * RUDDER_AUTH;
     const wv = onGround ? 0 : KWV * beta * auth;
     const adv = onGround ? 0 : -KADV * this.ail * auth;
@@ -263,7 +266,9 @@ export class Plane {
       -QMAX * sa,
       QMAX * sa,
     );
-    const rCmd = clamp(rudd + wv + adv + steer, -RMAX * sa, RMAX * sa);
+    const rCmd = onGround
+      ? clamp(steer, -GROUND_RMAX, GROUND_RMAX)
+      : clamp(rudd + wv + adv + steer, -RMAX * sa, RMAX * sa);
     const ik = Math.min(1, KIN * dt);
     this.pB += (pCmd - this.pB) * ik;
     this.qB += (qCmd - this.qB) * ik;

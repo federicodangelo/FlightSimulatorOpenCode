@@ -394,6 +394,29 @@ describe('Plane control surfaces', () => {
     settle(p, { rudder: 1 }, 100, 0.02, true);
     expect(Math.abs(p.yaw)).toBeGreaterThan(0.1);
   });
+
+  test('nosewheel steering turns effectively at slow taxi speed', () => {
+    const p = new Plane(flat);
+    p.place(0, 0.4, 0, 0, 8, 0);
+    const y0 = p.yaw;
+    for (let i = 0; i < 100; i++) {
+      p.update(0.02, { rudder: 1 });
+      p.y = p.groundHeight() + 0.9;
+      p.vy = 0;
+    }
+    expect(Math.abs(p.yaw - y0)).toBeGreaterThan(0.5);
+  });
+
+  test('rudder does not pivot the plane in place when parked', () => {
+    const p = new Plane(flat);
+    p.place(0, 0.4, 0, 0, 0, 0);
+    for (let i = 0; i < 100; i++) {
+      p.update(0.02, { rudder: 1 });
+      p.y = p.groundHeight() + 0.9;
+      p.vy = 0;
+    }
+    expect(Math.abs(p.yaw)).toBeLessThan(0.05);
+  });
 });
 
 describe('Plane inertia and rate limits', () => {
