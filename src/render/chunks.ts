@@ -165,12 +165,21 @@ export function bakeChunk(
         const v1 = a1 * s + b1;
         const r0 = ring + edge * s + i;
         const r1 = ring + edge * s + i + 1;
-        idx[k++] = v0;
-        idx[k++] = v1;
-        idx[k++] = r1;
-        idx[k++] = v0;
-        idx[k++] = r1;
-        idx[k++] = r0;
+        if (edge === 1 || edge === 2) {
+          idx[k++] = v0;
+          idx[k++] = r1;
+          idx[k++] = v1;
+          idx[k++] = v0;
+          idx[k++] = r0;
+          idx[k++] = r1;
+        } else {
+          idx[k++] = v0;
+          idx[k++] = v1;
+          idx[k++] = r1;
+          idx[k++] = v0;
+          idx[k++] = r1;
+          idx[k++] = r0;
+        }
       }
     }
     lods.push({ verts, idx, nVerts: nv, nTris: k / 3 });

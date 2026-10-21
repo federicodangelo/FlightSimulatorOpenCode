@@ -139,12 +139,24 @@ describe('bakeChunk', () => {
         expect(ny).toBeCloseTo(-step * step, 3);
       }
       const skirt0 = n * n * 2;
-      for (let t = 0; t < n * 2; t++) {
-        const p0 = pos(idx[(skirt0 + t) * 3]);
-        const p1 = pos(idx[(skirt0 + t) * 3 + 1]);
-        const p2 = pos(idx[(skirt0 + t) * 3 + 2]);
-        const nx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]);
-        expect(nx).toBeCloseTo(step * step, 3);
+      const want: [number, number][] = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ];
+      for (let e = 0; e < 4; e++) {
+        for (let t = 0; t < n * 2; t++) {
+          const p0 = pos(idx[(skirt0 + e * n * 2 + t) * 3]);
+          const p1 = pos(idx[(skirt0 + e * n * 2 + t) * 3 + 1]);
+          const p2 = pos(idx[(skirt0 + e * n * 2 + t) * 3 + 2]);
+          const nx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1]);
+          const ny = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]);
+          const nz = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
+          expect(nx).toBeCloseTo(want[e][0] * step * step, 3);
+          expect(ny).toBeCloseTo(0, 3);
+          expect(nz).toBeCloseTo(want[e][1] * step * step, 3);
+        }
       }
     }
   });
