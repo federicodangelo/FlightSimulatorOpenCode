@@ -1,5 +1,5 @@
 import { type GamepadLabels, GP_LABELS } from '../core/input.ts';
-import { KEY_ACTIONS, KEY_LABELS } from '../core/keymap.ts';
+import { KEY_ACTIONS, KEY_LABELS, type KeyAction, type KeyMap } from '../core/keymap.ts';
 import type { Mode } from '../core/types.ts';
 import type { Game } from '../game.ts';
 import { TOD_NAMES, VIS_NAMES } from '../render/env.ts';
@@ -10,12 +10,145 @@ const BH = 42;
 const GAP = 10;
 const PAD = 46;
 const VPAD = 38;
+const BIND_ROW_H = 30;
 const CONTROL_LINE_H = 18;
 const CONTROL_USE_H = 14;
 const CONTROL_GAP = 4;
 const CONTROL_TITLE_FONT = `bold 13px ${FONT}`;
 const CONTROL_KEY_FONT = `bold 13.5px ${FONT}`;
 const CONTROL_USE_FONT = `13px ${FONT}`;
+const CONTROL_HEAD_H = 62;
+const CONTROL_TITLE_Y = 20;
+const CONTROL_TITLE_ADV = 22;
+const TITLE_SMALL_FS = 26;
+const TITLE_BIG_FS = 44;
+const TITLE_SMALL_BASE = 26;
+const TITLE_BIG_BASE = 44;
+const TITLE_SMALL_SPACING = 4;
+const TITLE_BIG_SPACING = 10;
+const TITLE_BIG_ADV = 70;
+const HEADER_ADV = 50;
+const CRASH_HEADER_ADV = 40;
+const TAG_BASE = 14;
+const TAG_ADV = 36;
+const PANEL_HEADER = 40;
+
+interface ModeInfo {
+  mode: Mode;
+  name: string;
+  desc: string;
+}
+
+const MODES: ModeInfo[] = [
+  { mode: 'free', name: 'Free Flight', desc: 'sandbox \u2014 no timer, no penalty' },
+  { mode: 'rings', name: 'Ring Challenge', desc: 'collect rings before the clock runs out' },
+  { mode: 'landing', name: 'Landing Challenge', desc: 'graded landings, points per landing' },
+  { mode: 'xc', name: 'Cross-Country', desc: 'fly checkpoints before time runs out' },
+];
+
+function modeUnit(mode: Mode): string {
+  return mode === 'rings' ? 'rings' : 'points';
+}
+
+function scoreLabel(mode: Mode): string {
+  if (mode === 'landing') return 'landing points';
+  if (mode === 'xc') return 'checkpoint points';
+  return 'rings collected';
+}
+
+interface ControlRow {
+  action: string;
+  use: string;
+  gpUse?: string;
+  keys: KeyAction[];
+  kbExtra?: string;
+  kbFixed?: string;
+  gp: (gl: GamepadLabels) => string;
+}
+
+const CONTROLS: ControlRow[] = [
+  {
+    action: 'Throttle',
+    use: 'Set engine power. Controls airspeed, climb rate and descent rate.',
+    keys: ['throttleUp', 'throttleDown'],
+    gp: (gl) => `${gl.lt} / ${gl.rt}`,
+  },
+  {
+    action: 'Pitch',
+    use: 'Raise or lower the nose. Trades altitude for airspeed and back.',
+    keys: ['pitchUp', 'pitchDown'],
+    gp: () => 'LY stick',
+  },
+  {
+    action: 'Roll',
+    use: 'Bank the wings to turn left or right.',
+    keys: ['rollLeft', 'rollRight'],
+    gp: () => 'LS stick',
+  },
+  {
+    action: 'Rudder',
+    use: 'Yaws the nose. Coordinates turns and steers while taxiing.',
+    keys: ['rudderLeft', 'rudderRight'],
+    gp: () => 'RX stick',
+  },
+  {
+    action: 'Gear',
+    use: 'Retract for cruise, extend for landing. Gear adds drag.',
+    keys: ['gear'],
+    gp: (gl) => gl.a,
+  },
+  {
+    action: 'Flaps',
+    use: 'Adds lift and drag for slower takeoff and landing.',
+    keys: ['flaps'],
+    gp: (gl) => gl.b,
+  },
+  {
+    action: 'Pitch trim',
+    use: 'Relieves stick pressure so the plane holds attitude hands-off.',
+    keys: ['trimUp', 'trimDown'],
+    kbExtra: ' or Shift+\u2191\u2193',
+    gp: (gl) => `${gl.lb} / ${gl.rb}`,
+  },
+  {
+    action: 'Trim reset',
+    use: 'Returns pitch trim to neutral.',
+    keys: ['trimReset'],
+    gp: (gl) => gl.x,
+  },
+  {
+    action: 'Wheel brakes',
+    use: 'Slows the plane while taxiing or after landing.',
+    keys: ['brake'],
+    gp: (gl) => gl.y,
+  },
+  {
+    action: 'Camera',
+    use: 'Switches between chase and cockpit view.',
+    keys: ['view'],
+    gp: (gl) => gl.back,
+  },
+  {
+    action: 'Direct-to',
+    use: 'Cycles navigation to the next airport.',
+    keys: ['directTo'],
+    gp: () => 'D-pad L / R',
+  },
+  {
+    action: 'Pause',
+    use: 'Opens the pause menu.',
+    keys: [],
+    kbFixed: 'ESC',
+    gp: (gl) => gl.start,
+  },
+  {
+    action: 'Restart',
+    use: 'Restarts the current flight.',
+    gpUse: 'Mouse/touch only: restarts the current flight.',
+    keys: ['restart'],
+    gp: () => '\u2014',
+  },
+];
 
 interface ControlHelp {
   keys: string;
@@ -23,103 +156,32 @@ interface ControlHelp {
   use: string;
 }
 
-function controlHelp(gp: boolean, GL: GamepadLabels): ControlHelp[] {
-  if (gp) {
-    return [
-      {
-        keys: `${GL.lt} / ${GL.rt}`,
-        action: 'Throttle',
-        use: 'Set engine power. Controls airspeed, climb rate and descent rate.',
-      },
-      {
-        keys: 'LY stick',
-        action: 'Pitch',
-        use: 'Raise or lower the nose. Trades altitude for airspeed and back.',
-      },
-      {
-        keys: 'LS stick',
-        action: 'Roll',
-        use: 'Bank the wings to turn left or right.',
-      },
-      {
-        keys: 'RX stick',
-        action: 'Rudder',
-        use: 'Yaws the nose. Coordinates turns and steers while taxiing.',
-      },
-      {
-        keys: GL.a,
-        action: 'Gear',
-        use: 'Retract for cruise, extend for landing. Gear adds drag.',
-      },
-      { keys: GL.b, action: 'Flaps', use: 'Adds lift and drag for slower takeoff and landing.' },
-      {
-        keys: `${GL.lb} / ${GL.rb}`,
-        action: 'Pitch trim',
-        use: 'Relieves stick pressure so the plane holds attitude hands-off.',
-      },
-      { keys: GL.x, action: 'Trim reset', use: 'Returns pitch trim to neutral.' },
-      {
-        keys: GL.y,
-        action: 'Wheel brakes',
-        use: 'Slows the plane while taxiing or after landing.',
-      },
-      { keys: GL.back, action: 'Camera', use: 'Switches between chase and cockpit view.' },
-      {
-        keys: 'D-pad L / R',
-        action: 'Direct-to',
-        use: 'Cycles navigation to the next airport.',
-      },
-      { keys: GL.start, action: 'Pause', use: 'Opens the pause menu.' },
-      { keys: '\u2014', action: 'Restart', use: 'Mouse/touch only: restarts the current flight.' },
-    ];
-  }
-  return [
-    {
-      keys: 'W / S',
-      action: 'Throttle',
-      use: 'Set engine power. Controls airspeed, climb rate and descent rate.',
-    },
-    {
-      keys: '\u2191 / \u2193',
-      action: 'Pitch',
-      use: 'Raise or lower the nose. Trades altitude for airspeed and back.',
-    },
-    {
-      keys: '\u2190 / \u2192',
-      action: 'Roll',
-      use: 'Bank the wings to turn left or right.',
-    },
-    {
-      keys: 'A / D',
-      action: 'Rudder',
-      use: 'Yaws the nose. Coordinates turns and steers while taxiing.',
-    },
-    { keys: 'G', action: 'Gear', use: 'Retract for cruise, extend for landing. Gear adds drag.' },
-    { keys: 'F', action: 'Flaps', use: 'Adds lift and drag for slower takeoff and landing.' },
-    {
-      keys: ', / . or Shift+\u2191\u2193',
-      action: 'Pitch trim',
-      use: 'Relieves stick pressure so the plane holds attitude hands-off.',
-    },
-    { keys: 'T', action: 'Trim reset', use: 'Returns pitch trim to neutral.' },
-    {
-      keys: 'B / Space',
-      action: 'Wheel brakes',
-      use: 'Slows the plane while taxiing or after landing.',
-    },
-    { keys: 'C', action: 'Camera', use: 'Switches between chase and cockpit view.' },
-    { keys: 'Tab', action: 'Direct-to', use: 'Cycles navigation to the next airport.' },
-    { keys: 'ESC', action: 'Pause', use: 'Opens the pause menu.' },
-    { keys: 'R', action: 'Restart', use: 'Restarts the current flight.' },
-  ];
+function controlHelp(gp: boolean, map: KeyMap, gl: GamepadLabels): ControlHelp[] {
+  return CONTROLS.map((c) => {
+    if (!gp) {
+      const derived = c.keys
+        .flatMap((a) => map[a])
+        .map(keyLabel)
+        .join(' / ');
+      return { keys: c.kbFixed ?? `${derived}${c.kbExtra ?? ''}`, action: c.action, use: c.use };
+    }
+    return { keys: c.gp(gl), action: c.action, use: c.gpUse ?? c.use };
+  });
 }
 
-const MODES: [Mode, string, string][] = [
-  ['free', 'Free Flight', 'sandbox \u2014 no timer, no penalty'],
-  ['rings', 'Ring Challenge', 'collect rings before the clock runs out'],
-  ['landing', 'Landing Challenge', 'graded landings, points per landing'],
-  ['xc', 'Cross-Country', 'fly checkpoints before time runs out'],
-];
+const KEY_NAME: Record<string, string> = {
+  ' ': 'Space',
+  arrowup: '\u2191',
+  arrowdown: '\u2193',
+  arrowleft: '\u2190',
+  arrowright: '\u2192',
+};
+
+function keyLabel(k: string): string {
+  const named = KEY_NAME[k];
+  if (named) return named;
+  return k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1);
+}
 
 export function rr(
   ctx: CanvasRenderingContext2D,
@@ -200,6 +262,27 @@ export class UI {
   }
 }
 
+function shadowedBox(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  fill: string,
+  blur: number,
+  offY: number,
+) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = blur;
+  ctx.shadowOffsetY = offY;
+  rr(ctx, x, y, w, h, r);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.restore();
+}
+
 function panel(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -208,14 +291,7 @@ function panel(
   h: number,
   crash: boolean,
 ) {
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.55)';
-  ctx.shadowBlur = 60;
-  ctx.shadowOffsetY = 18;
-  rr(ctx, cx - w / 2, cy - h / 2, w, h, 16);
-  ctx.fillStyle = 'rgba(12,18,28,0.78)';
-  ctx.fill();
-  ctx.restore();
+  shadowedBox(ctx, cx - w / 2, cy - h / 2, w, h, 16, 'rgba(12,18,28,0.78)', 60, 18);
   rr(ctx, cx - w / 2, cy - h / 2, w, h, 16);
   ctx.strokeStyle = crash ? 'rgba(255,90,90,0.4)' : 'rgba(255,255,255,0.12)';
   ctx.lineWidth = 1;
@@ -229,14 +305,20 @@ function spaced(
   y: number,
   spacing: number,
 ) {
+  const widths: number[] = [];
   let total = 0;
-  for (const ch of text) total += ctx.measureText(ch).width + spacing;
+  for (const ch of text) {
+    const w = ctx.measureText(ch).width;
+    widths.push(w);
+    total += w + spacing;
+  }
   total -= spacing;
   let x = cx - total / 2;
+  let i = 0;
   ctx.textAlign = 'left';
   for (const ch of text) {
     ctx.fillText(ch, x, y);
-    x += ctx.measureText(ch).width + spacing;
+    x += widths[i++] + spacing;
   }
 }
 
@@ -248,7 +330,7 @@ function title(
   small: boolean,
   crash: boolean,
 ) {
-  const fs = small ? 26 : 44;
+  const fs = small ? TITLE_SMALL_FS : TITLE_BIG_FS;
   ctx.font = `800 ${fs}px ${FONT}`;
   ctx.textBaseline = 'alphabetic';
   const g = ctx.createLinearGradient(0, y - fs, 0, y);
@@ -260,7 +342,7 @@ function title(
     g.addColorStop(1, '#e8f2fb');
   }
   ctx.fillStyle = g;
-  spaced(ctx, text, cx, y, small ? 4 : 10);
+  spaced(ctx, text, cx, y, small ? TITLE_SMALL_SPACING : TITLE_BIG_SPACING);
 }
 
 function tag(ctx: CanvasRenderingContext2D, text: string, cx: number, y: number) {
@@ -268,6 +350,45 @@ function tag(ctx: CanvasRenderingContext2D, text: string, cx: number, y: number)
   ctx.fillStyle = '#8fb0cc';
   ctx.textBaseline = 'alphabetic';
   spaced(ctx, text, cx, y, 2);
+}
+
+function hit(ui: UI, x: number, y: number, w: number, h: number, modalBlocks = true): boolean {
+  const idx = ui.navRects.length;
+  ui.navRects.push({ x, y, w, h });
+  const mouse = ui.mx >= x && ui.mx <= x + w && ui.my >= y && ui.my <= y + h;
+  const hov = modalBlocks && ui.modal ? false : ui.navActive ? ui.navFocus === idx : mouse;
+  if (hov) ui.hoverAny = true;
+  return hov;
+}
+
+function buttonFace(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  active: boolean,
+  accent: boolean,
+) {
+  rr(ctx, x, y, BW, BH, 9);
+  if (active) {
+    const g = ctx.createLinearGradient(0, y, 0, y + BH);
+    g.addColorStop(0, '#3b92de');
+    g.addColorStop(1, '#24689f');
+    ctx.fillStyle = g;
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+  }
+  ctx.fill();
+  ctx.strokeStyle = accent ? '#4aa3e0' : 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function buttonText(ctx: CanvasRenderingContext2D, cx: number, y: number, label: string) {
+  ctx.fillStyle = '#eaf4ff';
+  ctx.font = `15px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, cx, y + BH / 2 + 1);
 }
 
 function button(
@@ -278,32 +399,55 @@ function button(
   label: string,
 ): boolean {
   const x = cx - BW / 2;
-  const idx = ui.navRects.length;
-  ui.navRects.push({ x, y, w: BW, h: BH });
-  const mouseHov = ui.mx >= x && ui.mx <= x + BW && ui.my >= y && ui.my <= y + BH;
-  const hov = !ui.modal && (ui.navActive ? ui.navFocus === idx : mouseHov);
-  if (hov) ui.hoverAny = true;
-  rr(ctx, x, y, BW, BH, 9);
-  if (hov) {
-    const g = ctx.createLinearGradient(0, y, 0, y + BH);
-    g.addColorStop(0, '#3b92de');
-    g.addColorStop(1, '#24689f');
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.strokeStyle = '#4aa3e0';
-  } else {
-    ctx.fillStyle = 'rgba(255,255,255,0.07)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-  }
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.fillStyle = '#eaf4ff';
-  ctx.font = `15px ${FONT}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, cx, y + BH / 2 + 1);
+  const hov = hit(ui, x, y, BW, BH);
+  buttonFace(ctx, x, y, hov, hov);
+  buttonText(ctx, cx, y, label);
   return hov && ui.takeClick();
+}
+
+interface MenuItem {
+  label: string | (() => string);
+  onClick: () => void;
+  init?: boolean;
+}
+
+function buttonList(
+  ctx: CanvasRenderingContext2D,
+  ui: UI,
+  g: Game,
+  cx: number,
+  y: number,
+  items: MenuItem[],
+) {
+  for (const it of items) {
+    const label = typeof it.label === 'function' ? it.label() : it.label;
+    if (button(ctx, ui, cx, y, label)) {
+      if (it.init) g.audio.init();
+      g.audio.click();
+      it.onClick();
+    }
+    y += BH + GAP;
+  }
+}
+
+function panelH(buttons: number, extra = 0): number {
+  return VPAD + PANEL_HEADER + extra + buttons * BH + (buttons - 1) * GAP + VPAD;
+}
+
+function menuShell(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  text: string,
+  crash: boolean,
+  advance: number,
+): number {
+  panel(ctx, cx, cy, w, h, crash);
+  const ty = cy - h / 2 + VPAD;
+  title(ctx, text, cx, ty + TITLE_SMALL_BASE, true, crash);
+  return ty + advance;
 }
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
@@ -326,7 +470,7 @@ function controlsHeight(ctx: CanvasRenderingContext2D, w: number, list: ControlH
   ctx.font = CONTROL_USE_FONT;
   let useLines = 0;
   for (const c of list) useLines += wrapLines(ctx, c.use, w - 36).length;
-  return 62 + list.length * (CONTROL_LINE_H + CONTROL_GAP) + useLines * CONTROL_USE_H;
+  return CONTROL_HEAD_H + list.length * (CONTROL_LINE_H + CONTROL_GAP) + useLines * CONTROL_USE_H;
 }
 
 function controlsBox(
@@ -345,11 +489,11 @@ function controlsBox(
   ctx.stroke();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  let ty = y + 20;
+  let ty = y + CONTROL_TITLE_Y;
   ctx.font = CONTROL_TITLE_FONT;
   ctx.fillStyle = '#8fb0cc';
   ctx.fillText('CONTROLS', x + 18, ty);
-  ty += 22;
+  ty += CONTROL_TITLE_ADV;
   for (const c of list) {
     ctx.font = CONTROL_KEY_FONT;
     ctx.fillStyle = '#ffd97a';
@@ -369,7 +513,7 @@ function controlsBox(
 }
 
 function controlsPanel(ctx: CanvasRenderingContext2D, W: number, H: number, g: Game) {
-  const list = controlHelp(g.gpActive, GP_LABELS[g.gpType]);
+  const list = controlHelp(g.gpActive, g.keymap, GP_LABELS[g.gpType]);
   const menuHalf = (BW + PAD * 2) / 2 + 24;
   const maxW = Math.min(460, W - 48, W / 2 - menuHalf);
   if (maxW < 240) return;
@@ -396,19 +540,7 @@ function drawDropdownToggle(
   hov: boolean,
 ) {
   const x = cx - BW / 2;
-  rr(ctx, x, y, BW, BH, 9);
-  if (hov || open) {
-    const g = ctx.createLinearGradient(0, y, 0, y + BH);
-    g.addColorStop(0, '#3b92de');
-    g.addColorStop(1, '#24689f');
-    ctx.fillStyle = g;
-  } else {
-    ctx.fillStyle = 'rgba(255,255,255,0.07)';
-  }
-  ctx.fill();
-  ctx.strokeStyle = open ? '#4aa3e0' : 'rgba(255,255,255,0.18)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
+  buttonFace(ctx, x, y, hov || open, open);
   ctx.fillStyle = '#eaf4ff';
   ctx.font = `15px ${FONT}`;
   ctx.textAlign = 'left';
@@ -432,23 +564,14 @@ function drawDropdownToggle(
 function drawDropdownOptions(
   ctx: CanvasRenderingContext2D,
   cx: number,
-  toggleY: number,
-  options: [Mode, string, string][],
+  rects: { start: number; step: number },
+  options: ModeInfo[],
   selected: Mode,
-  H: number,
   hovs: boolean[],
 ) {
   const x = cx - BW / 2;
-  const rects = optionRects(toggleY, options.length, H);
   const listH = options.length * rects.step - 6;
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.55)';
-  ctx.shadowBlur = 28;
-  ctx.shadowOffsetY = 10;
-  rr(ctx, x - 4, rects.start - 4, BW + 8, listH + 8, 10);
-  ctx.fillStyle = 'rgba(12,18,28,0.98)';
-  ctx.fill();
-  ctx.restore();
+  shadowedBox(ctx, x - 4, rects.start - 4, BW + 8, listH + 8, 10, 'rgba(12,18,28,0.98)', 28, 10);
   rr(ctx, x - 4, rects.start - 4, BW + 8, listH + 8, 10);
   ctx.strokeStyle = 'rgba(255,255,255,0.18)';
   ctx.lineWidth = 1;
@@ -456,17 +579,17 @@ function drawDropdownOptions(
 
   let oy = rects.start;
   let i = 0;
-  for (const [m, name] of options) {
+  for (const o of options) {
     const hov = hovs[i++];
     rr(ctx, x, oy, BW, BH, 8);
     ctx.fillStyle =
-      m === selected
+      o.mode === selected
         ? 'rgba(47,128,200,0.55)'
         : hov
           ? 'rgba(47,128,200,0.45)'
           : 'rgba(12,18,28,0.98)';
     ctx.fill();
-    if (m === selected) {
+    if (o.mode === selected) {
       ctx.strokeStyle = '#4aa3e0';
       ctx.lineWidth = 1;
       ctx.stroke();
@@ -475,7 +598,7 @@ function drawDropdownOptions(
     ctx.font = `15px ${FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`${m === selected ? '\u25b8 ' : ''}${name}`, x + 16, oy + BH / 2 + 1);
+    ctx.fillText(`${o.mode === selected ? '\u25b8 ' : ''}${o.name}`, x + 16, oy + BH / 2 + 1);
     oy += rects.step;
   }
 }
@@ -484,64 +607,53 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
   const w = Math.min(BW + PAD * 2, W - 40);
   const cx = W / 2;
   const cy = H / 2;
-  const panelH = VPAD + 70 + 36 + BH + 36 + (3 * BH + 2 * GAP) + VPAD;
+  const panelHeight = VPAD + TITLE_BIG_ADV + TAG_ADV + BH + TAG_ADV + (3 * BH + 2 * GAP) + VPAD;
   const wasOpen = ui.modeOpen;
-  panel(ctx, cx, cy, w, panelH, false);
-  let y = cy - panelH / 2 + VPAD;
-  title(ctx, 'SKYDRIFT', cx, y + 44, false, false);
-  y += 70;
+  panel(ctx, cx, cy, w, panelHeight, false);
+  let y = cy - panelHeight / 2 + VPAD;
+  title(ctx, 'SKYDRIFT', cx, y + TITLE_BIG_BASE, false, false);
+  y += TITLE_BIG_ADV;
   if (g.mode !== 'free') {
-    const unit = g.mode === 'rings' ? 'rings' : 'points';
-    tag(ctx, `best: ${g.loadBest(g.mode)} ${unit}`, cx, y + 14);
-  } else tag(ctx, 'sandbox \u2014 no score', cx, y + 14);
-  y += 36;
+    tag(ctx, `best: ${g.loadBest(g.mode)} ${modeUnit(g.mode)}`, cx, y + TAG_BASE);
+  } else tag(ctx, 'sandbox \u2014 no score', cx, y + TAG_BASE);
+  y += TAG_ADV;
 
   const toggleY = y;
   const toggleX = cx - BW / 2;
-  const toggleIdx = ui.navRects.length;
-  ui.navRects.push({ x: toggleX, y: toggleY, w: BW, h: BH });
-  const toggleMouse =
-    ui.mx >= toggleX && ui.mx <= toggleX + BW && ui.my >= toggleY && ui.my <= toggleY + BH;
-  const toggleHov = !ui.modal && (ui.navActive ? ui.navFocus === toggleIdx : toggleMouse);
-  if (toggleHov) ui.hoverAny = true;
-  const selectedMode = MODES.find((mm) => mm[0] === g.mode);
+  const toggleHov = hit(ui, toggleX, toggleY, BW, BH);
+  const selectedMode = MODES.find((mm) => mm.mode === g.mode);
   drawDropdownToggle(
     ctx,
     cx,
     toggleY,
-    selectedMode ? selectedMode[1] : 'Select mode',
+    selectedMode ? selectedMode.name : 'Select mode',
     wasOpen,
     toggleHov,
   );
 
   let picked: Mode | undefined;
   const optHovs: boolean[] = [];
+  const rects = optionRects(toggleY, MODES.length, H);
   if (wasOpen) {
     ui.modal = true;
     if (toggleHov && ui.takeClick()) {
       ui.modeOpen = false;
     } else {
-      const rects = optionRects(toggleY, MODES.length, H);
       let oy = rects.start;
-      let hit = false;
-      for (const [m] of MODES) {
-        const oIdx = ui.navRects.length;
-        ui.navRects.push({ x: toggleX, y: oy, w: BW, h: BH });
-        const oMouse = ui.mx >= toggleX && ui.mx <= toggleX + BW && ui.my >= oy && ui.my <= oy + BH;
-        const ohov = ui.navActive ? ui.navFocus === oIdx : oMouse;
+      let overRect = false;
+      for (const m of MODES) {
+        const ohov = hit(ui, toggleX, oy, BW, BH, false);
         optHovs.push(ohov);
         if (ohov) {
-          ui.hoverAny = true;
-          hit = true;
-        }
-        if (ohov && ui.takeClick()) {
-          picked = m;
-          ui.modeOpen = false;
-          hit = true;
+          overRect = true;
+          if (ui.takeClick()) {
+            picked = m.mode;
+            ui.modeOpen = false;
+          }
         }
         oy += rects.step;
       }
-      if (!hit && ui.peekClick()) {
+      if (!overRect && ui.peekClick()) {
         ui.modeOpen = false;
         ui.clearClick();
       }
@@ -556,171 +668,94 @@ function mainMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: 
   }
 
   y += BH + GAP;
-  const desc = MODES.find((mm) => mm[0] === g.mode);
-  tag(ctx, desc ? desc[2] : '', cx, y + 14);
-  y += 36;
-  if (button(ctx, ui, cx, y, 'Start Flight')) {
-    g.audio.init();
-    g.audio.click();
-    g.startFlight();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, 'Watch Demo')) {
-    g.audio.init();
-    g.audio.click();
-    g.startDemo();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, 'Settings')) {
-    g.audio.click();
-    g.openSettings();
-  }
+  const desc = MODES.find((mm) => mm.mode === g.mode);
+  tag(ctx, desc ? desc.desc : '', cx, y + TAG_BASE);
+  y += TAG_ADV;
+  buttonList(ctx, ui, g, cx, y, [
+    { label: 'Start Flight', init: true, onClick: () => g.startFlight() },
+    { label: 'Watch Demo', init: true, onClick: () => g.startDemo() },
+    { label: 'Settings', onClick: () => g.openSettings() },
+  ]);
   ui.modal = false;
-  if (ui.modeOpen) drawDropdownOptions(ctx, cx, toggleY, MODES, g.mode, H, optHovs);
+  if (ui.modeOpen) drawDropdownOptions(ctx, cx, rects, MODES, g.mode, optHovs);
 }
 
 function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = Math.min(BW + PAD * 2, W - 40);
   const cx = W / 2;
-  const cy = H / 2;
-  const panelH = VPAD + 40 + (4 * BH + 3 * GAP) + VPAD;
-  panel(ctx, cx, cy, w, panelH, false);
-  let y = cy - panelH / 2 + VPAD;
-  title(ctx, 'Paused', cx, y + 26, true, false);
-  y += 50;
-  if (button(ctx, ui, cx, y, 'Resume')) {
-    g.audio.click();
-    g.resume();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, 'Restart Flight')) {
-    g.audio.click();
-    g.restart();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, 'Settings')) {
-    g.audio.click();
-    g.openSettings();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, 'Main Menu')) {
-    g.audio.click();
-    g.toMenu();
-  }
+  const items: MenuItem[] = [
+    { label: 'Resume', onClick: () => g.resume() },
+    { label: 'Restart Flight', onClick: () => g.restart() },
+    { label: 'Settings', onClick: () => g.openSettings() },
+    { label: 'Main Menu', onClick: () => g.toMenu() },
+  ];
+  const h = panelH(items.length);
+  const y = menuShell(ctx, cx, H / 2, w, h, 'Paused', false, HEADER_ADV);
+  buttonList(ctx, ui, g, cx, y, items);
 }
 
 function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = BW + PAD * 2;
-  const h = VPAD + 40 + (15 * BH + 14 * GAP) + VPAD;
   const cx = W / 2;
-  const cy = H / 2;
-  panel(ctx, cx, cy, w, h, false);
-  let y = cy - h / 2 + VPAD;
-  title(ctx, 'Settings', cx, y + 26, true, false);
-  y += 50;
-  if (button(ctx, ui, cx, y, `Turbulence: ${g.turbulence ? 'On' : 'Off'}`)) {
-    g.audio.click();
-    g.toggleTurbulence();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, `Units: ${g.units === 'm' ? 'Meters' : 'Feet'}`)) {
-    g.audio.click();
-    g.toggleUnits();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, `Invert Y: ${g.invertY ? 'On' : 'Off'}`)) {
-    g.audio.click();
-    g.toggleInvertY();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, `Stability Assist: ${g.assistOn ? 'On' : 'Off'}`)) {
-    g.audio.click();
-    g.toggleAssist();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, `Sound: ${g.audio.muted ? 'Off' : 'On'}`)) {
-    g.audio.click();
-    g.toggleMute();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, `Time of Day: ${TOD_NAMES[g.tod]}`)) {
-    g.audio.click();
-    g.cycleTod();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, `Visibility: ${VIS_NAMES[g.vis]}`)) {
-    g.audio.click();
-    g.cycleVis();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, `Draw Distance: ${g.drawDist}x`)) {
-    g.audio.click();
-    g.cycleDrawDist();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, `Terrain LOD: ${g.lodOn ? 'On' : 'Off'}`)) {
-    g.audio.click();
-    g.toggleLod();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, `Water: ${g.waterHi ? 'High' : 'Low'}`)) {
-    g.audio.click();
-    g.toggleWaterQuality();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, `Fuel: ${g.fuelOn ? 'On' : 'Off'}`)) {
-    g.audio.click();
-    g.toggleFuel();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, `Compass: ${g.compassRotate ? 'Heading-up' : 'North-up'}`)) {
-    g.audio.click();
-    g.toggleCompass();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, `Render Stats: ${g.showStats ? 'On' : 'Off'}`)) {
-    g.audio.click();
-    g.toggleStats();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, 'Key Bindings')) {
-    g.audio.click();
-    g.openBinds();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, 'Back')) {
-    g.audio.click();
-    g.closeSettings();
-  }
-}
-
-function keyLabel(k: string): string {
-  if (k === ' ') return 'Space';
-  if (k === 'arrowup') return '\u2191';
-  if (k === 'arrowdown') return '\u2193';
-  if (k === 'arrowleft') return '\u2190';
-  if (k === 'arrowright') return '\u2192';
-  return k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1);
+  const items: MenuItem[] = [
+    {
+      label: () => `Turbulence: ${g.turbulence ? 'On' : 'Off'}`,
+      onClick: () => g.toggleTurbulence(),
+    },
+    {
+      label: () => `Units: ${g.units === 'm' ? 'Meters' : 'Feet'}`,
+      onClick: () => g.toggleUnits(),
+    },
+    {
+      label: () => `Invert Y: ${g.invertY ? 'On' : 'Off'}`,
+      onClick: () => g.toggleInvertY(),
+    },
+    {
+      label: () => `Stability Assist: ${g.assistOn ? 'On' : 'Off'}`,
+      onClick: () => g.toggleAssist(),
+    },
+    {
+      label: () => `Sound: ${g.audio.muted ? 'Off' : 'On'}`,
+      onClick: () => g.toggleMute(),
+    },
+    { label: () => `Time of Day: ${TOD_NAMES[g.tod]}`, onClick: () => g.cycleTod() },
+    { label: () => `Visibility: ${VIS_NAMES[g.vis]}`, onClick: () => g.cycleVis() },
+    { label: () => `Draw Distance: ${g.drawDist}x`, onClick: () => g.cycleDrawDist() },
+    {
+      label: () => `Terrain LOD: ${g.lodOn ? 'On' : 'Off'}`,
+      onClick: () => g.toggleLod(),
+    },
+    {
+      label: () => `Water: ${g.waterHi ? 'High' : 'Low'}`,
+      onClick: () => g.toggleWaterQuality(),
+    },
+    { label: () => `Fuel: ${g.fuelOn ? 'On' : 'Off'}`, onClick: () => g.toggleFuel() },
+    {
+      label: () => `Compass: ${g.compassRotate ? 'Heading-up' : 'North-up'}`,
+      onClick: () => g.toggleCompass(),
+    },
+    {
+      label: () => `Render Stats: ${g.showStats ? 'On' : 'Off'}`,
+      onClick: () => g.toggleStats(),
+    },
+    { label: 'Key Bindings', onClick: () => g.openBinds() },
+    { label: 'Back', onClick: () => g.closeSettings() },
+  ];
+  const h = panelH(items.length);
+  const y = menuShell(ctx, cx, H / 2, w, h, 'Settings', false, HEADER_ADV);
+  buttonList(ctx, ui, g, cx, y, items);
 }
 
 function bindsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = BW + PAD * 2;
-  const rowH = 30;
-  const h = VPAD + 40 + KEY_ACTIONS.length * rowH + GAP + 2 * (BH + GAP) + VPAD;
+  const rowH = BIND_ROW_H;
+  const h = panelH(2, KEY_ACTIONS.length * rowH + 2 * GAP);
   const cx = W / 2;
-  const cy = H / 2;
-  panel(ctx, cx, cy, w, h, false);
-  let y = cy - h / 2 + VPAD;
-  title(ctx, 'Key Bindings', cx, y + 26, true, false);
-  y += 50;
+  let y = menuShell(ctx, cx, H / 2, w, h, 'Key Bindings', false, HEADER_ADV);
   const rx = cx - w / 2 + PAD;
   const rw = w - PAD * 2;
   for (const a of KEY_ACTIONS) {
-    const rIdx = ui.navRects.length;
-    ui.navRects.push({ x: rx, y, w: rw, h: rowH - 4 });
-    const rMouse = ui.mx >= rx && ui.mx <= rx + rw && ui.my >= y && ui.my <= y + rowH - 4;
-    const hov = !ui.modal && (ui.navActive ? ui.navFocus === rIdx : rMouse);
-    if (hov) ui.hoverAny = true;
+    const hov = hit(ui, rx, y, rw, rowH - 4);
     if (hov || g.bindAction === a) {
       ctx.fillStyle = g.bindAction === a ? 'rgba(255,210,77,0.12)' : 'rgba(47,128,200,0.4)';
       rr(ctx, rx, y, rw, rowH - 4, 6);
@@ -746,63 +781,44 @@ function bindsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
     y += rowH;
   }
   y += GAP;
-  if (button(ctx, ui, cx, y, 'Reset to Defaults')) {
-    g.audio.click();
-    g.resetKeymap();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, 'Back')) {
-    g.audio.click();
-    g.closeBinds();
-  }
+  buttonList(ctx, ui, g, cx, y, [
+    { label: 'Reset to Defaults', onClick: () => g.resetKeymap() },
+    { label: 'Back', onClick: () => g.closeBinds() },
+  ]);
 }
 
 function crashMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const over = g.over;
   const w = BW + PAD * 2;
-  const h = VPAD + 40 + 36 + (2 * BH + GAP) + VPAD;
   const cx = W / 2;
-  const cy = H / 2;
-  panel(ctx, cx, cy, w, h, !over);
-  let y = cy - h / 2 + VPAD;
-  title(ctx, over ? 'Time Up' : 'Crashed', cx, y + 26, true, !over);
-  y += 40;
-  const label =
-    g.mode === 'landing'
-      ? 'landing points'
-      : g.mode === 'xc'
-        ? 'checkpoint points'
-        : 'rings collected';
+  const h = panelH(2, TAG_ADV);
+  let y = menuShell(ctx, cx, H / 2, w, h, over ? 'Time Up' : 'Crashed', !over, CRASH_HEADER_ADV);
+  const label = scoreLabel(g.mode);
   tag(
     ctx,
     g.newBest
       ? `${label}: ${g.score}  \u2014  NEW BEST!`
       : `${label}: ${g.score}  (best: ${g.best})`,
     cx,
-    y + 14,
+    y + TAG_BASE,
   );
-  y += 36;
-  if (button(ctx, ui, cx, y, 'Restart')) {
-    g.audio.click();
-    g.restart();
-  }
-  y += BH + GAP;
-  if (button(ctx, ui, cx, y, 'Main Menu')) {
-    g.audio.click();
-    g.toMenu();
-  }
+  y += TAG_ADV;
+  buttonList(ctx, ui, g, cx, y, [
+    { label: 'Restart', onClick: () => g.restart() },
+    { label: 'Main Menu', onClick: () => g.toMenu() },
+  ]);
 }
 
 export function drawMenus(ctx: CanvasRenderingContext2D, W: number, H: number, g: Game) {
   if (g.settingsOpen || g.state !== 'menu') g.ui.modeOpen = false;
   if (!g.settingsOpen && g.state === 'playing' && !g.crashed && !g.over) return;
   if (g.state === 'demo' && !g.settingsOpen) {
-    const dm = MODES.find((mm) => mm[0] === g.demoMode);
+    const dm = MODES.find((mm) => mm.mode === g.demoMode);
     ctx.font = `14px ${FONT}`;
     ctx.fillStyle = 'rgba(143,176,204,0.75)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(`attract \u2014 ${dm ? dm[1] : ''}   ESC \u2014 back to menu`, W / 2, H - 24);
+    ctx.fillText(`attract \u2014 ${dm ? dm.name : ''}   ESC \u2014 back to menu`, W / 2, H - 24);
     return;
   }
   ctx.fillStyle = 'rgba(8,12,20,0.35)';
