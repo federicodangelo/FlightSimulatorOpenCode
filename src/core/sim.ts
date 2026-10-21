@@ -26,7 +26,7 @@ export type SimEvent =
   | { type: 'smoke'; x: number; y: number; z: number; vx: number; vy: number; vz: number };
 
 const XC_CLOCK0_S = 300;
-const RING_CLOCK0_S = 120;
+const RING_CLOCK0_S = 60 * 10;
 const RING_DL0_S = 45;
 const CP_RADIUS_M = 400;
 const CP_PTS = 500;
@@ -76,7 +76,7 @@ export class Simulation {
   public ground = new GroundHandling();
   private fx = new FlightFx();
   public pattern = new PatternTracker();
-  public mode: Mode = 'rings';
+  public mode: Mode = 'free';
   public clock = 0;
   public ringDl: number[] = [];
   public xcLeg = 0;
@@ -96,7 +96,6 @@ export class Simulation {
   private time = 0;
   public fuelOn = true;
   public turbulence = false;
-  public ringClock = RING_CLOCK0_S;
   private pendingGear: number | null = null;
   private pendingFlap: number | null = null;
   private pendingTrimReset = false;
@@ -181,7 +180,7 @@ export class Simulation {
     this.crashed = false;
     this.over = false;
     this.xcLeg = mode === 'xc' && this.terrain.airports.length > 1 ? 1 : 0;
-    this.clock = mode === 'rings' ? this.ringClock : mode === 'xc' ? XC_CLOCK0_S : 0;
+    this.clock = mode === 'rings' ? RING_CLOCK0_S : mode === 'xc' ? XC_CLOCK0_S : 0;
     this.ringDl = mode === 'rings' ? this.world.rings.map(() => RING_DL0_S) : [];
     this.lastLanding = null;
     this.landTimer = 0;

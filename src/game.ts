@@ -35,8 +35,6 @@ const FPS_SMOOTH_RATE = 6;
 const BOUNCE_SHAKE = 0.4;
 const TOD_STAGES = 3;
 const VIS_STAGES = 3;
-const RING_CLOCK_LONG_S = 120;
-const RING_CLOCK_SHORT_S = 60;
 
 export class Game {
   public terrain = new TerrainFieldFbm();
@@ -68,7 +66,7 @@ export class Game {
   public showStats = false;
   public tod = 0;
   public vis = 0;
-  public drawDist = 1;
+  public drawDist = 2;
   public lodOn = true;
   public waterHi = true;
   public fps = 60;
@@ -245,9 +243,6 @@ export class Game {
   public get turbulence() {
     return this.sim.turbulence;
   }
-  public get ringClock() {
-    return this.sim.ringClock;
-  }
   public get score(): number {
     return this.sim.scoring.score;
   }
@@ -324,8 +319,6 @@ export class Game {
         if (typeof s.lodOn === 'boolean') this.lodOn = s.lodOn;
         if (typeof s.waterHi === 'boolean') this.waterHi = s.waterHi;
         if (typeof s.fuelOn === 'boolean') this.sim.fuelOn = s.fuelOn;
-        if (s.ringClock === RING_CLOCK_SHORT_S || s.ringClock === RING_CLOCK_LONG_S)
-          this.sim.ringClock = s.ringClock;
         if (typeof s.compassRotate === 'boolean') this.compassRotate = s.compassRotate;
         if (s.mode === 'free' || s.mode === 'rings' || s.mode === 'landing' || s.mode === 'xc')
           this.sim.mode = s.mode;
@@ -384,7 +377,6 @@ export class Game {
           lodOn: this.lodOn,
           waterHi: this.waterHi,
           fuelOn: this.sim.fuelOn,
-          ringClock: this.sim.ringClock,
           compassRotate: this.compassRotate,
           mode: this.sim.mode,
         }),
@@ -457,12 +449,6 @@ export class Game {
 
   public toggleFuel() {
     this.sim.fuelOn = !this.sim.fuelOn;
-    this.saveSettings();
-  }
-
-  public cycleRingClock() {
-    this.sim.ringClock =
-      this.sim.ringClock === RING_CLOCK_LONG_S ? RING_CLOCK_SHORT_S : RING_CLOCK_LONG_S;
     this.saveSettings();
   }
 
