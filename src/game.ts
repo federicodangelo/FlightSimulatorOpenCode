@@ -104,9 +104,7 @@ export class Game {
         else this.togglePause();
       }
       const act = actionForKey(this.keymap, k);
-      if (act === 'restart' && (this.state === 'playing' || this.crashed || this.over))
-        this.restart();
-      else if (act === 'directTo' && this.state === 'playing') this.sim.cycleDirectTo();
+      if (act === 'directTo' && this.state === 'playing') this.sim.cycleDirectTo();
       else if (act === 'gear' && this.state === 'playing')
         this.sim.setGear(this.plane.gearCmd ? 0 : 1);
       else if (act === 'flaps' && this.state === 'playing') this.sim.cycleFlaps();

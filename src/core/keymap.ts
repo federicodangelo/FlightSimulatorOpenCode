@@ -10,7 +10,6 @@ export type KeyAction =
   | 'trimUp'
   | 'trimDown'
   | 'brake'
-  | 'restart'
   | 'directTo'
   | 'gear'
   | 'flaps'
@@ -29,7 +28,6 @@ export const KEY_ACTIONS: KeyAction[] = [
   'trimUp',
   'trimDown',
   'brake',
-  'restart',
   'directTo',
   'gear',
   'flaps',
@@ -49,7 +47,6 @@ export const KEY_LABELS: Record<KeyAction, string> = {
   trimUp: 'Trim up',
   trimDown: 'Trim down',
   brake: 'Wheel brakes',
-  restart: 'Restart flight',
   directTo: 'Cycle direct-to',
   gear: 'Toggle gear',
   flaps: 'Cycle flaps',
@@ -71,7 +68,6 @@ export const DEFAULT_KEYMAP: KeyMap = {
   trimUp: [','],
   trimDown: ['.'],
   brake: ['b', ' '],
-  restart: ['r'],
   directTo: ['tab'],
   gear: ['g'],
   flaps: ['f'],

@@ -40,10 +40,10 @@ Opens a hot-reloading dev server (default `http://localhost:3000`).
 | `Arrow keys`   | Pitch / roll            |
 | `A` / `D`      | Rudder                  |
 | `C`            | Change camera           |
-| `R`            | Reset plane             |
 | `Esc`          | Pause / resume          |
 
 Fly through the golden rings to score; chaining them quickly builds a combo.
+Restart a flight from the pause menu (`Esc`) or the end-of-flight menu.
 
 ## Project structure
 

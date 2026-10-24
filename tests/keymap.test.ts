@@ -67,7 +67,6 @@ describe('rebind', () => {
 describe('actionForKey', () => {
   test('maps default one-shot keys to their actions', () => {
     const m = defaultKeymap();
-    expect(actionForKey(m, 'r')).toBe('restart');
     expect(actionForKey(m, 'tab')).toBe('directTo');
     expect(actionForKey(m, 'g')).toBe('gear');
     expect(actionForKey(m, 'f')).toBe('flaps');

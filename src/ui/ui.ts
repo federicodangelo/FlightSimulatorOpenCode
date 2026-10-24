@@ -59,7 +59,6 @@ function scoreLabel(mode: Mode): string {
 interface ControlRow {
   action: string;
   use: string;
-  gpUse?: string;
   keys: KeyAction[];
   kbExtra?: string;
   kbFixed?: string;
@@ -141,13 +140,6 @@ const CONTROLS: ControlRow[] = [
     kbFixed: 'ESC',
     gp: (gl) => gl.start,
   },
-  {
-    action: 'Restart',
-    use: 'Restarts the current flight.',
-    gpUse: 'Mouse/touch only: restarts the current flight.',
-    keys: ['restart'],
-    gp: () => '\u2014',
-  },
 ];
 
 interface ControlHelp {
@@ -165,7 +157,7 @@ function controlHelp(gp: boolean, map: KeyMap, gl: GamepadLabels): ControlHelp[]
         .join(' / ');
       return { keys: c.kbFixed ?? `${derived}${c.kbExtra ?? ''}`, action: c.action, use: c.use };
     }
-    return { keys: c.gp(gl), action: c.action, use: c.gpUse ?? c.use };
+    return { keys: c.gp(gl), action: c.action, use: c.use };
   });
 }
 
