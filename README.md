@@ -26,6 +26,7 @@ Opens a hot-reloading dev server (default `http://localhost:3000`).
 | ------------------- | --------------------------------------------------- |
 | `bun run dev`       | Dev server with hot reload (`bun --hot index.html`) |
 | `bun run build`     | Production build to `dist/` (minified, hashed)      |
+| `bun run clean`     | Wipe `dist/`; `build` runs it first                 |
 | `bun run typecheck` | `tsc --noEmit`                                      |
 | `bun test`          | Unit tests for `src/core/`                          |
 | `bun run lint`      | Biome check (no writes)                             |

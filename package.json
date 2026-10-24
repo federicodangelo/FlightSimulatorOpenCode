@@ -5,8 +5,9 @@
   "private": true,
   "scripts": {
     "dev": "bun scripts/dev.ts",
+    "clean": "bun scripts/clean.ts",
     "build:worker": "bun build src/render/chunk.worker.ts --target browser --format iife --outfile gen/chunk.worker.gen.txt --minify",
-    "build": "bun run build:worker && bun build index.html --outdir dist --minify",
+    "build": "bun run clean && bun run build:worker && bun build index.html --outdir dist --minify",
     "preview": "bun scripts/preview.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",

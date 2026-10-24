@@ -5,7 +5,7 @@ Browser flight sim: raw WebGL 1 + a 2D HUD canvas, no framework. Bun + TypeScrip
 ## Commands
 
 - `bun run dev` — hot-reload dev server (`bun --hot index.html`, port 3000)
-- `bun run build` — minified bundle to `dist/` (gitignored)
+- `bun run build` — wipes `dist/` first (`bun run clean`), then minified bundle to `dist/` (gitignored); `bun build` itself never empties `--outdir`, so stale hashed bundles accumulate without it
 - `bun run preview` — static server for `dist/` (port 4173); double-clicking `dist/index.html` never works: ES-module bundles and blob-URL workers are blocked on `file://`
 - `bun test` — all suites; single file: `bun test tests/camera.test.ts`; single test: `bun test -t "chase camera"`
 - Verify in CI order: `bun run typecheck` → `bun run lint` → `bun test` → `bun run build` (see `.github/workflows/ci.yml`). Run `bun run format` before `lint` — Biome enforces import order and will otherwise fail `lint`.
