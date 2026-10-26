@@ -1,4 +1,5 @@
 import { type Airport, rwyLocal } from './airport.ts';
+import type { Vec2 } from './types.ts';
 
 export interface NavReadout {
   code: string;
@@ -20,6 +21,8 @@ const ILS_RANGE_M = 12000;
 const ILS_LAT_MAX_M = 600;
 const LOC_FULL_SCALE_M = 150;
 const GS_DEV_M = 80;
+// A leg shorter than this is degenerate: fall back to the angular VOR math.
+const LEG_MIN_M = 1e-9;
 
 export function nearestAirport(airports: Airport[], x: number, z: number): Airport | null {
   let best: Airport | null = null;
@@ -34,15 +37,41 @@ export function nearestAirport(airports: Airport[], x: number, z: number): Airpo
   return best;
 }
 
-export function navReadout(a: Airport, x: number, y: number, z: number, obs: number): NavReadout {
+export function navReadout(
+  a: Airport,
+  x: number,
+  y: number,
+  z: number,
+  obs: number,
+  legFrom?: Vec2 | null,
+): NavReadout {
   const dx = x - a.x;
   const dz = z - a.z;
   const dist = Math.hypot(dx, y - a.padH, dz);
   const radial = Math.atan2(dx, dz);
   const bearing = Math.atan2(-dx, -dz);
   const d = radial - obs;
-  const toFrom = Math.cos(d) < 0;
-  const cdi = toFrom ? Math.sin(d) : -Math.sin(d);
+  let toFrom = Math.cos(d) < 0;
+  let cdi = toFrom ? Math.sin(d) : -Math.sin(d);
+  // Given a leg origin, the needle becomes a linear cross-track error like a
+  // GPS/RNAV CDI. The angular version above reads zero deviation anywhere on
+  // the extension of the course line, so an aircraft tens of kilometres off
+  // the leg still looks perfectly centered.
+  if (legFrom) {
+    const lx = a.x - legFrom[0];
+    const lz = a.z - legFrom[1];
+    const legLen = Math.hypot(lx, lz);
+    if (legLen > LEG_MIN_M) {
+      const ux = lx / legLen;
+      const uz = lz / legLen;
+      const px = x - legFrom[0];
+      const pz = z - legFrom[1];
+      const along = px * ux + pz * uz;
+      const right = px * uz - pz * ux;
+      toFrom = along < legLen;
+      cdi = Math.max(-1, Math.min(1, -right / LOC_FULL_SCALE_M));
+    }
+  }
   const [along0, lat0] = rwyLocal(a, x, z);
   const rev = along0 > 0;
   const along = rev ? -along0 : along0;

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { Airport } from '../src/core/airport.ts';
 import { navReadout, nearestAirport } from '../src/core/nav.ts';
+import type { Vec2 } from '../src/core/types.ts';
 
 function flatAirport(over: Partial<Airport> = {}): Airport {
   return {
@@ -114,5 +115,60 @@ describe('navReadout ILS', () => {
     expect(navReadout(a, 0, 52, 0, 0).onIls).toBe(false);
     expect(navReadout(a, 0, 52, -13000, 0).onIls).toBe(false);
     expect(navReadout(a, 700, 52, -1500, 0).onIls).toBe(false);
+  });
+});
+
+describe('navReadout leg cross-track', () => {
+  // Eastbound leg: origin at the origin, station (the tuned airport) due east.
+  const a = flatAirport({ x: 8000, z: 0 });
+  const leg: Vec2 = [0, 0];
+
+  test('on the leg line reads centered and still short of the station', () => {
+    const r = navReadout(a, 4000, 100, 0, 0, leg);
+    expect(r.cdi).toBeCloseTo(0, 9);
+    expect(r.toFrom).toBe(true);
+  });
+
+  test('right of the leg line deflects the needle full left', () => {
+    const r = navReadout(a, 4000, 100, -150, 0, leg);
+    expect(r.cdi).toBeCloseTo(-1, 9);
+    expect(r.toFrom).toBe(true);
+  });
+
+  test('left of the leg line deflects proportional to the offset', () => {
+    expect(navReadout(a, 4000, 100, 75, 0, leg).cdi).toBeCloseTo(0.5, 9);
+    expect(navReadout(a, 4000, 100, 900, 0, leg).cdi).toBeCloseTo(1, 9);
+  });
+
+  test('the needle holds its deflection along the whole leg', () => {
+    const near = navReadout(a, 1000, 100, -60, 0, leg).cdi;
+    const far = navReadout(a, 7000, 100, -60, 0, leg).cdi;
+    expect(near).toBeCloseTo(-0.4, 9);
+    expect(far).toBeCloseTo(-0.4, 9);
+  });
+
+  test('past the station the flag flips to FROM', () => {
+    const r = navReadout(a, 9000, 100, 0, 0, leg);
+    expect(r.toFrom).toBe(false);
+    expect(r.cdi).toBeCloseTo(0, 9);
+  });
+
+  test('a leg readout ignores the OBS argument', () => {
+    const one = navReadout(a, 4000, 100, -150, 0, leg);
+    const two = navReadout(a, 4000, 100, -150, 2.3, leg);
+    expect(one.cdi).toBeCloseTo(two.cdi, 9);
+    expect(one.toFrom).toBe(two.toFrom);
+  });
+
+  test('a zero-length leg falls back to the angular readout without NaN', () => {
+    const r = navReadout(a, 4000, 100, -150, 0, [a.x, a.z]);
+    expect(Number.isFinite(r.cdi)).toBe(true);
+    expect(Math.abs(r.cdi)).toBeLessThanOrEqual(1);
+  });
+
+  test('without a leg the readout stays the angular VOR one', () => {
+    const r = navReadout(a, 4000, 100, -150, 0);
+    expect(r.toFrom).toBe(Math.cos(r.radial) < 0);
+    expect(r.cdi).toBeCloseTo(r.toFrom ? Math.sin(r.radial) : -Math.sin(r.radial), 9);
   });
 });

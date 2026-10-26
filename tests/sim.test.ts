@@ -370,6 +370,23 @@ describe('Simulation headless loop', () => {
     expect(sim.plane.fuelFrac).toBe(1);
   });
 
+  test('direct-to CDI deflects when the aircraft strays off the leg', () => {
+    const sim = flatSim();
+    const p = sim.plane;
+    // Leg: from the spawn point at the near end of the runway up the
+    // centerline to the airport at the origin.
+    sim.cycleDirectTo(1);
+    expect(sim.directTo).toBe(0);
+    p.x += 400; // 400 m right of the leg line: full-scale left deflection
+    sim.step(1 / 60, {});
+    expect(sim.nav).not.toBeNull();
+    expect(sim.nav?.toFrom).toBe(true);
+    expect(sim.nav?.cdi).toBeCloseTo(-1, 6);
+    p.x = 0;
+    sim.step(1 / 60, {});
+    expect(sim.nav?.cdi).toBeCloseTo(0, 6);
+  });
+
   test('cycleDirectTo steps forward and backward through a null state', () => {
     const sim = makeSim(7);
     const n = sim.terrain.airports.length;

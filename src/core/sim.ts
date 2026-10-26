@@ -9,7 +9,7 @@ import { fbm } from './noise.ts';
 import { Plane } from './plane.ts';
 import { Scoring } from './scoring.ts';
 import type { TerrainField } from './terrain.ts';
-import type { InputState, Mode } from './types.ts';
+import type { InputState, Mode, Vec2 } from './types.ts';
 import { World } from './world.ts';
 
 export type SimEvent =
@@ -93,6 +93,9 @@ export class Simulation {
   public vsi = 0;
   public nav: NavReadout | null = null;
   public directTo: number | null = null;
+  // Where the direct-to leg was engaged: the CDI measures cross-track error
+  // from here to the selected airport, not the angle off an arbitrary course.
+  public directFrom: Vec2 | null = null;
   private time = 0;
   public fuelOn = true;
   public turbulence = false;
@@ -133,14 +136,16 @@ export class Simulation {
     const n = this.terrain.airports.length;
     if (n === 0) {
       this.directTo = null;
+      this.directFrom = null;
       return;
     }
     if (this.directTo == null) {
       this.directTo = dir > 0 ? 0 : n - 1;
-      return;
+    } else {
+      const next = this.directTo + (dir > 0 ? 1 : -1);
+      this.directTo = next < 0 || next >= n ? null : next;
     }
-    const next = this.directTo + (dir > 0 ? 1 : -1);
-    this.directTo = next < 0 || next >= n ? null : next;
+    this.directFrom = this.directTo == null ? null : [this.plane.x, this.plane.z];
   }
 
   public spawnPlane(): void {
@@ -187,6 +192,7 @@ export class Simulation {
     this.landings = 0;
     this.pattern.reset();
     this.directTo = null;
+    this.directFrom = null;
     this.nav = null;
     this.smokeTimer = 0;
     this.fuel = new Fuel();
@@ -419,12 +425,14 @@ export class Simulation {
     const aps = this.terrain.airports;
     if (this.mode === 'xc' && aps.length > 0) {
       const tgt = aps[this.xcLeg % aps.length];
+      const prev = aps[(this.xcLeg - 1 + aps.length) % aps.length];
       this.nav = navReadout(
         tgt,
         this.plane.x,
         this.plane.y,
         this.plane.z,
         Math.atan2(tgt.x - this.plane.x, tgt.z - this.plane.z),
+        [prev.x, prev.z],
       );
     } else if (this.directTo != null) {
       const tgt = aps[this.directTo] ?? null;
@@ -435,6 +443,7 @@ export class Simulation {
             this.plane.y,
             this.plane.z,
             Math.atan2(tgt.x - this.plane.x, tgt.z - this.plane.z),
+            this.directFrom,
           )
         : null;
     } else if (this.mode === 'landing') {
