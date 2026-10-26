@@ -3,8 +3,8 @@ import type { Flock } from './types.ts';
 
 const FLOCK_COUNT = 4;
 const FLOCK_SEED_RADIUS_M = 2800;
-const FLOCK_ALT_BASE_M = 250;
-const FLOCK_ALT_SPAN_M = 650;
+const FLOCK_SEED_ALT_BASE_M = 250;
+const FLOCK_SEED_ALT_SPAN_M = 650;
 const FLOCK_SPEED_MIN = 14;
 const FLOCK_SPEED_SPAN = 10;
 const FLOCK_CULL_M = 4500;
@@ -35,10 +35,17 @@ export class Flocks {
       const n = 7 + Math.floor(this.rand() * 6);
       const ph: number[] = [];
       for (let j = 0; j < n; j++) ph.push(this.rand() * Math.PI * 2);
+      const x = px + (this.rand() * 2 - 1) * FLOCK_SEED_RADIUS_M;
+      const z = pz + (this.rand() * 2 - 1) * FLOCK_SEED_RADIUS_M;
       this.list.push({
-        x: px + (this.rand() * 2 - 1) * FLOCK_SEED_RADIUS_M,
-        z: pz + (this.rand() * 2 - 1) * FLOCK_SEED_RADIUS_M,
-        y: FLOCK_ALT_BASE_M + this.rand() * FLOCK_ALT_SPAN_M,
+        x,
+        z,
+        // Ground clearance, like spawnNear(): an absolute band would bury the
+        // opening flocks inside any ridge taller than it.
+        y:
+          Math.max(this.height(x, z), 0) +
+          FLOCK_SEED_ALT_BASE_M +
+          this.rand() * FLOCK_SEED_ALT_SPAN_M,
         a: this.rand() * Math.PI * 2,
         spd: FLOCK_SPEED_MIN + this.rand() * FLOCK_SPEED_SPAN,
         n,

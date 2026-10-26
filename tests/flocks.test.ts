@@ -26,6 +26,21 @@ describe('Flocks constructor', () => {
       expect(f.spd).toBeLessThan(24);
     }
   });
+
+  test('seeded flocks clear the terrain they were seeded over', () => {
+    // The opening flocks used to be placed at an absolute altitude band, so on
+    // a plateau or ridge higher than that band they were inside the hillside
+    // until the cull cycle replaced them. The band is a clearance above ground,
+    // like the respawn path does.
+    const ridge = 1200;
+    for (let seed = 1; seed <= 8; seed++) {
+      const flocks = new Flocks(() => ridge, lcg(seed));
+      for (const f of flocks.list) {
+        expect(f.y).toBeGreaterThanOrEqual(ridge + 250);
+        expect(f.y).toBeLessThan(ridge + 900);
+      }
+    }
+  });
 });
 
 describe('Flocks.update', () => {
