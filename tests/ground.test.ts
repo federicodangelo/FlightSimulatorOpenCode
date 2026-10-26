@@ -160,20 +160,6 @@ describe('localSlope', () => {
     expect(localSlope((x) => 3 * x, 100, 0)).toBeCloseTo(3, 6);
   });
 
-  test('water clamps to level surface', () => {
-    expect(localSlope(() => -5, 0, 0)).toBe(0);
-  });
-});
-
-describe('localSlope', () => {
-  test('flat ground has zero slope', () => {
-    expect(localSlope(flat, 0, 0)).toBe(0);
-  });
-
-  test('a constant grade reports its gradient', () => {
-    expect(localSlope((x) => 3 * x, 100, 0)).toBeCloseTo(3, 6);
-  });
-
   test('water clamps to a level surface', () => {
     expect(localSlope(() => -5, 0, 0)).toBe(0);
   });
