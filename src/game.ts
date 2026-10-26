@@ -303,7 +303,6 @@ export class Game {
         lodOn?: boolean;
         waterHi?: boolean;
         fuelOn?: boolean;
-        ringClock?: number;
         compassRotate?: boolean;
         mode?: string;
       } | null;
