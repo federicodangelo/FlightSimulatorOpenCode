@@ -202,6 +202,11 @@ describe('GroundHandling on ground', () => {
     expect(p.y).toBeCloseTo(5 + RIDE_H, 6);
     expect(p.vy).toBe(0);
     expect(g.phase).toBe('onGround');
+    // The gear compression is driven by how far the ground pushed back up,
+    // which has to be sampled before plane.y is clamped to the surface.
+    expect(g.strut).toBeGreaterThan(0);
+    for (let i = 0; i < 200; i++) g.update(p, 0.02, rwy);
+    expect(g.strut).toBe(0);
   });
 
   test('accelerating past rotation speed with back stick lifts off', () => {

@@ -125,9 +125,12 @@ export class GroundHandling {
     }
     const target = gh + RIDE_H;
     if (plane.y < target) {
+      // Sample the drop before clamping: after plane.y is raised the same
+      // difference is identically zero, so the strut never compressed.
+      const drop = target - plane.y;
       plane.y = target;
       if (plane.vy < 0) {
-        this.strut = Math.min(1, this.strut + (target - plane.y) * STRUT_GAIN);
+        this.strut = Math.min(1, this.strut + drop * STRUT_GAIN);
         plane.vy = 0;
       }
     } else if (plane.y > target + FLOAT_GUARD_M) {
