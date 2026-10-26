@@ -266,6 +266,29 @@ describe('Weather cell lifecycle', () => {
     }
     expect(weather.cells.size).toBeLessThanOrEqual(121);
   });
+
+  test('a cell that re-enters range revives instead of staying dead', () => {
+    const { plane, weather } = makeForced();
+    const home: [number, number] = [plane.x, plane.z];
+    spawnAt(weather, plane, { storm: 0.9 });
+    step(weather, plane, 600);
+    expect(cellAt(weather, home)?.stormFade).toBeGreaterThanOrEqual(0.99);
+    // Out past the despawn ring for one second: the cell starts dying and its
+    // fade begins dropping, but it is still resident when the plane turns back.
+    plane.x += 9000;
+    plane.z += 9000;
+    step(weather, plane, 60);
+    expect(cellAt(weather, home)?.stormFade).toBeLessThan(0.99);
+    plane.x = home[0];
+    plane.z = home[1];
+    step(weather, plane, 600);
+    // cell.dying used to be latched, so the storm never came back: the fade
+    // stayed at 0 and the deck was dropped even with the plane parked on top
+    // of it. It must re-evaluate its range every frame.
+    const back = cellAt(weather, home);
+    expect(back?.stormFade).toBeGreaterThanOrEqual(0.99);
+    expect(back?.stormDeck).not.toBeNull();
+  });
 });
 
 describe('Weather rain drops (field)', () => {

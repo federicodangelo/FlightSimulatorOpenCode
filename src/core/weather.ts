@@ -232,7 +232,11 @@ export class Weather {
     for (const [key, cell] of this.cells) {
       const gx = Math.round(cell.cx / Weather.CELL);
       const gz = Math.round(cell.cz / Weather.CELL);
-      if (Math.max(Math.abs(gx - pcx), Math.abs(gz - pcz)) > CELL_CULL_RANGE) cell.dying = true;
+      // Recomputed every frame, never latched: a cell the plane flew past can
+      // come back into range (the despawn ring is wider than the add ring, so
+      // it is still resident), and a latched flag would keep it faded out and
+      // deletable while the plane sits on top of it.
+      cell.dying = Math.max(Math.abs(gx - pcx), Math.abs(gz - pcz)) > CELL_CULL_RANGE;
       if (((key % EVAL_SLOTS) + EVAL_SLOTS) % EVAL_SLOTS === slot) {
         if (this.fieldEnabled) this.evalCell(cell);
       }
