@@ -187,6 +187,7 @@ describe('ring spawning avoids airports', () => {
   test('no ring lands inside the keep-out circle', () => {
     const spawner = new RingSpawner(
       () => 0,
+      lcg(3),
       (x, z) => Math.hypot(x, z) < 500,
     );
     const plane = new Plane(() => 0);

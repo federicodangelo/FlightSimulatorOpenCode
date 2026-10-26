@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { Plane } from '../src/core/plane.ts';
 import { RingSpawner } from '../src/core/spawn.ts';
 import type { Ring } from '../src/core/types.ts';
+import { lcg } from './renderhelpers.ts';
 
 const flat = () => 0;
 
@@ -24,7 +25,7 @@ function blankRing(): Ring {
 
 describe('RingSpawner.spawn', () => {
   test('rings always sit above terrain plus clearance', () => {
-    const spawner = new RingSpawner(flat);
+    const spawner = new RingSpawner(flat, lcg(5));
     const plane = new Plane(flat);
     for (let i = 0; i < 60; i++) {
       const r = blankRing();
@@ -34,7 +35,7 @@ describe('RingSpawner.spawn', () => {
   });
 
   test('elevated terrain lifts rings', () => {
-    const spawner = new RingSpawner(() => 800);
+    const spawner = new RingSpawner(() => 800, lcg(5));
     const plane = new Plane(flat);
     for (let i = 0; i < 30; i++) {
       const r = blankRing();
@@ -44,7 +45,7 @@ describe('RingSpawner.spawn', () => {
   });
 
   test('radius matches kind', () => {
-    const spawner = new RingSpawner(flat);
+    const spawner = new RingSpawner(flat, lcg(5));
     const plane = new Plane(flat);
     for (let i = 0; i < 60; i++) {
       const r = blankRing();
@@ -56,7 +57,7 @@ describe('RingSpawner.spawn', () => {
   });
 
   test('freshly spawned rings are not flashing', () => {
-    const spawner = new RingSpawner(flat);
+    const spawner = new RingSpawner(flat, lcg(5));
     const plane = new Plane(flat);
     for (let i = 0; i < 30; i++) {
       const r = blankRing();
@@ -66,7 +67,7 @@ describe('RingSpawner.spawn', () => {
   });
 
   test('bobbing metadata is well formed', () => {
-    const spawner = new RingSpawner(flat);
+    const spawner = new RingSpawner(flat, lcg(5));
     const plane = new Plane(flat);
     for (let i = 0; i < 60; i++) {
       const r = blankRing();
@@ -82,7 +83,7 @@ describe('RingSpawner.spawn', () => {
   });
 
   test('normals are unit length', () => {
-    const spawner = new RingSpawner(flat);
+    const spawner = new RingSpawner(flat, lcg(5));
     const plane = new Plane(flat);
     for (let i = 0; i < 60; i++) {
       const r = blankRing();
@@ -96,7 +97,7 @@ describe('RingSpawner.spawn', () => {
     // mover amplitude can reach 260 m, so an untrimmed ring ends up underground
     // at the bottom of its swing (world.update: y = baseY + sin(t*spd+ph)*amp).
     const ground = 100;
-    const spawner = new RingSpawner(() => ground);
+    const spawner = new RingSpawner(() => ground, lcg(5));
     const plane = new Plane(flat);
     let movers = 0;
     for (let i = 0; i < 600; i++) {
@@ -114,7 +115,7 @@ describe('RingSpawner.spawn', () => {
   test('mover amplitude still reaches a useful swing on flat ground', () => {
     // The clearance clamp must not neuter movers: on open ground the full
     // amplitude range stays available.
-    const spawner = new RingSpawner(flat);
+    const spawner = new RingSpawner(flat, lcg(5));
     const plane = new Plane(flat);
     let movers = 0;
     let maxAmp = 0;
@@ -128,5 +129,40 @@ describe('RingSpawner.spawn', () => {
     }
     expect(movers).toBeGreaterThan(0);
     expect(maxAmp).toBeGreaterThan(200);
+  });
+
+  test('placement draws every random value from the injected stream', () => {
+    // Ring layout must be reproducible from the seed World passes in, so the
+    // spawner cannot reach for the global Math.random anywhere.
+    const plane = new Plane(flat);
+    const a = new RingSpawner(flat, lcg(7));
+    const b = new RingSpawner(flat, lcg(7));
+    const seen = new Set<number>();
+    for (let i = 0; i < 30; i++) {
+      const r1 = blankRing();
+      const r2 = blankRing();
+      a.spawn(r1, plane);
+      b.spawn(r2, plane);
+      expect([r1.x, r1.z, r1.y, r1.kind, r1.amp, r1.spd, r1.ph, r1.nx, r1.nz]).toEqual([
+        r2.x,
+        r2.z,
+        r2.y,
+        r2.kind,
+        r2.amp,
+        r2.spd,
+        r2.ph,
+        r2.nx,
+        r2.nz,
+      ]);
+      seen.add(r1.kind);
+    }
+    // A different stream must land elsewhere, otherwise equality proves nothing.
+    const c = new RingSpawner(flat, lcg(99));
+    const r3 = blankRing();
+    const r4 = blankRing();
+    a.spawn(r3, plane);
+    c.spawn(r4, plane);
+    expect(r3.x).not.toBe(r4.x);
+    expect(seen.size).toBeGreaterThan(1);
   });
 });

@@ -31,6 +31,7 @@ const KIND3_CHANCE = 0.36;
 
 export class RingSpawner {
   private height: (x: number, z: number) => number;
+  private rand: () => number;
   private avoid: ((x: number, z: number) => boolean) | null;
   private chainLeft = 0;
   private chainA = 0;
@@ -38,8 +39,13 @@ export class RingSpawner {
   private chainZ = 0;
   private chainSide = 1;
 
-  constructor(height: (x: number, z: number) => number, avoid?: (x: number, z: number) => boolean) {
+  constructor(
+    height: (x: number, z: number) => number,
+    rand: () => number,
+    avoid?: (x: number, z: number) => boolean,
+  ) {
     this.height = height;
+    this.rand = rand;
     this.avoid = avoid ?? null;
   }
 
@@ -47,26 +53,26 @@ export class RingSpawner {
     r.kind = kind;
     r.r = kind === 2 ? RING_R_SMALL_M : RING_R_BIG_M;
     const ground = Math.max(this.height(r.x, r.z), 0);
-    r.y = ground + RING_ALT_BASE_M + Math.random() * RING_ALT_SPAN_M;
-    if (kind === 3) r.y = ground + TALL_ALT_BASE_M + Math.random() * TALL_ALT_SPAN_M;
+    r.y = ground + RING_ALT_BASE_M + this.rand() * RING_ALT_SPAN_M;
+    if (kind === 3) r.y = ground + TALL_ALT_BASE_M + this.rand() * TALL_ALT_SPAN_M;
     r.baseY = r.y;
     // world.update() swings a mover down by its full amplitude, so an untrimmed
     // 120-260 m amp on a ring whose base clearance is the 200 m minimum buries
     // the hoop in terrain at the bottom of the bob.
     r.amp = 0;
     if (kind === 1) {
-      const swing = MOVER_AMP_BASE_M + Math.random() * MOVER_AMP_SPAN_M;
+      const swing = MOVER_AMP_BASE_M + this.rand() * MOVER_AMP_SPAN_M;
       r.amp = Math.max(0, Math.min(swing, r.y - (ground + r.r + MOVER_CLEAR_M)));
     }
-    r.spd = MOVER_SPD_BASE + Math.random() * MOVER_SPD_SPAN;
-    r.ph = Math.random() * Math.PI * 2;
+    r.spd = MOVER_SPD_BASE + this.rand() * MOVER_SPD_SPAN;
+    r.ph = this.rand() * Math.PI * 2;
     r.flash = 0;
   }
 
   public spawn(r: Ring, plane: Plane) {
     if (this.chainLeft > 0) {
       this.chainLeft--;
-      this.chainA += (Math.random() - 0.5) * CHAIN_HEADING_JITTER;
+      this.chainA += (this.rand() - 0.5) * CHAIN_HEADING_JITTER;
       this.chainX += Math.cos(this.chainA) * CHAIN_STEP_M;
       this.chainZ += Math.sin(this.chainA) * CHAIN_STEP_M;
       this.chainSide *= -1;
@@ -75,14 +81,14 @@ export class RingSpawner {
       if (!this.avoid?.(r.x, r.z)) {
         r.nx = Math.cos(this.chainA);
         r.nz = Math.sin(this.chainA);
-        this.placeRing(r, Math.random() < CHAIN_SMALL_CHANCE ? 2 : 0);
+        this.placeRing(r, this.rand() < CHAIN_SMALL_CHANCE ? 2 : 0);
         return;
       }
       this.chainLeft = 0;
     }
-    if (Math.random() < CHANCE_CHAIN_START) {
-      const a0 = Math.random() * Math.PI * 2;
-      const d0 = CHAIN_START_DIST_BASE_M + Math.random() * CHAIN_START_DIST_SPAN_M;
+    if (this.rand() < CHANCE_CHAIN_START) {
+      const a0 = this.rand() * Math.PI * 2;
+      const d0 = CHAIN_START_DIST_BASE_M + this.rand() * CHAIN_START_DIST_SPAN_M;
       const cx = plane.x + Math.cos(a0) * d0,
         cz = plane.z + Math.sin(a0) * d0;
       if (!this.avoid?.(cx, cz)) {
@@ -95,19 +101,19 @@ export class RingSpawner {
         return;
       }
     }
-    let a = Math.random() * Math.PI * 2,
-      d = FREE_DIST_BASE_M + Math.random() * FREE_DIST_SPAN_M;
+    let a = this.rand() * Math.PI * 2,
+      d = FREE_DIST_BASE_M + this.rand() * FREE_DIST_SPAN_M;
     for (let tries = 0; tries < PLACE_TRIES; tries++) {
       r.x = plane.x + Math.cos(a) * d;
       r.z = plane.z + Math.sin(a) * d;
       if (!this.avoid?.(r.x, r.z)) break;
-      a = Math.random() * Math.PI * 2;
-      d = FREE_DIST_BASE_M + Math.random() * FREE_DIST_SPAN_M;
+      a = this.rand() * Math.PI * 2;
+      d = FREE_DIST_BASE_M + this.rand() * FREE_DIST_SPAN_M;
     }
-    const na = Math.random() * Math.PI * 2;
+    const na = this.rand() * Math.PI * 2;
     r.nx = Math.sin(na);
     r.nz = Math.cos(na);
-    const roll = Math.random();
+    const roll = this.rand();
     const kind = roll < KIND1_CHANCE ? 1 : roll < KIND2_CHANCE ? 2 : roll < KIND3_CHANCE ? 3 : 0;
     this.placeRing(r, kind);
   }
