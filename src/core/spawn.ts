@@ -25,9 +25,18 @@ const CHAIN_START_DIST_SPAN_M = 600;
 const FREE_DIST_BASE_M = 700;
 const FREE_DIST_SPAN_M = 2000;
 const PLACE_TRIES = 6;
-const KIND1_CHANCE = 0.15;
-const KIND2_CHANCE = 0.27;
-const KIND3_CHANCE = 0.36;
+// Cumulative cut points on one [0,1) draw, so a single random value picks the
+// ring shape: kind 1 (bobbing hoop) takes the first 15% of rolls, kind 2 (small
+// radius) the next 12%, kind 3 (high altitude) the next 9%, and the remaining
+// 64% spawn a plain ring. Chain rings roll their own kind separately.
+const KIND1_CUT = 0.15;
+const KIND2_CUT = 0.27;
+const KIND3_CUT = 0.36;
+
+/** Ring shape for one [0,1) draw, per the cut points above. */
+export function ringKind(roll: number): number {
+  return roll < KIND1_CUT ? 1 : roll < KIND2_CUT ? 2 : roll < KIND3_CUT ? 3 : 0;
+}
 
 export class RingSpawner {
   private height: (x: number, z: number) => number;
@@ -113,8 +122,6 @@ export class RingSpawner {
     const na = this.rand() * Math.PI * 2;
     r.nx = Math.sin(na);
     r.nz = Math.cos(na);
-    const roll = this.rand();
-    const kind = roll < KIND1_CHANCE ? 1 : roll < KIND2_CHANCE ? 2 : roll < KIND3_CHANCE ? 3 : 0;
-    this.placeRing(r, kind);
+    this.placeRing(r, ringKind(this.rand()));
   }
 }

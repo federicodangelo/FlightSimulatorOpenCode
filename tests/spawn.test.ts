@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Plane } from '../src/core/plane.ts';
-import { RingSpawner } from '../src/core/spawn.ts';
+import { RingSpawner, ringKind } from '../src/core/spawn.ts';
 import type { Ring } from '../src/core/types.ts';
 import { lcg } from './renderhelpers.ts';
 
@@ -164,5 +164,25 @@ describe('RingSpawner.spawn', () => {
     c.spawn(r4, plane);
     expect(r3.x).not.toBe(r4.x);
     expect(seen.size).toBeGreaterThan(1);
+  });
+});
+
+describe('ringKind', () => {
+  test('one draw splits into the documented 15/12/9/64 mix', () => {
+    // Kind 1 (moving hoop) 15%, kind 2 (small) 12%, kind 3 (tall) 9%, kind 0
+    // (plain) 64%. The cut points are cumulative, which the old *_CHANCE names
+    // hid: KIND2_CHANCE 0.27 was not a 27% chance but the end of kind 2's band.
+    expect(ringKind(0)).toBe(1);
+    expect(ringKind(0.1499)).toBe(1);
+    expect(ringKind(0.15)).toBe(2);
+    expect(ringKind(0.2699)).toBe(2);
+    expect(ringKind(0.27)).toBe(3);
+    expect(ringKind(0.3599)).toBe(3);
+    expect(ringKind(0.36)).toBe(0);
+    expect(ringKind(0.9999)).toBe(0);
+    // A uniform sweep over [0,1) counts the mix exactly, with no RNG involved.
+    const counts = [0, 0, 0, 0];
+    for (let i = 0; i < 1000; i++) counts[ringKind(i / 1000)]++;
+    expect(counts).toEqual([640, 150, 120, 90]);
   });
 });
