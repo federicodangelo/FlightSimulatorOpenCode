@@ -10,6 +10,7 @@ import {
   mapTouch,
   normalizeButtons,
   shape,
+  touchZone,
 } from '../src/core/input.ts';
 
 describe('mapKeys', () => {
@@ -280,5 +281,31 @@ describe('gamepad response curve', () => {
     const inp = mapGamepad([0.5, 0, 0], [], false);
     expect(inp.roll!).toBeLessThan(0.5);
     expect(inp.roll!).toBeGreaterThan(0);
+  });
+});
+
+describe('touchZone', () => {
+  test('the left half owns the virtual stick, the right half the throttle', () => {
+    expect(touchZone(100, 800, false, false)).toBe('stick');
+    expect(touchZone(700, 800, false, false)).toBe('throttle');
+  });
+
+  test('a stray second finger on the stick side cannot grab the throttle', () => {
+    expect(touchZone(120, 800, true, false)).toBeNull();
+    expect(touchZone(399, 800, true, false)).toBeNull();
+  });
+
+  test('a second finger on the throttle side cannot steal the stick', () => {
+    expect(touchZone(500, 800, false, true)).toBeNull();
+    expect(touchZone(401, 800, false, true)).toBeNull();
+  });
+
+  test('both controls taken means no touch claims anything', () => {
+    expect(touchZone(10, 800, true, true)).toBeNull();
+    expect(touchZone(790, 800, true, true)).toBeNull();
+  });
+
+  test('the exact half-way line belongs to the throttle side', () => {
+    expect(touchZone(400, 800, false, false)).toBe('throttle');
   });
 });

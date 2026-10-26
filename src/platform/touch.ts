@@ -1,3 +1,4 @@
+import { touchZone } from '../core/input.ts';
 import { clamp } from '../core/noise.ts';
 
 export interface TouchState {
@@ -77,19 +78,22 @@ export class TouchInput {
       } else if (t.identifier === this.thrId) {
         s.throttle = clamp(1 - t.clientY / h, 0, 1);
         s.throttleY = t.clientY;
-      } else if (this.stickId < 0 && t.clientX < w / 2) {
-        this.stickId = t.identifier;
-        this.ox = t.clientX;
-        this.oy = t.clientY;
-        s.stickOn = true;
-        s.stickX = 0;
-        s.stickY = 0;
-        s.stickCx = this.ox;
-        s.stickCy = this.oy;
-      } else if (this.thrId < 0) {
-        this.thrId = t.identifier;
-        s.throttle = clamp(1 - t.clientY / h, 0, 1);
-        s.throttleY = t.clientY;
+      } else {
+        const zone = touchZone(t.clientX, w, this.stickId >= 0, this.thrId >= 0);
+        if (zone === 'stick') {
+          this.stickId = t.identifier;
+          this.ox = t.clientX;
+          this.oy = t.clientY;
+          s.stickOn = true;
+          s.stickX = 0;
+          s.stickY = 0;
+          s.stickCx = this.ox;
+          s.stickCy = this.oy;
+        } else if (zone === 'throttle') {
+          this.thrId = t.identifier;
+          s.throttle = clamp(1 - t.clientY / h, 0, 1);
+          s.throttleY = t.clientY;
+        }
       }
     }
     s.active = this.stickId >= 0 || this.thrId >= 0;

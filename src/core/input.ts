@@ -151,6 +151,22 @@ export function normalizeButtons(raw: number[], mapping: string, type: GamepadTy
   return raw;
 }
 
+export type TouchZone = 'stick' | 'throttle';
+
+// Which control an unclaimed touch owns: the left half of the screen is the
+// virtual stick, the right half is the throttle. A finger in a half whose
+// control is already taken owns nothing, so a stray second finger on the
+// stick side can no longer snap the throttle to its own height.
+export function touchZone(
+  x: number,
+  w: number,
+  stickTaken: boolean,
+  throttleTaken: boolean,
+): TouchZone | null {
+  if (x < w / 2) return stickTaken ? null : 'stick';
+  return throttleTaken ? null : 'throttle';
+}
+
 export function mapTouch(
   stickX: number,
   stickY: number,
