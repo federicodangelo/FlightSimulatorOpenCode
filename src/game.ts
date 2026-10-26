@@ -95,6 +95,9 @@ export class Game {
     };
 
     this.input.attach((k) => {
+      // Any key press is a user gesture, which is what a suspended AudioContext
+      // needs before it will make a sound.
+      this.audio.resume();
       if (this.bindAction) {
         if (k !== 'escape' && !['shift', 'control', 'alt', 'meta'].includes(k)) {
           rebind(this.keymap, this.bindAction, k);
@@ -120,6 +123,7 @@ export class Game {
     });
 
     this.renderer.cv.addEventListener('click', () => {
+      this.audio.resume();
       if (
         this.state === 'playing' &&
         this.renderer.viewMode === 'cockpit' &&

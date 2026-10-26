@@ -1,6 +1,12 @@
+// How often the chord scheduler wakes up to queue the next bar of music.
+const MUSIC_TICK_MS = 600;
+
 export class Audio {
   private ready = false;
   public muted = false;
+  // Whether the game wants music playing, separately from whether the chord
+  // scheduler is actually running (see syncMusicTimer).
+  private musicOn = false;
   private musicTimer: ReturnType<typeof setInterval> | null = null;
   private nextChord = 0;
   private chordIdx = 0;
@@ -70,24 +76,66 @@ export class Audio {
     this.musicGain.connect(this.master);
 
     this.ready = true;
+    // The chord scheduler follows the clock: when the context unlocks, music
+    // starts queuing again; if it gets suspended once more, the queue stops
+    // with it instead of banking chords for later.
+    ac.addEventListener('statechange', () => this.syncMusicTimer());
+    // A browser parks a fresh context in 'suspended' until the page has taken a
+    // user gesture, and init() runs from a menu click, so the ask is allowed
+    // here. Without it, every gain the game set went into a clock that never
+    // advanced and Skydrift was simply silent.
+    this.ac.resume().catch(() => {
+      // Still refused (no gesture yet): stay quiet, the next key press or click
+      // asks again through resume().
+    });
     this.setMusic(true);
+  }
+
+  /**
+   * Re-unlock a context the browser suspended later — a tab hidden too long, a
+   * reload that lost the gesture. Cheap enough to call on every key press.
+   */
+  public resume(): void {
+    if (!this.ready || this.ac.state === 'running') return;
+    this.ac.resume().catch(() => {
+      // Refused again; the player has to interact first.
+    });
   }
 
   public setMusic(on: boolean) {
     if (!this.ready) return;
+    this.musicOn = on;
     this.musicGain.gain.setTargetAtTime(on ? 0.11 : 0, this.ac.currentTime, 0.3);
-    if (this.musicTimer) {
+    this.syncMusicTimer();
+  }
+
+  /**
+   * The chord scheduler only earns its keep while its notes can actually be
+   * heard: with the master muted or the context suspended there is nothing to
+   * hear, yet the interval kept creating four oscillators per chord every
+   * 600 ms, and a suspended clock does not advance, so all of them were left
+   * queued to fire on top of each other the moment it unlocked.
+   */
+  private syncMusicTimer(): void {
+    const worthScheduling = this.musicOn && !this.muted && this.ac.state === 'running';
+    if (this.musicTimer && !worthScheduling) {
       clearInterval(this.musicTimer);
       this.musicTimer = null;
-    }
-    if (on) {
+    } else if (!this.musicTimer && worthScheduling) {
       this.nextChord = this.ac.currentTime;
-      this.musicTimer = setInterval(() => this.scheduleMusic(), 600);
+      this.musicTimer = setInterval(() => this.scheduleMusic(), MUSIC_TICK_MS);
     }
   }
 
   private scheduleMusic() {
     if (!this.ready) return;
+    if (this.ac.state !== 'running') {
+      // The clock froze (tab hidden, the policy stepping in): reset the queue
+      // rather than let chords pile up for the moment it unlocks again.
+      this.nextChord = this.ac.currentTime;
+      return;
+    }
+    if (this.nextChord < this.ac.currentTime) this.nextChord = this.ac.currentTime;
     const roots = [110, 87.31, 130.81, 98.0];
     while (this.nextChord < this.ac.currentTime + 2) {
       const root = roots[this.chordIdx % roots.length];
@@ -114,7 +162,9 @@ export class Audio {
 
   public setMuted(m: boolean) {
     this.muted = m;
-    if (this.ready) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ac.currentTime, 0.05);
+    if (!this.ready) return;
+    this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ac.currentTime, 0.05);
+    this.syncMusicTimer();
   }
 
   public setEngine(speed: number, throttle: number) {
