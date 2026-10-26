@@ -17,7 +17,7 @@ import { Audio } from './platform/audio.ts';
 import { GamepadInput, KeyInput } from './platform/input.ts';
 import { TouchInput } from './platform/touch.ts';
 import { Renderer } from './render/renderer.ts';
-import { drawHUD, drawStats } from './ui/hud.ts';
+import { drawGlNotice, drawHUD, drawStats } from './ui/hud.ts';
 import { drawMenus, UI } from './ui/ui.ts';
 
 function mustGetEl<T extends HTMLElement>(id: string): T {
@@ -158,6 +158,12 @@ export class Game {
       }
     });
     this.touch.attach(this.renderer.cv, () => this.state === 'playing' && !this.settingsOpen);
+
+    // A lost WebGL context stops the 3D view dead: pause the flight rather than
+    // let the plane keep flying (and crash) behind a black window.
+    this.renderer.onGlLost = () => {
+      if (this.state === 'playing' && !this.crashed) this.togglePause();
+    };
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -752,6 +758,10 @@ export class Game {
     if (this.state === 'playing' || this.crashed) drawHUD(this.renderer.ctx, this);
     drawMenus(this.renderer.ctx, this.renderer.W, this.renderer.H, this);
     if (this.showStats) drawStats(this.renderer.ctx, this);
+    // Last, so a dead graphics context is impossible to mistake for a dark
+    // scene: no amount of menu clicking hides what happened.
+    const glNote = this.renderer.glNote;
+    if (glNote) drawGlNotice(this.renderer.ctx, this.renderer.W, this.renderer.H, glNote);
     this.ui.endFrame();
 
     requestAnimationFrame((t2) => this.loop(t2));

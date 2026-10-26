@@ -10,7 +10,10 @@ import {
   PANEL_HEADER,
   panelH,
   VPAD,
+  wrapText,
 } from '../src/ui/layout.ts';
+
+const longestWord = (s: string): number => Math.max(...s.split(/\s+/).map((w) => w.length), 0);
 
 describe('menu panel geometry', () => {
   test('the fixed-height settings menu overflowed a short viewport', () => {
@@ -57,5 +60,38 @@ describe('menu panel geometry', () => {
     expect(panelH(1, 0, 40)).toBe(2 * VPAD + PANEL_HEADER + 40);
     expect(panelH(3, 20, 30)).toBe(2 * VPAD + PANEL_HEADER + 20 + 3 * 30 + 2 * GAP);
     expect(panelH(0)).toBe(2 * VPAD + PANEL_HEADER);
+  });
+});
+
+describe('wrapText', () => {
+  test('breaks at word boundaries within the budget', () => {
+    const lines = wrapText('the quick brown fox jumps over the lazy dog', 12);
+    expect(lines).toEqual(['the quick', 'brown fox', 'jumps over', 'the lazy dog']);
+    for (const l of lines) expect(l.length).toBeLessThanOrEqual(12);
+  });
+
+  test('collapses runs of whitespace and newlines into single spaces', () => {
+    expect(wrapText('a\t\tb\n  c', 5)).toEqual(['a b c']);
+    expect(wrapText('', 10)).toEqual(['']);
+    expect(wrapText('   ', 10)).toEqual(['']);
+  });
+
+  test('a word longer than the budget gets its own line instead of being split', () => {
+    expect(wrapText('short antidisestablishmentarianism short', 10)).toEqual([
+      'short',
+      'antidisestablishmentarianism',
+      'short',
+    ]);
+  });
+
+  test('any budget keeps every word and reassembles the message', () => {
+    const msg = 'Skydrift could not start WebGL on this machine: shader compile failed';
+    const cap = longestWord(msg);
+    for (const max of [1, 8, 14, 24, 40, 200]) {
+      const lines = wrapText(msg, max);
+      expect(lines.join(' ')).toBe(msg);
+      // Only an unavoidably long word may exceed the budget.
+      for (const l of lines) expect(l.length).toBeLessThanOrEqual(Math.max(max, cap));
+    }
   });
 });

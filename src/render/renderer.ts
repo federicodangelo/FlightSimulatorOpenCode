@@ -47,6 +47,19 @@ import { makeFireSprite, makePuffSprites } from './sprites.ts';
 import { Water } from './water.ts';
 import { createChunkPool } from './workerpool.ts';
 
+// Copy for the HUD fallback screen. Only the renderer knows why the 3D view
+// stopped, so the reason lives here; the UI layer just draws whatever string it
+// is handed.
+const NOTE_NO_CONTEXT =
+  'Your browser would not give Skydrift a WebGL context, so there is nothing to draw with. Enable hardware acceleration in the browser settings, update the graphics driver, or try another browser, then reload this page.';
+const NOTE_LOST =
+  'The graphics context was lost — the browser or the GPU driver reclaimed it — so the 3D view has stopped and the flight has been paused.';
+
+const noteInitFailed = (err: unknown): string =>
+  `WebGL started, but Skydrift could not build its shaders and buffers: ${String(err)}. Reload this page; if it keeps happening the graphics driver is the likely cause.`;
+const noteRestoreFailed = (err: unknown): string =>
+  `The graphics context came back but could not restart: ${String(err)}. Reload this page to keep flying.`;
+
 export class Renderer implements MeshCtx {
   public cv: HTMLCanvasElement;
   public gl: WebGLRenderingContext | null;
@@ -75,6 +88,13 @@ export class Renderer implements MeshCtx {
   private sky!: Sky;
   private water!: Water;
   private chunks!: TerrainChunks;
+  private chunkPool: ChunkPool | undefined = undefined;
+  // Non-null while the 3D side cannot draw: the reason why, which the UI layer
+  // shows on the HUD canvas so a dead GL context reads as a message instead of
+  // a black window.
+  private note: string | null = null;
+  // Set by Game: a lost context pauses the sim so nobody flies blind.
+  public onGlLost?: () => void;
   public statVerts = 0;
   public statTris = 0;
   public statCalls = 0;
@@ -94,6 +114,10 @@ export class Renderer implements MeshCtx {
   }
   public get statHashFails(): number {
     return this.gl ? this.chunks.hashFails : 0;
+  }
+  /** Why the 3D view is unavailable, or null when it is drawing normally. */
+  public get glNote(): string | null {
+    return this.note;
   }
   public mirrorWeatherFrame(world: World, dt: number, x: number, y: number, z: number): void {
     if (this.gl) this.chunks.mirrorWeatherFrame(world, dt, x, y, z);
@@ -134,9 +158,61 @@ export class Renderer implements MeshCtx {
     this.hudCv = document.getElementById('hud') as HTMLCanvasElement;
     this.ctx = this.hudCv.getContext('2d')!;
     this.planeMesh = makePlaneMesh();
-    if (this.gl) this.initGL();
+    if (this.gl) {
+      try {
+        this.initGL();
+      } catch (err) {
+        // A driver that hands back a context but rejects the shaders used to
+        // throw straight out of the constructor, leaving a blank page with the
+        // reason buried in the console.
+        this.gl = null;
+        this.note = noteInitFailed(err);
+      }
+    } else {
+      this.note = NOTE_NO_CONTEXT;
+    }
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    canvas.addEventListener('webglcontextlost', (ev: Event) => this.onContextLost(ev));
+    canvas.addEventListener('webglcontextrestored', () => this.onContextRestored());
+  }
+
+  /**
+   * Losing the context invalidates every program, buffer and texture, so
+   * drawing has to stop at once; preventDefault is what asks the browser to
+   * fire the restore event later. The bake pool goes with it — its results
+   * would land in a renderer that can no longer upload them — and Game pauses
+   * the flight so nobody is steering a plane they cannot see.
+   */
+  private onContextLost(ev: Event): void {
+    ev.preventDefault();
+    if (!this.gl) return;
+    this.gl = null;
+    this.chunkPool?.terminate();
+    this.chunkPool = undefined;
+    this.note = NOTE_LOST;
+    this.onGlLost?.();
+  }
+
+  private onContextRestored(): void {
+    const gl = this.cv.getContext('webgl', { alpha: false, antialias: true, depth: true });
+    if (!gl) {
+      this.note = NOTE_NO_CONTEXT;
+      return;
+    }
+    this.gl = gl;
+    try {
+      // Every handle from the old context is gone: programs, the sky, water,
+      // sprites and the chunk store are all rebuilt from scratch (worker pool
+      // included) and rendering resumes where it left off.
+      this.initGL();
+      this.note = null;
+    } catch (err) {
+      this.gl = null;
+      this.chunkPool?.terminate();
+      this.chunkPool = undefined;
+      this.note = noteRestoreFailed(err);
+    }
   }
 
   private initGL() {
@@ -167,6 +243,7 @@ export class Renderer implements MeshCtx {
       console.warn(`chunk workers unavailable, baking on the main thread: ${String(err)}`);
     }
     this.statWorkers = pool ? pool.ports.length : 0;
+    this.chunkPool = pool;
     this.chunks = new TerrainChunks(gl, this.terrain, pool);
   }
 
@@ -283,14 +360,15 @@ export class Renderer implements MeshCtx {
   }
 
   public render(plane: Plane, world: World, time: number, dt: number) {
+    // The HUD canvas is the surface menus and the fallback notice draw on, so
+    // it gets cleared whether or not there is a GL context behind the scene.
+    this.ctx.clearRect(0, 0, this.W, this.H);
     if (!this.gl) return;
     const cockpit = this.viewMode === 'cockpit';
     this.wind = world.weather.windVec();
     this.cam.follow(plane, dt);
     const cam = this.cam.pos!;
     this.cam.updateShake(dt);
-
-    this.ctx.clearRect(0, 0, this.W, this.H);
 
     const gl = this.gl;
     const view = this.buildView(),

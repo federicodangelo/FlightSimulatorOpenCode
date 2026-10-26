@@ -3,6 +3,7 @@ import { clamp } from '../core/noise.ts';
 import type { Ring } from '../core/types.ts';
 import { Weather } from '../core/weather.ts';
 import type { Game } from '../game.ts';
+import { wrapText } from './layout.ts';
 import { rr } from './ui.ts';
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -33,6 +34,44 @@ export function drawStats(ctx: CanvasRenderingContext2D, game: Game) {
     r.W - 16,
     132,
   );
+  ctx.restore();
+}
+
+/**
+ * The fallback screen: when there is no 3D scene to draw, this HUD canvas is
+ * the only surface the player still gets, so the reason has to be legible here
+ * rather than in a console nobody reads. The panel is sized from the wrapped
+ * line count so a long driver error cannot run off the viewport.
+ */
+const NOTICE_WRAP = 62;
+const NOTICE_LINE_H = 22;
+
+export function drawGlNotice(ctx: CanvasRenderingContext2D, w: number, h: number, msg: string) {
+  const lines = wrapText(msg, NOTICE_WRAP);
+  const pw = Math.min(w - 40, (NOTICE_WRAP + 6) * 8);
+  const ph = lines.length * NOTICE_LINE_H + 52;
+  const px = (w - pw) / 2;
+  const py = Math.max(20, (h - ph) / 2);
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(10, 16, 24, 0.92)';
+  rr(ctx, px, py, pw, ph, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,210,77,0.7)';
+  ctx.lineWidth = 2;
+  rr(ctx, px, py, pw, ph, 10);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 15px Consolas, monospace';
+  ctx.fillStyle = '#ffd24d';
+  ctx.fillText('SKYDRIFT CANNOT DRAW', w / 2, py + 24);
+  ctx.font = '13px Consolas, monospace';
+  ctx.fillStyle = 'rgba(215,228,240,0.92)';
+  for (let i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i], w / 2, py + 46 + (i + 0.5) * NOTICE_LINE_H);
+  }
   ctx.restore();
 }
 

@@ -1,6 +1,6 @@
-// Pure menu geometry: no canvas, no DOM. The panel maths lives here so the
-// "does this menu fit the viewport" question is testable and so a menu's row
-// heights and its hit rectangles can never drift apart.
+// Pure menu geometry and text layout: no canvas, no DOM. The panel maths lives
+// here so the "does this menu fit the viewport" question is testable and so a
+// menu's row heights and its hit rectangles can never drift apart.
 
 export const BW = 280;
 export const BH = 42;
@@ -51,4 +51,27 @@ export function keyRowH(rows: number, extra: number, viewportH: number): number 
 export function panelH(rows: number, extra = 0, rowH = BH): number {
   const r = Math.max(0, rows);
   return 2 * VPAD + PANEL_HEADER + extra + r * rowH + Math.max(0, r - 1) * GAP;
+}
+
+/**
+ * Word-wrap a message for the canvas. Runs of whitespace (including newlines)
+ * collapse to single spaces; a word longer than `maxChars` gets a line of its
+ * own rather than being split, since a canvas clips rather than hyphenates.
+ * Always returns at least one line so callers can lay out text unconditionally.
+ */
+export function wrapText(msg: string, maxChars: number): string[] {
+  const words = msg.split(/\s+/).filter((w) => w.length > 0);
+  if (words.length === 0) return [''];
+  const lines: string[] = [];
+  let line = words[0];
+  for (let i = 1; i < words.length; i++) {
+    const w = words[i];
+    if (line.length + 1 + w.length <= maxChars) line += ` ${w}`;
+    else {
+      lines.push(line);
+      line = w;
+    }
+  }
+  lines.push(line);
+  return lines;
 }
