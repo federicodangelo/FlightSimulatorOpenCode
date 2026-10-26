@@ -43,32 +43,27 @@ describe('gradeLanding', () => {
     const r = gradeLanding(td());
     expect(r.grade).toBe('A');
     expect(r.pts).toBe(1000);
-    expect(r.crash).toBe(false);
   });
 
-  test('hard sink rate is a crash', () => {
-    const r = gradeLanding(td({ sink: 7 }));
-    expect(r.grade).toBe('F');
-    expect(r.crash).toBe(true);
+  test('the grade is the only fault signal, there is no separate crash flag', () => {
+    // Sim and HUD read grade/pts. A second boolean saying the same thing can
+    // only drift out of step with the grade, so it must not come back.
+    expect('crash' in gradeLanding(td())).toBe(false);
+    expect('crash' in gradeLanding(td({ sink: 7 }))).toBe(false);
   });
 
-  test('over-speed is a crash', () => {
-    expect(gradeLanding(td({ speed: 115 })).crash).toBe(true);
-  });
-
-  test('steep bank is a crash', () => {
-    expect(gradeLanding(td({ bank: 0.7 })).crash).toBe(true);
-  });
-
-  test('far off centerline is a crash', () => {
-    expect(gradeLanding(td({ offset: 25 })).crash).toBe(true);
+  test('hard sink, over-speed, steep bank and wide offset all grade F with no points', () => {
+    for (const over of [{ sink: 7 }, { speed: 115 }, { bank: 0.7 }, { offset: 25 }]) {
+      const r = gradeLanding(td(over));
+      expect(r.grade).toBe('F');
+      expect(r.pts).toBe(0);
+    }
   });
 
   test('many small faults drop the grade to E', () => {
     const r = gradeLanding(td({ speed: 90, sink: 3, offset: 10, along: 400, bank: 0.2 }));
     expect(r.grade).toBe('E');
     expect(r.pts).toBe(LANDING_PTS.E);
-    expect(r.crash).toBe(false);
   });
 
   test('two small faults grade B', () => {

@@ -16,7 +16,6 @@ export type Grade = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 export interface LandingResult {
   grade: Grade;
   pts: number;
-  crash: boolean;
   speed: number;
   sink: number;
   offset: number;
@@ -86,7 +85,7 @@ export function gradeLanding(t: Touchdown): LandingResult {
     Math.abs(t.bank) > CRASH_BANK ||
     Math.abs(t.offset) > OFFSET_FOUL_M
   )
-    return { grade: 'F', pts: 0, crash: true, ...base };
+    return { grade: 'F', pts: 0, ...base };
 
   let pen = 0;
   if (t.speed < SPEED_SLUGGISH) pen += PEN_MODERATE;
@@ -116,7 +115,7 @@ export function gradeLanding(t: Touchdown): LandingResult {
           : pen <= GRADE_D_PEN
             ? 'D'
             : 'E';
-  return { grade, pts: LANDING_PTS[grade], crash: false, ...base };
+  return { grade, pts: LANDING_PTS[grade], ...base };
 }
 
 const PATTERN_HEADING_TOL = 0.7;
