@@ -8,6 +8,7 @@ import {
   rebind,
   serializeKeymap,
 } from './core/keymap.ts';
+import { mulberry32 } from './core/noise.ts';
 import { blendPose, type PoseSample } from './core/rigidbody.ts';
 import { type SimEvent, Simulation } from './core/sim.ts';
 import { TerrainFieldFbm } from './core/terrain.ts';
@@ -38,6 +39,10 @@ const VIS_STAGES = 3;
 
 export class Game {
   public terrain = new TerrainFieldFbm();
+  // Seed of the world currently loaded. 'Start Flight' rolls a new one;
+  // 'Restart Flight' reuses it, so a retry replays the same terrain, airports,
+  // weather and ring layout instead of rerolling an easier world.
+  private worldSeed = (Math.random() * 0x7fffffff) | 0;
   public sim: Simulation;
   public renderer: Renderer;
   public audio: Audio;
@@ -471,8 +476,11 @@ export class Game {
     this.ui.navFocus = -1;
   }
 
-  public startFlight() {
-    this.sim.start(this.mode);
+  public startFlight(freshWorld = true) {
+    if (freshWorld) this.worldSeed = (Math.random() * 0x7fffffff) | 0;
+    // One stream drives terrain, weather, rings and flocks for this flight, so
+    // the world is reproducible from worldSeed alone.
+    this.sim.start(this.mode, mulberry32(this.worldSeed));
     this.sim.scoring.best = this.loadBest(this.mode);
     this.state = 'playing';
     this.time = 0;
@@ -493,7 +501,9 @@ export class Game {
   }
 
   public restart() {
-    this.startFlight();
+    // Reuse the seed: after a crash the retry is the same airport, legs and
+    // ring layout, only with the clock and score reset.
+    this.startFlight(false);
   }
 
   public startDemo() {

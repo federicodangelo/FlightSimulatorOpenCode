@@ -429,4 +429,24 @@ describe('Simulation headless loop', () => {
     sim.demoStep(1 / 60);
     expect(frames.length).toBe(1);
   });
+
+  test('start() replays the whole world when handed the same seed', () => {
+    // 'Restart Flight' is a retry of the same world, not a reroll: Game hands
+    // the same seed to terrain.reseed() and World, so terrain, airports and
+    // ring placement all come back identical.
+    const terrain = new TerrainFieldFbm(seeded(5));
+    const sim = new Simulation(terrain);
+    const sig = () => [
+      terrain.treeSeed(),
+      JSON.stringify(terrain.airports.map((a) => [a.x, a.z, a.hdg, a.code])),
+      JSON.stringify(sim.world.rings.map((r) => [r.x, r.y, r.z, r.kind, r.amp])),
+    ];
+    sim.start('rings', seeded(2024));
+    const first = sig();
+    sim.start('rings', seeded(2024));
+    expect(sig()).toEqual(first);
+    // A different seed must be a different world.
+    sim.start('rings', seeded(99));
+    expect(sig()[0]).not.toBe(first[0]);
+  });
 });

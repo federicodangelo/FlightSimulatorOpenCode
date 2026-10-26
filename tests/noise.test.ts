@@ -8,6 +8,7 @@ import {
   fbmRidge,
   hash,
   hash3,
+  mulberry32,
   norm,
   smooth,
   vnoise,
@@ -212,5 +213,32 @@ describe('vector helpers', () => {
     const n = norm([3, 0, 0]);
     expect(n).toEqual([1, 0, 0]);
     expect(Math.hypot(...norm([2, -3, 6]))).toBeCloseTo(1, 10);
+  });
+});
+
+describe('mulberry32', () => {
+  test('the same seed replays the same stream', () => {
+    const a = mulberry32(12345);
+    const b = mulberry32(12345);
+    for (let i = 0; i < 60; i++) expect(a()).toBe(b());
+  });
+
+  test('different seeds diverge at the first draw', () => {
+    expect(mulberry32(1)()).not.toBe(mulberry32(2)());
+  });
+
+  test('stays in [0, 1) and spreads over the range', () => {
+    const r = mulberry32(7);
+    let min = 1;
+    let max = 0;
+    for (let i = 0; i < 2000; i++) {
+      const v = r();
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(1);
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    expect(min).toBeLessThan(0.05);
+    expect(max).toBeGreaterThan(0.95);
   });
 });

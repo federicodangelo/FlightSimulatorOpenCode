@@ -1,5 +1,20 @@
 import type { Vec3 } from './types.ts';
 
+/**
+ * Small deterministic PRNG (mulberry32). Every seeded stream in the sim uses
+ * this so a flight can be replayed exactly: Game holds one seed per world and
+ * hands a fresh stream to TerrainField.reseed() and World on each start.
+ */
+export function mulberry32(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export function hash(x: number, y: number, seed = 0): number {
   let n =
     Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed | 0, 1442695041);
