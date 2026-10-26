@@ -9,6 +9,9 @@ const TALL_ALT_BASE_M = 300;
 const TALL_ALT_SPAN_M = 300;
 const MOVER_AMP_BASE_M = 120;
 const MOVER_AMP_SPAN_M = 140;
+// Extra headroom between the lowest point of a mover's swing and the sampled
+// ground, on top of the ring radius itself.
+const MOVER_CLEAR_M = 20;
 const MOVER_SPD_BASE = 0.5;
 const MOVER_SPD_SPAN = 0.6;
 const CHAIN_LEN = 3;
@@ -43,11 +46,18 @@ export class RingSpawner {
   private placeRing(r: Ring, kind: number) {
     r.kind = kind;
     r.r = kind === 2 ? RING_R_SMALL_M : RING_R_BIG_M;
-    r.y = Math.max(this.height(r.x, r.z), 0) + RING_ALT_BASE_M + Math.random() * RING_ALT_SPAN_M;
-    if (kind === 3)
-      r.y = Math.max(this.height(r.x, r.z), 0) + TALL_ALT_BASE_M + Math.random() * TALL_ALT_SPAN_M;
+    const ground = Math.max(this.height(r.x, r.z), 0);
+    r.y = ground + RING_ALT_BASE_M + Math.random() * RING_ALT_SPAN_M;
+    if (kind === 3) r.y = ground + TALL_ALT_BASE_M + Math.random() * TALL_ALT_SPAN_M;
     r.baseY = r.y;
-    r.amp = kind === 1 ? MOVER_AMP_BASE_M + Math.random() * MOVER_AMP_SPAN_M : 0;
+    // world.update() swings a mover down by its full amplitude, so an untrimmed
+    // 120-260 m amp on a ring whose base clearance is the 200 m minimum buries
+    // the hoop in terrain at the bottom of the bob.
+    r.amp = 0;
+    if (kind === 1) {
+      const swing = MOVER_AMP_BASE_M + Math.random() * MOVER_AMP_SPAN_M;
+      r.amp = Math.max(0, Math.min(swing, r.y - (ground + r.r + MOVER_CLEAR_M)));
+    }
     r.spd = MOVER_SPD_BASE + Math.random() * MOVER_SPD_SPAN;
     r.ph = Math.random() * Math.PI * 2;
     r.flash = 0;

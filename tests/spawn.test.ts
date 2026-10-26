@@ -90,4 +90,43 @@ describe('RingSpawner.spawn', () => {
       expect(Math.hypot(r.nx, r.nz)).toBeCloseTo(1, 9);
     }
   });
+
+  test('a moving ring never dips its hoop into the terrain on the bob', () => {
+    // Elevated ground puts the base clearance at its minimum (200 m) while the
+    // mover amplitude can reach 260 m, so an untrimmed ring ends up underground
+    // at the bottom of its swing (world.update: y = baseY + sin(t*spd+ph)*amp).
+    const ground = 100;
+    const spawner = new RingSpawner(() => ground);
+    const plane = new Plane(flat);
+    let movers = 0;
+    for (let i = 0; i < 600; i++) {
+      const r = blankRing();
+      spawner.spawn(r, plane);
+      if (r.kind !== 1) continue;
+      movers++;
+      // The centre is the low point of the hoop, so it must stay a full radius
+      // above the sampled ground.
+      expect(r.baseY - r.amp).toBeGreaterThanOrEqual(ground + r.r);
+    }
+    expect(movers).toBeGreaterThan(0);
+  });
+
+  test('mover amplitude still reaches a useful swing on flat ground', () => {
+    // The clearance clamp must not neuter movers: on open ground the full
+    // amplitude range stays available.
+    const spawner = new RingSpawner(flat);
+    const plane = new Plane(flat);
+    let movers = 0;
+    let maxAmp = 0;
+    for (let i = 0; i < 600; i++) {
+      const r = blankRing();
+      spawner.spawn(r, plane);
+      if (r.kind !== 1) continue;
+      movers++;
+      expect(r.amp).toBeGreaterThanOrEqual(100);
+      maxAmp = Math.max(maxAmp, r.amp);
+    }
+    expect(movers).toBeGreaterThan(0);
+    expect(maxAmp).toBeGreaterThan(200);
+  });
 });
