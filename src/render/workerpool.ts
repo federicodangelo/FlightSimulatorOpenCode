@@ -13,21 +13,36 @@ export function createChunkWorker(): Worker {
 export function createChunkPool(count: number): ChunkPool {
   const workers: Worker[] = [];
   const ports: WorkerPort[] = [];
-  for (let i = 0; i < count; i++) {
-    const w = createChunkWorker();
-    workers.push(w);
-    ports.push({
-      postMessage: (msg, transfer) => {
-        if (transfer) w.postMessage(msg, { transfer });
-        else w.postMessage(msg);
-      },
-    });
+  try {
+    for (let i = 0; i < count; i++) {
+      const w = createChunkWorker();
+      workers.push(w);
+      ports.push({
+        postMessage: (msg, transfer) => {
+          if (transfer) w.postMessage(msg, { transfer });
+          else w.postMessage(msg);
+        },
+      });
+    }
+  } catch (err) {
+    // Half a pool is worse than none: the workers already booted would keep
+    // their blob code alive while no scheduler ever posts to them.
+    for (const w of workers) w.terminate();
+    throw err;
   }
   return {
     ports,
     onMessage(cb) {
       workers.forEach((w, i) => {
         w.onmessage = (e: MessageEvent) => cb(e.data as FromWorkerMsg, i);
+      });
+    },
+    onError(cb) {
+      // onerror fires for a blocked blob URL, an uncaught throw that kills the
+      // thread or an OOM kill; the worker then answers nothing, so the owner
+      // must retire the port instead of waiting on its in-flight jobs.
+      workers.forEach((w, i) => {
+        w.onerror = () => cb(i);
       });
     },
     terminate() {

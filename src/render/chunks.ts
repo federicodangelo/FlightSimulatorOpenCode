@@ -4,7 +4,7 @@ import { terrainColor } from '../core/terrain.ts';
 import type { Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
 import type { ChunkPool } from './chunkjobs.ts';
-import { ChunkScheduler } from './chunkjobs.ts';
+import { ChunkScheduler, MAX_JOB_RETRY } from './chunkjobs.ts';
 import { aBoxVisible, CHUNK_CELLS, shadowFactor, TS, VIEW } from './mesh/common.ts';
 import type { BakedTrees } from './mesh/terrain.ts';
 import { bakeTrees } from './mesh/terrain.ts';
@@ -323,6 +323,9 @@ export class TerrainChunks {
   private scheduler: ChunkScheduler | null = null;
   private stateSent = false;
   public hashFails = 0;
+  // Chunks whose main-thread bake threw, counted per key: the pool fallback
+  // path must not re-throw the same poison chunk on every frame.
+  private mainFailed = new Map<number, number>();
 
   constructor(gl: WebGLRenderingContext, terrain: TerrainField, pool?: ChunkPool) {
     this.gl = gl;
@@ -337,8 +340,20 @@ export class TerrainChunks {
           this.hashFails++;
           console.warn(`weather mirror desync on worker ${port}: ${theirs} !== ${mine}`);
         },
+        () => {
+          // Every worker is gone: drop the scheduler so update() falls back to
+          // main-thread bakes. Far chunks arrive slower, but no hole is
+          // permanent and no job stays in flight forever.
+          console.warn('chunk worker pool dead, baking terrain on the main thread');
+          this.scheduler = null;
+          this.stateSent = false;
+        },
       );
       pool.onMessage((m, p) => this.scheduler?.handle(m, p));
+      pool.onError((p) => {
+        console.warn(`chunk worker ${p} died`);
+        this.scheduler?.portFailed(p);
+      });
     }
   }
 
@@ -373,6 +388,7 @@ export class TerrainChunks {
     for (const e of this.store.entries()) this.release(e.value);
     this.store.clear();
     this.rebake = 0;
+    this.mainFailed.clear();
   }
 
   private release(ch: Chunk): void {
@@ -426,8 +442,8 @@ export class TerrainChunks {
     if (!this.scheduler) {
       while (missing.length > 0 && budget > 0) {
         const r = missing.shift() as ChunkSlot;
-        const raw = this.bakeMain(r.cx, r.cz, world);
-        this.store.set(r.cx, r.cz, this.upload(r.cx, r.cz, raw.baked, raw.trees));
+        const raw = this.bakeSafe(r.cx, r.cz, world);
+        if (raw) this.store.set(r.cx, r.cz, this.upload(r.cx, r.cz, raw.baked, raw.trees));
         budget--;
       }
       if (this.store.size > 0 && budget > 0) {
@@ -435,13 +451,15 @@ export class TerrainChunks {
         let i = 0;
         for (const e of this.store.entries()) {
           if (i++ !== this.rebake) continue;
-          const raw = this.bakeMain(e.cx, e.cz, world);
-          this.release(e.value);
-          const ch = this.upload(e.cx, e.cz, raw.baked, raw.trees);
-          e.value.lods = ch.lods;
-          e.value.trees = ch.trees;
-          e.value.minH = ch.minH;
-          e.value.maxH = ch.maxH;
+          const raw = this.bakeSafe(e.cx, e.cz, world);
+          if (raw) {
+            this.release(e.value);
+            const ch = this.upload(e.cx, e.cz, raw.baked, raw.trees);
+            e.value.lods = ch.lods;
+            e.value.trees = ch.trees;
+            e.value.minH = ch.minH;
+            e.value.maxH = ch.maxH;
+          }
           break;
         }
       }
@@ -453,8 +471,8 @@ export class TerrainChunks {
     const far: ChunkCoord[] = [];
     for (const s of missing) {
       if (s.d2 <= inner2 && budget > 0) {
-        const raw = this.bakeMain(s.cx, s.cz, world);
-        this.store.set(s.cx, s.cz, this.upload(s.cx, s.cz, raw.baked, raw.trees));
+        const raw = this.bakeSafe(s.cx, s.cz, world);
+        if (raw) this.store.set(s.cx, s.cz, this.upload(s.cx, s.cz, raw.baked, raw.trees));
         budget--;
       } else {
         far.push({ cx: s.cx, cz: s.cz });
@@ -491,6 +509,25 @@ export class TerrainChunks {
     }
     out.sort((a, b) => a.d2 - b.d2);
     return out;
+  }
+
+  // Main-thread bake guarded against a poison chunk: one that throws would
+  // otherwise kill update() on every frame, on the pool fallback path as well
+  // as inside the inner radius. Retried MAX_JOB_RETRY times, then left missing.
+  private bakeSafe(
+    cx: number,
+    cz: number,
+    world: World,
+  ): { baked: BakedChunk; trees: BakedTrees } | null {
+    const k = ChunkScheduler.key(cx, cz);
+    if ((this.mainFailed.get(k) ?? 0) >= MAX_JOB_RETRY) return null;
+    try {
+      return this.bakeMain(cx, cz, world);
+    } catch (err) {
+      this.mainFailed.set(k, (this.mainFailed.get(k) ?? 0) + 1);
+      console.warn(`chunk bake failed on main (${cx},${cz}): ${String(err)}`);
+      return null;
+    }
   }
 
   private bakeMain(cx: number, cz: number, world: World): { baked: BakedChunk; trees: BakedTrees } {

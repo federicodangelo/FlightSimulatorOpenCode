@@ -3,6 +3,7 @@ import type { Plane } from '../core/plane.ts';
 import type { TerrainField } from '../core/terrain.ts';
 import type { Matrix4, Vec2, Vec3 } from '../core/types.ts';
 import type { World } from '../core/world.ts';
+import type { ChunkPool } from './chunkjobs.ts';
 import { TerrainChunks, type TerrainDraw } from './chunks.ts';
 import { DebrisSystem } from './debris.ts';
 import { Env } from './env.ts';
@@ -155,8 +156,16 @@ export class Renderer implements MeshCtx {
     this.sky = new Sky(gl);
     this.water = new Water(gl);
     const nCores = navigator.hardwareConcurrency ?? 4;
-    const pool = createChunkPool(Math.max(1, Math.min(2, nCores - 1)));
-    this.statWorkers = pool.ports.length;
+    // A blocked blob URL or a browser that refuses workers must not take the
+    // renderer down: with no pool TerrainChunks bakes everything on main.
+    let pool: ChunkPool | undefined;
+    try {
+      pool = createChunkPool(Math.max(1, Math.min(2, nCores - 1)));
+    } catch (err) {
+      pool = undefined;
+      console.warn(`chunk workers unavailable, baking on the main thread: ${String(err)}`);
+    }
+    this.statWorkers = pool ? pool.ports.length : 0;
     this.chunks = new TerrainChunks(gl, this.terrain, pool);
   }
 

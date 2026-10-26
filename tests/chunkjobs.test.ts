@@ -206,3 +206,136 @@ describe('shadow samples', () => {
     }
   });
 });
+
+describe('ChunkScheduler worker failures', () => {
+  test('a failed bake frees the slot without baking anything', () => {
+    const p0 = new FakePort();
+    const done: [number, number][] = [];
+    const sched = new ChunkScheduler([p0], 1, (cx, cz) => done.push([cx, cz]));
+    sched.setState(flatState(0), mw, 0, 0);
+    sched.enqueue([{ cx: 3, cz: 4 }]);
+    expect(sched.inFlight).toBe(1);
+    sched.handle({ t: 'jobfail', gen: 0, cx: 3, cz: 4, error: 'boom' }, 0);
+    expect(sched.inFlight).toBe(0);
+    expect(done).toEqual([]);
+    // The cell is still missing from the store, so the next sync asks for it
+    // again and the live port gets another shot.
+    sched.enqueue([{ cx: 3, cz: 4 }]);
+    expect(p0.jobs().length).toBe(2);
+  });
+
+  test('a chunk that keeps failing is dropped instead of retried forever', () => {
+    const p0 = new FakePort();
+    const sched = new ChunkScheduler([p0], 1, () => {});
+    sched.setState(flatState(0), mw, 0, 0);
+    for (let i = 0; i < 4; i++) {
+      sched.enqueue([{ cx: 9, cz: 9 }]);
+      sched.handle({ t: 'jobfail', gen: 0, cx: 9, cz: 9, error: 'boom' }, 0);
+    }
+    expect(p0.jobs().length).toBe(2);
+    // Other chunks keep flowing past the quarantined one.
+    sched.enqueue([
+      { cx: 9, cz: 9 },
+      { cx: 10, cz: 10 },
+    ]);
+    expect(p0.jobs().length).toBe(3);
+    expect(p0.jobs()[2].cx).toBe(10);
+  });
+
+  test('a dead port hands its in-flight chunks to the surviving port', () => {
+    const p0 = new FakePort();
+    const p1 = new FakePort();
+    const done: [number, number][] = [];
+    const sched = new ChunkScheduler([p0, p1], 2, (cx, cz) => done.push([cx, cz]));
+    sched.setState(flatState(0), mw, 0, 0);
+    sched.enqueue([
+      { cx: 0, cz: 0 },
+      { cx: 1, cz: 0 },
+      { cx: 2, cz: 0 },
+    ]);
+    expect(p0.jobs().length).toBe(2);
+    expect(p1.jobs().length).toBe(1);
+    sched.portFailed(0);
+    // The two jobs stranded on port 0 are back in play, but port 1 is now at
+    // capacity, so one waits for the next result.
+    expect(p1.jobs().length).toBe(2);
+    expect(sched.queued).toBe(1);
+    expect(sched.inFlight).toBe(2);
+    sched.handle(fakeResult(0, 1, 0), 1);
+    expect(done).toEqual([[1, 0]]);
+    expect(p1.jobs().length).toBe(3);
+    expect(sched.queued).toBe(0);
+    // A retired port is never given new work.
+    expect(p0.jobs().length).toBe(2);
+    sched.portFailed(0);
+    expect(p0.jobs().length).toBe(2);
+  });
+
+  test('a replica error from the worker retires that port', () => {
+    const p0 = new FakePort();
+    const p1 = new FakePort();
+    let dead = 0;
+    const sched = new ChunkScheduler(
+      [p0, p1],
+      1,
+      () => {},
+      undefined,
+      () => dead++,
+    );
+    sched.setState(flatState(0), mw, 0, 0);
+    sched.enqueue([
+      { cx: 1, cz: 1 },
+      { cx: 2, cz: 2 },
+    ]);
+    expect(sched.inFlight).toBe(2);
+    sched.handle({ t: 'workererror', error: 'replica broken' }, 0);
+    // Port 0 is retired and its job is waiting at the head of the queue for
+    // port 1, which is still busy: the pool stays alive but has one worker
+    // fewer, so nothing new may be posted to the broken port.
+    expect(dead).toBe(0);
+    expect(sched.inFlight).toBe(1);
+    expect(sched.queued).toBe(1);
+    expect(p0.jobs().length).toBe(1);
+    expect(p1.jobs().length).toBe(1);
+    sched.handle(fakeResult(0, 2, 2), 1);
+    expect(p1.jobs().length).toBe(2);
+    expect(p1.jobs()[1].cx).toBe(1);
+    expect(sched.queued).toBe(0);
+    expect(p0.jobs().length).toBe(1);
+  });
+
+  test('losing the last live port reports the pool dead exactly once', () => {
+    let dead = 0;
+    const p0 = new FakePort();
+    const sched = new ChunkScheduler(
+      [p0],
+      1,
+      () => {},
+      undefined,
+      () => dead++,
+    );
+    sched.setState(flatState(0), mw, 0, 0);
+    sched.enqueue([{ cx: 1, cz: 1 }]);
+    expect(sched.inFlight).toBe(1);
+    sched.portFailed(0);
+    sched.portFailed(0);
+    expect(dead).toBe(1);
+    sched.enqueue([{ cx: 2, cz: 2 }]);
+    expect(p0.jobs().length).toBe(1);
+    expect(dead).toBe(1);
+  });
+
+  test('a new world clears the quarantine so chunks can bake again', () => {
+    const p0 = new FakePort();
+    const sched = new ChunkScheduler([p0], 1, () => {});
+    sched.setState(flatState(0), mw, 0, 0);
+    for (let i = 0; i < 3; i++) {
+      sched.enqueue([{ cx: 4, cz: 4 }]);
+      sched.handle({ t: 'jobfail', gen: 0, cx: 4, cz: 4, error: 'boom' }, 0);
+    }
+    expect(p0.jobs().length).toBe(2);
+    sched.setState(flatState(1), mw, 0, 0);
+    sched.enqueue([{ cx: 4, cz: 4 }]);
+    expect(p0.jobs().length).toBe(3);
+  });
+});

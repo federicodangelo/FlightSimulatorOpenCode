@@ -17,9 +17,7 @@ let terrain: TerrainFieldFbm | null = null;
 let weather: Weather | null = null;
 let mirrorMismatch = false;
 
-self.onmessage = (e: MessageEvent) => {
-  const msg = e.data as ToWorkerMsg;
-  let output: FromWorkerMsg | undefined;
+function run(msg: ToWorkerMsg): FromWorkerMsg | undefined {
   if (msg.t === 'state') {
     terrain = TerrainFieldFbm.fromState(msg.state);
     const t = terrain;
@@ -39,7 +37,7 @@ self.onmessage = (e: MessageEvent) => {
         const mine = weather.hashState();
         if (mine !== msg.h) {
           mirrorMismatch = true;
-          output = { t: 'hashfail', theirs: msg.h, mine };
+          return { t: 'hashfail', theirs: msg.h, mine };
         }
       }
     }
@@ -60,7 +58,27 @@ self.onmessage = (e: MessageEvent) => {
       makeShadowSampler(x0, z0, samples),
     );
     const trees = bakeTrees(x0, z0, t);
-    output = { t: 'baked', gen: msg.gen, cx: msg.cx, cz: msg.cz, baked, trees };
+    return { t: 'baked', gen: msg.gen, cx: msg.cx, cz: msg.cz, baked, trees };
+  }
+  return undefined;
+}
+
+self.onmessage = (e: MessageEvent) => {
+  const msg = e.data as ToWorkerMsg;
+  let output: FromWorkerMsg | undefined;
+  try {
+    output = run(msg);
+  } catch (err) {
+    // Reporting the failure is the only way the main side learns the job is
+    // over: a silent throw would leave the scheduler slot busy forever and
+    // starve every chunk behind it.
+    if (msg && msg.t === 'bake') {
+      output = { t: 'jobfail', gen: msg.gen, cx: msg.cx, cz: msg.cz, error: String(err) };
+    } else {
+      // A throw outside a bake means the replica itself is unusable, so the
+      // port is retired rather than trusted with the next job.
+      output = { t: 'workererror', error: String(err) };
+    }
   }
   if (output) {
     const transfer: Transferable[] = [];
