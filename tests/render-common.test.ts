@@ -3,6 +3,8 @@ import {
   aBoxVisible,
   boxInside,
   frustumPlanes,
+  pushSprite,
+  pushVertex,
   quadVisible,
   shadowFactor,
 } from '../src/render/mesh/common.ts';
@@ -104,5 +106,49 @@ describe('shadowFactor', () => {
     const a = shadowFactor(makeWorld(7), 1234, -5678);
     const b = shadowFactor(makeWorld(7), 1234, -5678);
     expect(a).toBe(b);
+  });
+});
+
+describe('pushVertex / pushSprite', () => {
+  test('writes interleaved records and advances by their stride', () => {
+    const d = new Float32Array(14);
+    const o = pushVertex(d, 0, 1, 2, 3, 0.25, 0.5, 0.75, 1);
+    expect(o).toBe(7);
+    expect(Array.from(d.subarray(0, 7))).toEqual([1, 2, 3, 0.25, 0.5, 0.75, 1]);
+    expect(pushSprite(d, 7, 4, 5, 6, 0, 1, 0.5)).toBe(13);
+    expect(Array.from(d.subarray(7, 13))).toEqual([4, 5, 6, 0, 1, 0.5]);
+  });
+
+  test('a push that exactly fills the buffer still writes', () => {
+    const d = new Float32Array(7);
+    expect(pushVertex(d, 0, 1, 1, 1, 1, 1, 1, 1)).toBe(7);
+    expect(d[6]).toBe(1);
+  });
+
+  test('a full buffer drops the record instead of throwing', () => {
+    const d = new Float32Array(7);
+    d.fill(9);
+    expect(pushVertex(d, 7, 1, 1, 1, 1, 1, 1, 1)).toBe(7);
+    expect(pushSprite(d, 7, 1, 1, 1, 1, 1, 1)).toBe(7);
+    expect(d[0]).toBe(9);
+    expect(d[6]).toBe(9);
+  });
+
+  test('dropped pushes never advance the offset, keeping later geometry aligned', () => {
+    // Callers chain `o = ctx.pushV(...)`. A dropped vertex that bumped the
+    // offset anyway would reassemble every following triangle from the wrong
+    // vertices; dropping without advancing just stops drawing what no longer
+    // fits, and the uploaded count stays exactly what was written.
+    const d = new Float32Array(21);
+    let o = 0;
+    for (let i = 0; i < 40; i++) o = pushVertex(d, o, i, i, i, 1, 1, 1, 1);
+    expect(o).toBe(21);
+    expect(Array.from(d.subarray(14, 21))).toEqual([2, 2, 2, 1, 1, 1, 1]);
+
+    const s = new Float32Array(12);
+    let p = 0;
+    for (let i = 0; i < 10; i++) p = pushSprite(s, p, i, i, i, 0, 0, 1);
+    expect(p).toBe(12);
+    expect(Array.from(s.subarray(6, 12))).toEqual([1, 1, 1, 0, 0, 1]);
   });
 });

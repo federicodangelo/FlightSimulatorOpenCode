@@ -19,7 +19,7 @@ import {
 import { buildAirports, buildRunwayLights } from './mesh/airport.ts';
 import { buildBirds } from './mesh/birds.ts';
 import { buildCockpit } from './mesh/cockpit.ts';
-import { frustumPlanes, type MeshCtx } from './mesh/common.ts';
+import { frustumPlanes, type MeshCtx, pushSprite, pushVertex } from './mesh/common.ts';
 import { buildDebris } from './mesh/debris.ts';
 import {
   buildPlane,
@@ -264,15 +264,9 @@ export class Renderer implements MeshCtx {
     b: number,
     a: number,
   ): number {
-    if (o + 7 > d.length) throw new Error('vertex buffer overflow');
-    d[o] = x;
-    d[o + 1] = y;
-    d[o + 2] = z;
-    d[o + 3] = r;
-    d[o + 4] = g;
-    d[o + 5] = b;
-    d[o + 6] = a;
-    return o + 7;
+    // MeshCtx conformance; the record layout and the overflow policy live in
+    // mesh/common.ts so they can be tested without a GL context.
+    return pushVertex(d, o, x, y, z, r, g, b, a);
   }
 
   public pushS(
@@ -285,14 +279,7 @@ export class Renderer implements MeshCtx {
     v: number,
     a: number,
   ): number {
-    if (o + 6 > d.length) throw new Error('sprite buffer overflow');
-    d[o] = x;
-    d[o + 1] = y;
-    d[o + 2] = z;
-    d[o + 3] = u;
-    d[o + 4] = v;
-    d[o + 5] = a;
-    return o + 6;
+    return pushSprite(d, o, x, y, z, u, v, a);
   }
 
   public render(plane: Plane, world: World, time: number, dt: number) {

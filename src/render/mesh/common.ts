@@ -157,6 +157,57 @@ export function boxInside(
   return true;
 }
 
+/**
+ * Append one interleaved vertex (x, y, z, r, g, b, a = 7 floats) at offset o
+ * and return the next offset. A buffer that cannot hold the record drops it and
+ * returns o untouched: callers chain `o = pushV(...)`, so advancing past a
+ * dropped vertex would reassemble every following triangle from the wrong
+ * vertices, and throwing would take the frame (or a bake worker) down over one
+ * full batch.
+ */
+export function pushVertex(
+  d: Float32Array,
+  o: number,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  g: number,
+  b: number,
+  a: number,
+): number {
+  if (o + 7 > d.length) return o;
+  d[o] = x;
+  d[o + 1] = y;
+  d[o + 2] = z;
+  d[o + 3] = r;
+  d[o + 4] = g;
+  d[o + 5] = b;
+  d[o + 6] = a;
+  return o + 7;
+}
+
+/** Same drop-instead-of-throw rule for a sprite record (x, y, z, u, v, a). */
+export function pushSprite(
+  d: Float32Array,
+  o: number,
+  x: number,
+  y: number,
+  z: number,
+  u: number,
+  v: number,
+  a: number,
+): number {
+  if (o + 6 > d.length) return o;
+  d[o] = x;
+  d[o + 1] = y;
+  d[o + 2] = z;
+  d[o + 3] = u;
+  d[o + 4] = v;
+  d[o + 5] = a;
+  return o + 6;
+}
+
 export interface MeshCtx {
   pushV(
     d: Float32Array,
