@@ -52,7 +52,7 @@ export class Renderer implements MeshCtx {
   public gl: WebGLRenderingContext | null;
   private hudCv: HTMLCanvasElement;
   public ctx: CanvasRenderingContext2D;
-  public cam = new Camera();
+  public cam: Camera;
   private ps = new ParticleSystem();
   private debris = new DebrisSystem();
   private wrecked = false;
@@ -126,9 +126,10 @@ export class Renderer implements MeshCtx {
     return this.cam.U;
   }
 
-  constructor(canvas: HTMLCanvasElement, terrain: TerrainField) {
+  constructor(canvas: HTMLCanvasElement, terrain: TerrainField, camRand: () => number) {
     this.cv = canvas;
     this.terrain = terrain;
+    this.cam = new Camera(camRand);
     this.gl = canvas.getContext('webgl', { alpha: false, antialias: true, depth: true });
     this.hudCv = document.getElementById('hud') as HTMLCanvasElement;
     this.ctx = this.hudCv.getContext('2d')!;

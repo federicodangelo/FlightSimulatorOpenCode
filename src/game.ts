@@ -83,7 +83,9 @@ export class Game {
 
   constructor() {
     this.sim = new Simulation(this.terrain);
-    this.renderer = new Renderer(mustGetEl('scene'), this.terrain);
+    // The camera draws its shake jitter from an injected stream (core never
+    // reaches for Math.random); this one lives as long as the renderer.
+    this.renderer = new Renderer(mustGetEl('scene'), this.terrain, mulberry32(this.worldSeed));
     this.audio = new Audio();
     this.loadSettings();
     // Weather lockstep: feed every world.update() call site (step/menu/demo,

@@ -240,6 +240,28 @@ describe('Camera.updateShake', () => {
     expect(c.sx).toBe(0);
     expect(c.sy).toBe(0);
   });
+
+  test('the jitter comes from the injected stream, not global randomness', () => {
+    const scripted = (...vals: number[]) => {
+      let i = 0;
+      return () => vals[i++ % vals.length];
+    };
+    // dt = 0 leaves `shake` at 1, so the two draws map straight onto the
+    // offsets: 0.75 -> +0.5 of the amplitude, 0.25 -> -0.5, x before y.
+    const read = (rand: () => number) => {
+      const c = new Camera(rand);
+      c.shake = 1;
+      c.updateShake(0);
+      return [c.sx, c.sy];
+    };
+    const first = read(scripted(0.75, 0.25));
+    expect(read(scripted(0.75, 0.25))).toEqual(first);
+    expect(first[0]).toBeGreaterThan(0);
+    expect(first[1]).toBeLessThan(0);
+    expect(first[1]).toBe(-first[0]);
+    // A different stream has to land elsewhere, or the replay proves nothing.
+    expect(read(scripted(0.9, 0.1))[0]).not.toBe(first[0]);
+  });
 });
 
 describe('Camera.fogT', () => {

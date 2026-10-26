@@ -58,6 +58,14 @@ export class Camera {
   public panTYaw = 0;
   public panTPitch = 0;
   public panHold = false;
+  // Camera shake must not reach for global randomness: core stays replayable,
+  // so the jitter stream is injected. Math.random remains only the fallback for
+  // standalone use (same convention as TerrainFieldFbm and World).
+  private rand: () => number;
+
+  constructor(rand: () => number = Math.random) {
+    this.rand = rand;
+  }
 
   public addPan(dyaw: number, dpitch: number): void {
     this.panTYaw += dyaw;
@@ -156,8 +164,8 @@ export class Camera {
     this.sy = 0;
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt * SHAKE_DECAY_RATE);
-      this.sx = (Math.random() * 2 - 1) * SHAKE_MAX_PX * this.shake;
-      this.sy = (Math.random() * 2 - 1) * SHAKE_MAX_PX * this.shake;
+      this.sx = (this.rand() * 2 - 1) * SHAKE_MAX_PX * this.shake;
+      this.sy = (this.rand() * 2 - 1) * SHAKE_MAX_PX * this.shake;
     }
   }
 
