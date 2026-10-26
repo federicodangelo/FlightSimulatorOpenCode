@@ -4,18 +4,25 @@ import type { InputState } from '../core/types.ts';
 export class KeyInput {
   public keys: Record<string, boolean> = {};
 
-  public attach(press: (key: string, e: KeyboardEvent) => void): void {
-    window.addEventListener('keydown', (e) => {
-      const k = e.key.toLowerCase();
+  public attach(
+    press: (key: string, e: KeyboardEvent) => void,
+    target: EventTarget = window,
+  ): void {
+    target.addEventListener('keydown', (e) => {
+      const ev = e as KeyboardEvent;
+      const k = ev.key.toLowerCase();
       this.keys[k] = true;
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k))
-        e.preventDefault();
-      press(k, e);
+        ev.preventDefault();
+      // Held keys only refresh the key map: the OS repeats keydowns, and every
+      // press handler here is a toggle (gear, flaps, direct-to, view, pause),
+      // so a long press would flip it at the repeat rate.
+      if (!ev.repeat) press(k, ev);
     });
-    window.addEventListener('keyup', (e) => {
-      this.keys[e.key.toLowerCase()] = false;
+    target.addEventListener('keyup', (e) => {
+      this.keys[(e as KeyboardEvent).key.toLowerCase()] = false;
     });
-    window.addEventListener('blur', () => {
+    target.addEventListener('blur', () => {
       this.keys = {};
     });
   }
