@@ -3,6 +3,7 @@
 // and enqueues the far ones; results arrive through handle() and are checked
 // against the current gen and the pending set, so stale-world or evicted
 // results never reach the GL upload path.
+import { coordKey } from '../core/key.ts';
 import type { TerrainState } from '../core/terrain.ts';
 import type { WeatherMirror } from '../core/weather.ts';
 import type { BakedChunk, ChunkCoord } from './chunks.ts';
@@ -162,9 +163,14 @@ export class ChunkScheduler {
     this.retired = new Array<boolean>(ports.length).fill(false);
   }
 
-  // Same packing as ChunkStore.key.
+  /**
+   * Chunk coordinates as a Map key. ChunkStore.key calls the very same core
+   * packer, so a job key and the store slot it is meant to fill cannot drift
+   * apart, and coordinates far from the origin no longer alias onto a nearer
+   * column the way the old 1024-slot packing did.
+   */
   public static key(cx: number, cz: number): number {
-    return (cx + 512) * 1024 + (cz + 512);
+    return coordKey(cx, cz);
   }
 
   public get queued(): number {

@@ -1,7 +1,7 @@
+import { coordKey } from './key.ts';
 import { clamp, fbm3, hash } from './noise.ts';
 import type { Cloud, CloudPuff, RainDrop, Vec2, WeatherCell } from './types.ts';
 
-const CELL_KEY_MULT = 8192;
 const FIELD_DRIFT = 0.3;
 const MACRO_SCALE = 0.00012;
 const MESO_SCALE = 0.0006;
@@ -136,7 +136,7 @@ export class Weather {
     gz: number,
     sel: 'cloud' | 'rain' | 'storm' | 'fog' | 'turb',
   ): number {
-    const c = this.cells.get(gx * CELL_KEY_MULT + gz);
+    const c = this.cells.get(coordKey(gx, gz));
     if (c) return c[sel];
     if (!this.fieldEnabled) return 0;
     const tmp = this.makeCell(gx, gz);
@@ -170,13 +170,19 @@ export class Weather {
     return Math.min(1, Math.max(0, h));
   }
 
+  /**
+   * Key of the cell containing a world position. The packer is the same one the
+   * chunk stores use: the old gx * 8192 + gz folded a column past 4096 cells
+   * (about 4,000 km from the origin) back onto a nearer cell, so a long flight
+   * would find the weather of somewhere else entirely.
+   */
   public static cellKey(x: number, z: number): number {
-    return Math.floor(x / Weather.CELL) * CELL_KEY_MULT + Math.floor(z / Weather.CELL);
+    return coordKey(Math.floor(x / Weather.CELL), Math.floor(z / Weather.CELL));
   }
 
   private makeCell(gx: number, gz: number): WeatherCell {
     return {
-      key: gx * CELL_KEY_MULT + gz,
+      key: coordKey(gx, gz),
       cx: gx * Weather.CELL,
       cz: gz * Weather.CELL,
       cloud: 0,
@@ -221,7 +227,7 @@ export class Weather {
       for (let dx = -CELL_ADD_RANGE; dx <= CELL_ADD_RANGE; dx++) {
         const gx = pcx + dx,
           gz = pcz + dz;
-        const key = gx * CELL_KEY_MULT + gz;
+        const key = coordKey(gx, gz);
         if (this.cells.has(key)) continue;
         const cell = this.makeCell(gx, gz);
         this.cells.set(key, cell);

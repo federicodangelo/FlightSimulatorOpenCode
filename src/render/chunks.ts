@@ -1,3 +1,4 @@
+import { coordKey } from '../core/key.ts';
 import { norm } from '../core/noise.ts';
 import type { TerrainField } from '../core/terrain.ts';
 import { terrainColor } from '../core/terrain.ts';
@@ -207,8 +208,15 @@ export class ChunkStore<V> {
     this.cell = cell;
   }
 
+  /**
+   * Store key for a chunk column. The packing lives in core so the scheduler
+   * and every store (terrain chunks, and water blocks through this same class)
+   * agree on it, and so coordinates out past a few hundred kilometres — the
+   * point where the old 1024-slot bias started aliasing columns onto each
+   * other — keep their own entries.
+   */
   public static key(cx: number, cz: number): number {
-    return (cx + 512) * 1024 + (cz + 512);
+    return coordKey(cx, cz);
   }
 
   public get size(): number {
