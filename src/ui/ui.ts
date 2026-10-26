@@ -3,14 +3,10 @@ import { KEY_ACTIONS, KEY_LABELS, type KeyAction, type KeyMap } from '../core/ke
 import type { Mode } from '../core/types.ts';
 import type { Game } from '../game.ts';
 import { TOD_NAMES, VIS_NAMES } from '../render/env.ts';
+import { BH, BW, buttonH, GAP, keyRowH, panelH, VPAD } from './layout.ts';
 
 const FONT = '"Segoe UI", system-ui, -apple-system, sans-serif';
-const BW = 280;
-const BH = 42;
-const GAP = 10;
 const PAD = 46;
-const VPAD = 38;
-const BIND_ROW_H = 30;
 const CONTROL_LINE_H = 18;
 const CONTROL_USE_H = 14;
 const CONTROL_GAP = 4;
@@ -31,7 +27,6 @@ const HEADER_ADV = 50;
 const CRASH_HEADER_ADV = 40;
 const TAG_BASE = 14;
 const TAG_ADV = 36;
-const PANEL_HEADER = 40;
 
 interface ModeInfo {
   mode: Mode;
@@ -359,10 +354,11 @@ function buttonFace(
   y: number,
   active: boolean,
   accent: boolean,
+  h = BH,
 ) {
-  rr(ctx, x, y, BW, BH, 9);
+  rr(ctx, x, y, BW, h, 9);
   if (active) {
-    const g = ctx.createLinearGradient(0, y, 0, y + BH);
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
     g.addColorStop(0, '#3b92de');
     g.addColorStop(1, '#24689f');
     ctx.fillStyle = g;
@@ -375,12 +371,12 @@ function buttonFace(
   ctx.stroke();
 }
 
-function buttonText(ctx: CanvasRenderingContext2D, cx: number, y: number, label: string) {
+function buttonText(ctx: CanvasRenderingContext2D, cx: number, y: number, label: string, h = BH) {
   ctx.fillStyle = '#eaf4ff';
   ctx.font = `15px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, cx, y + BH / 2 + 1);
+  ctx.fillText(label, cx, y + h / 2 + 1);
 }
 
 function button(
@@ -389,11 +385,15 @@ function button(
   cx: number,
   y: number,
   label: string,
+  h = BH,
 ): boolean {
   const x = cx - BW / 2;
-  const hov = hit(ui, x, y, BW, BH);
-  buttonFace(ctx, x, y, hov, hov);
-  buttonText(ctx, cx, y, label);
+  // The hit rectangle follows the drawn height, so a menu squeezed to fit a
+  // short viewport keeps its clickable areas aligned with what it paints (and
+  // the gamepad nav registers the same rect).
+  const hov = hit(ui, x, y, BW, h);
+  buttonFace(ctx, x, y, hov, hov, h);
+  buttonText(ctx, cx, y, label, h);
   return hov && ui.takeClick();
 }
 
@@ -410,20 +410,17 @@ function buttonList(
   cx: number,
   y: number,
   items: MenuItem[],
+  h = BH,
 ) {
   for (const it of items) {
     const label = typeof it.label === 'function' ? it.label() : it.label;
-    if (button(ctx, ui, cx, y, label)) {
+    if (button(ctx, ui, cx, y, label, h)) {
       if (it.init) g.audio.init();
       g.audio.click();
       it.onClick();
     }
-    y += BH + GAP;
+    y += h + GAP;
   }
-}
-
-function panelH(buttons: number, extra = 0): number {
-  return VPAD + PANEL_HEADER + extra + buttons * BH + (buttons - 1) * GAP + VPAD;
 }
 
 function menuShell(
@@ -681,9 +678,10 @@ function pauseMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
     { label: 'Settings', onClick: () => g.openSettings() },
     { label: 'Main Menu', onClick: () => g.toMenu() },
   ];
-  const h = panelH(items.length);
+  const bh = buttonH(items.length, 0, H);
+  const h = panelH(items.length, 0, bh);
   const y = menuShell(ctx, cx, H / 2, w, h, 'Paused', false, HEADER_ADV);
-  buttonList(ctx, ui, g, cx, y, items);
+  buttonList(ctx, ui, g, cx, y, items, bh);
 }
 
 function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
@@ -733,16 +731,21 @@ function settingsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number,
     { label: 'Key Bindings', onClick: () => g.openBinds() },
     { label: 'Back', onClick: () => g.closeSettings() },
   ];
-  const h = panelH(items.length);
+  const bh = buttonH(items.length, 0, H);
+  const h = panelH(items.length, 0, bh);
   const y = menuShell(ctx, cx, H / 2, w, h, 'Settings', false, HEADER_ADV);
-  buttonList(ctx, ui, g, cx, y, items);
+  buttonList(ctx, ui, g, cx, y, items, bh);
 }
 
 function bindsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const w = BW + PAD * 2;
-  const rowH = BIND_ROW_H;
-  const h = panelH(2, KEY_ACTIONS.length * rowH + 2 * GAP);
   const cx = W / 2;
+  // Sixteen key rows plus two buttons: fit the rows to the viewport first,
+  // then the buttons around what is left, so Back stays on screen.
+  const gaps = 3 * GAP;
+  const rowH = keyRowH(KEY_ACTIONS.length, gaps + 2 * BH, H);
+  const bh = buttonH(2, KEY_ACTIONS.length * rowH + gaps, H);
+  const h = panelH(2, KEY_ACTIONS.length * rowH + gaps, bh);
   let y = menuShell(ctx, cx, H / 2, w, h, 'Key Bindings', false, HEADER_ADV);
   const rx = cx - w / 2 + PAD;
   const rw = w - PAD * 2;
@@ -756,15 +759,16 @@ function bindsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
     ctx.textBaseline = 'alphabetic';
     ctx.font = `13.5px ${FONT}`;
     ctx.textAlign = 'left';
+    const ty = y + Math.round(rowH * 0.633);
     ctx.fillStyle = g.bindAction === a ? '#ffd24d' : 'rgba(220,235,250,0.85)';
-    ctx.fillText(KEY_LABELS[a], rx + 12, y + 19);
+    ctx.fillText(KEY_LABELS[a], rx + 12, ty);
     ctx.textAlign = 'right';
     if (g.bindAction === a) {
       ctx.fillStyle = '#ffd24d';
-      ctx.fillText('press a key\u2026 (Esc cancel)', rx + rw - 12, y + 19);
+      ctx.fillText('press a key\u2026 (Esc cancel)', rx + rw - 12, ty);
     } else {
       ctx.fillStyle = 'rgba(143,176,204,0.95)';
-      ctx.fillText(g.keymap[a].map(keyLabel).join(' / '), rx + rw - 12, y + 19);
+      ctx.fillText(g.keymap[a].map(keyLabel).join(' / '), rx + rw - 12, ty);
     }
     if (hov && ui.takeClick()) {
       g.audio.click();
@@ -773,17 +777,26 @@ function bindsMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
     y += rowH;
   }
   y += GAP;
-  buttonList(ctx, ui, g, cx, y, [
-    { label: 'Reset to Defaults', onClick: () => g.resetKeymap() },
-    { label: 'Back', onClick: () => g.closeBinds() },
-  ]);
+  buttonList(
+    ctx,
+    ui,
+    g,
+    cx,
+    y,
+    [
+      { label: 'Reset to Defaults', onClick: () => g.resetKeymap() },
+      { label: 'Back', onClick: () => g.closeBinds() },
+    ],
+    bh,
+  );
 }
 
 function crashMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H: number) {
   const over = g.over;
   const w = BW + PAD * 2;
   const cx = W / 2;
-  const h = panelH(2, TAG_ADV);
+  const bh = buttonH(2, TAG_ADV, H);
+  const h = panelH(2, TAG_ADV, bh);
   let y = menuShell(ctx, cx, H / 2, w, h, over ? 'Time Up' : 'Crashed', !over, CRASH_HEADER_ADV);
   const label = scoreLabel(g.mode);
   tag(
@@ -795,10 +808,18 @@ function crashMenu(ctx: CanvasRenderingContext2D, ui: UI, g: Game, W: number, H:
     y + TAG_BASE,
   );
   y += TAG_ADV;
-  buttonList(ctx, ui, g, cx, y, [
-    { label: 'Restart', onClick: () => g.restart() },
-    { label: 'Main Menu', onClick: () => g.toMenu() },
-  ]);
+  buttonList(
+    ctx,
+    ui,
+    g,
+    cx,
+    y,
+    [
+      { label: 'Restart', onClick: () => g.restart() },
+      { label: 'Main Menu', onClick: () => g.toMenu() },
+    ],
+    bh,
+  );
 }
 
 export function drawMenus(ctx: CanvasRenderingContext2D, W: number, H: number, g: Game) {
