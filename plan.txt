@@ -11,7 +11,7 @@ BACKLOG
 CODE REVIEW FIXES (in progress, one commit per item)
 ----------------------------------------------------
   [x] Plane: |alpha| stall check + place() clears integrated body rates
-  [ ] Sim: one shared run-state reset for start / startDemo / toMenu
+  [x] Sim: one shared run-state reset for start / startDemo / toMenu
   [ ] Game: drain stale events on state change; survive a render throw
   [ ] Chunks: stable rebake cursor; scale the sync inner ring with view mult
   [ ] Chunk pool: answer unknown bake jobs, count slots only on real results

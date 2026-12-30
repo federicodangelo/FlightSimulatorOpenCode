@@ -450,3 +450,68 @@ describe('Simulation headless loop', () => {
     expect(sig()[0]).not.toBe(first[0]);
   });
 });
+
+describe('Simulation run-state reset', () => {
+  function dirtyRun(sim: Simulation): void {
+    sim.start('rings', seeded(7));
+    sim.landings = 3;
+    sim.landTimer = 4;
+    sim.clock = 12;
+    sim.xcLeg = 2;
+    sim.cycleDirectTo(1);
+    sim.fuel.level = 1;
+    sim.crashed = true;
+    sim.over = true;
+    sim.landed = true;
+    sim.ground.phase = 'crashed';
+    sim.drainEvents();
+    sim.demoStep(1 / 60);
+  }
+
+  function expectClean(sim: Simulation): void {
+    expect(sim.time).toBe(0);
+    expect(sim.crashed).toBe(false);
+    expect(sim.over).toBe(false);
+    expect(sim.landed).toBe(false);
+    expect(sim.ground.phase).toBe('airborne');
+    expect(sim.landings).toBe(0);
+    expect(sim.landTimer).toBe(0);
+    expect(sim.clock).toBe(0);
+    expect(sim.xcLeg).toBe(0);
+    expect(sim.directTo).toBeNull();
+    expect(sim.fuel.level).toBe(sim.fuel.cap);
+    expect(sim.drainEvents().length).toBe(0);
+  }
+
+  // The attract loop reads landed/ground/clock straight off the Simulation, so
+  // a run that ended crashed or parked must not leak those into menuStep.
+  test('toMenu clears the state a finished run leaves behind', () => {
+    const sim = makeSim();
+    dirtyRun(sim);
+    sim.toMenu();
+    expectClean(sim);
+  });
+
+  test('startDemo clears the state a finished run leaves behind', () => {
+    const sim = makeSim();
+    dirtyRun(sim);
+    sim.startDemo();
+    expectClean(sim);
+  });
+
+  test('start clears the state a finished run leaves behind', () => {
+    const sim = makeSim();
+    dirtyRun(sim);
+    sim.start('free', seeded(8));
+    expect(sim.crashed).toBe(false);
+    expect(sim.over).toBe(false);
+    expect(sim.landings).toBe(0);
+    expect(sim.clock).toBe(0);
+    expect(sim.xcLeg).toBe(0);
+    expect(sim.directTo).toBeNull();
+    expect(sim.fuel.level).toBe(sim.fuel.cap);
+    // A fresh flight spawns parked on the runway, not airborne.
+    expect(sim.landed).toBe(true);
+    expect(sim.ground.phase).toBe('onGround');
+  });
+});

@@ -175,22 +175,26 @@ export class Simulation {
   // move the plane (menu respawn reset, fixed-timestep multi-steps).
   public onWeatherFrame?: (dt: number, x: number, y: number, z: number) => void;
 
-  public start(mode: Mode, rand?: () => number): void {
-    this.mode = mode;
-    this.terrain.reseed(rand);
-    this.spawnPlane();
-    this.world = new World(this.plane, this.terrain, rand, mode === 'rings');
+  // Every entry point (new run, demo fly-by, return to menu) installs a fresh
+  // world, so everything a run mutates must be back at its initial value here.
+  // start/startDemo/toMenu each carried their own list, and the demo and menu
+  // lists had drifted to a handful of fields: a crashed or landed run left its
+  // crash flag, fuel state, landing counts, timers and nav target behind for the
+  // attract loop to read.
+  private resetRunState(): void {
     this.time = 0;
     this.scoring.reset();
     this.crashed = false;
     this.over = false;
-    this.xcLeg = mode === 'xc' && this.terrain.airports.length > 1 ? 1 : 0;
-    this.clock = mode === 'rings' ? RING_CLOCK0_S : mode === 'xc' ? XC_CLOCK0_S : 0;
-    this.ringDl = mode === 'rings' ? this.world.rings.map(() => RING_DL0_S) : [];
+    this.landed = false;
+    this.ground.reset();
+    this.pattern.reset();
+    this.xcLeg = 0;
+    this.clock = 0;
+    this.ringDl = [];
     this.lastLanding = null;
     this.landTimer = 0;
     this.landings = 0;
-    this.pattern.reset();
     this.directTo = null;
     this.directFrom = null;
     this.nav = null;
@@ -203,23 +207,29 @@ export class Simulation {
     this.queue = [];
   }
 
+  public start(mode: Mode, rand?: () => number): void {
+    this.mode = mode;
+    this.terrain.reseed(rand);
+    this.resetRunState();
+    this.spawnPlane();
+    this.world = new World(this.plane, this.terrain, rand, mode === 'rings');
+    this.xcLeg = mode === 'xc' && this.terrain.airports.length > 1 ? 1 : 0;
+    this.clock = mode === 'rings' ? RING_CLOCK0_S : mode === 'xc' ? XC_CLOCK0_S : 0;
+    this.ringDl = mode === 'rings' ? this.world.rings.map(() => RING_DL0_S) : [];
+  }
+
   public startDemo(): void {
     this.terrain.reseed();
+    this.resetRunState();
     this.plane.reset();
     this.world = new World(this.plane, this.terrain);
-    this.time = 0;
-    this.crashed = false;
-    this.queue = [];
   }
 
   public toMenu(): void {
-    this.crashed = false;
-    this.over = false;
-    this.time = 0;
     this.terrain.reseed();
+    this.resetRunState();
     this.plane.reset();
     this.world = new World(this.plane, this.terrain);
-    this.queue = [];
   }
 
   private crash(): void {
