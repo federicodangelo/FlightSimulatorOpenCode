@@ -180,7 +180,7 @@ export class Simulation {
   // start/startDemo/toMenu each carried their own list, and the demo and menu
   // lists had drifted to a handful of fields: a crashed or landed run left its
   // crash flag, fuel state, landing counts, timers and nav target behind for the
-  // attract loop to read.
+  // demo flight to read.
   private resetRunState(): void {
     this.time = 0;
     this.scoring.reset();

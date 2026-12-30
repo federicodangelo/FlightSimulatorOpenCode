@@ -483,7 +483,7 @@ describe('Simulation run-state reset', () => {
     expect(sim.drainEvents().length).toBe(0);
   }
 
-  // The attract loop reads landed/ground/clock straight off the Simulation, so
+  // The demo flight reads landed/ground/clock straight off the Simulation, so
   // a run that ended crashed or parked must not leak those into menuStep.
   test('toMenu clears the state a finished run leaves behind', () => {
     const sim = makeSim();
