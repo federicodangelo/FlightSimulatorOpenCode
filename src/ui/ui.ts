@@ -838,7 +838,7 @@ export function drawMenus(ctx: CanvasRenderingContext2D, W: number, H: number, g
     ctx.fillStyle = 'rgba(143,176,204,0.75)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(`attract \u2014 ${dm ? dm.name : ''}   ESC \u2014 back to menu`, W / 2, H - 24);
+    ctx.fillText(`demo flight \u2014 ${dm ? dm.name : ''}   press ESC for menu`, W / 2, H - 24);
     return;
   }
   ctx.fillStyle = 'rgba(8,12,20,0.35)';
