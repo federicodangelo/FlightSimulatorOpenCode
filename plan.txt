@@ -19,3 +19,4 @@ CODE REVIEW FIXES (in progress, one commit per item)
   [x] Water: guard highp in the fragment shader
   [x] Env: stop aliasing the shared TOD palette arrays
   [x] Touch: drop the dead preventDefault gate
+  [x] UI: keep a dropdown list inside the canvas when neither side fits

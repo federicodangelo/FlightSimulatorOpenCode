@@ -517,7 +517,14 @@ function controlsPanel(ctx: CanvasRenderingContext2D, W: number, H: number, g: G
 function optionRects(toggleY: number, count: number, H: number) {
   const step = BH + 6;
   const below = toggleY + count * step <= H - 24;
-  return { start: below ? toggleY + step : toggleY - count * step, step };
+  let start = below ? toggleY + step : toggleY - count * step;
+  // A short window fits the list on neither side of the toggle, and the upward
+  // placement then runs off the top edge: those options were drawn outside the
+  // canvas and could never be clicked. Clamp the list into the canvas instead.
+  const min = 24;
+  const max = H - 24 - count * step;
+  start = max >= min ? Math.min(Math.max(start, min), max) : min;
+  return { start, step };
 }
 
 function drawDropdownToggle(
