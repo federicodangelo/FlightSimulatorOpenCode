@@ -47,4 +47,26 @@ describe('Env palettes', () => {
     expect(VIS_NAMES.length).toBe(3);
     expect(TOD_NAMES.length).toBe(3);
   });
+
+  test('palette arrays are owned copies, not the shared table', () => {
+    // Every Env used to hand out the same arrays the palette table holds, so
+    // one in-place tint on one scene repainted every other Env and every later
+    // palette switch.
+    const a = new Env(0);
+    const b = new Env(0);
+    expect(a.FOG).not.toBe(b.FOG);
+    expect(a.SKY1).not.toBe(b.SKY1);
+    expect(a.TINT).not.toBe(b.TINT);
+    a.FOG[0] = 0;
+    a.TINT[1] = 0;
+    const again = new Env(0);
+    expect(again.FOG[0]).not.toBe(0);
+    expect(again.TINT[1]).not.toBe(0);
+    // setTod copies too, so switching does not re-alias the table.
+    a.setTod(2);
+    const dusk = new Env(2);
+    expect(a.SKY2).not.toBe(dusk.SKY2);
+    a.SKY2[0] = 0;
+    expect(dusk.SKY2[0]).not.toBe(0);
+  });
 });

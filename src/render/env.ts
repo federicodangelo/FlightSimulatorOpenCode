@@ -56,6 +56,8 @@ const TODS: Palette[] = [
   },
 ];
 
+const cp = (v: Vec3): Vec3 => [v[0], v[1], v[2]];
+
 export class Env {
   public L: Vec3;
   public AMB: number;
@@ -70,28 +72,31 @@ export class Env {
 
   constructor(tod = 0) {
     const d = TODS[tod] ?? TODS[0];
+    // Copies, never the TODS arrays themselves: TODS is module-level and shared
+    // by every Env, so a caller that scaled FOG or TINT in place would silently
+    // repaint every other palette switch and every other scene.
     this.L = norm(d.L);
     this.AMB = d.AMB;
-    this.FOG = d.FOG;
-    this.SKY1 = d.SKY[0];
-    this.SKY2 = d.SKY[1];
-    this.SKY3 = d.SKY[2];
-    this.SKY4 = d.SKY[3];
-    this.SUNT = d.SUNT;
-    this.TINT = d.TINT;
+    this.FOG = cp(d.FOG);
+    this.SKY1 = cp(d.SKY[0]);
+    this.SKY2 = cp(d.SKY[1]);
+    this.SKY3 = cp(d.SKY[2]);
+    this.SKY4 = cp(d.SKY[3]);
+    this.SUNT = cp(d.SUNT);
+    this.TINT = cp(d.TINT);
   }
 
   public setTod(t: number): void {
     const d = TODS[t] ?? TODS[0];
     this.L = norm(d.L);
     this.AMB = d.AMB;
-    this.FOG = d.FOG;
-    this.SKY1 = d.SKY[0];
-    this.SKY2 = d.SKY[1];
-    this.SKY3 = d.SKY[2];
-    this.SKY4 = d.SKY[3];
-    this.SUNT = d.SUNT;
-    this.TINT = d.TINT;
+    this.FOG = cp(d.FOG);
+    this.SKY1 = cp(d.SKY[0]);
+    this.SKY2 = cp(d.SKY[1]);
+    this.SKY3 = cp(d.SKY[2]);
+    this.SKY4 = cp(d.SKY[3]);
+    this.SUNT = cp(d.SUNT);
+    this.TINT = cp(d.TINT);
   }
 
   public setVis(v: number): void {

@@ -17,5 +17,5 @@ CODE REVIEW FIXES (in progress, one commit per item)
   [x] Chunk pool: answer unknown bake jobs, count slots only on real results
   [ ] Worker boot: revoke the blob URL after the worker has read it
   [ ] Water: guard highp in the fragment shader
-  [ ] Env: stop aliasing the shared TOD palette arrays
+  [x] Env: stop aliasing the shared TOD palette arrays
   [ ] Touch: drop the dead preventDefault gate
