@@ -59,6 +59,8 @@ const noteInitFailed = (err: unknown): string =>
   `WebGL started, but Skydrift could not build its shaders and buffers: ${String(err)}. Reload this page; if it keeps happening the graphics driver is the likely cause.`;
 const noteRestoreFailed = (err: unknown): string =>
   `The graphics context came back but could not restart: ${String(err)}. Reload this page to keep flying.`;
+const noteDrawFailed = (err: unknown): string =>
+  `Skydrift stopped drawing the 3D view: ${String(err)}. The flight keeps running, but the scene needs a page reload to come back.`;
 
 export class Renderer implements MeshCtx {
   public cv: HTMLCanvasElement;
@@ -359,18 +361,32 @@ export class Renderer implements MeshCtx {
     return pushSprite(d, o, x, y, z, u, v, a);
   }
 
-  public render(plane: Plane, world: World, time: number, dt: number) {
+  public render(plane: Plane, world: World, time: number, dt: number): void {
     // The HUD canvas is the surface menus and the fallback notice draw on, so
     // it gets cleared whether or not there is a GL context behind the scene.
     this.ctx.clearRect(0, 0, this.W, this.H);
     if (!this.gl) return;
+    try {
+      this.drawScene(plane, world, time, dt);
+    } catch (err) {
+      // A throw inside a mesh builder (a water block that outgrew its index
+      // budget, say) would otherwise escape the frame callback and take the
+      // whole rAF loop with it: the page freezes on the last painted frame with
+      // the reason only in the console. The notice below is what survives.
+      this.gl = null;
+      this.note = noteDrawFailed(err);
+    }
+  }
+
+  private drawScene(plane: Plane, world: World, time: number, dt: number): void {
+    const gl = this.gl;
+    if (!gl) return;
     const cockpit = this.viewMode === 'cockpit';
     this.wind = world.weather.windVec();
     this.cam.follow(plane, dt);
     const cam = this.cam.pos!;
     this.cam.updateShake(dt);
 
-    const gl = this.gl;
     const view = this.buildView(),
       proj = this.buildProj();
     gl.viewport(0, 0, this.W, this.H);
