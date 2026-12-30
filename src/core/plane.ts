@@ -173,6 +173,11 @@ export class Plane {
     this.vz = this.F[2] * v;
     this.alpha = TRIM0;
     this.alphaPrev = TRIM0;
+    // Body rates are integrated, not derived from the axes, so a respawn in the
+    // middle of a spin would keep rotating the "placed" aircraft on frame 1.
+    this.pB = 0;
+    this.qB = 0;
+    this.rB = 0;
   }
 
   public axes() {
@@ -313,7 +318,10 @@ export class Plane {
   }
 
   public isStalled() {
-    return this.alpha > AOACRIT * STALL_HYST;
+    // The aero model breaks lift on |alpha| (see liftCoef), so an inverted
+    // dive past -AOACRIT is a stall too; testing the signed value left the
+    // warning, the horn and the recovery hints blind to it.
+    return Math.abs(this.alpha) > AOACRIT * STALL_HYST;
   }
 
   public groundHeight() {

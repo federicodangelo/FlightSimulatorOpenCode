@@ -41,6 +41,16 @@ describe('Plane.reset', () => {
     expect(p.throttle).toBe(0.7);
     expect(p.trim).toBe(TRIM0);
   });
+
+  test('place clears the integrated body rates', () => {
+    const p = new Plane(flat);
+    settle(p, { pitch: 1, rudder: 1 }, 200, 0.02, true);
+    expect(Math.abs(p.qB) + Math.abs(p.rB)).toBeGreaterThan(0);
+    p.place(0, 500, 0, 0, 70, 0.7);
+    expect(p.pB).toBe(0);
+    expect(p.qB).toBe(0);
+    expect(p.rB).toBe(0);
+  });
 });
 
 describe('liftCoef', () => {
@@ -119,6 +129,17 @@ describe('Plane.update', () => {
     p.trim = 0;
     settle(p, { pitch: 1 }, 200, 0.02, true);
     expect(p.alpha).toBeGreaterThan(AOACRIT);
+    expect(p.isStalled()).toBe(true);
+  });
+
+  test('a strong updraft drives alpha negative and stalls the wing', () => {
+    const p = new Plane(flat);
+    p.place(0, 500, 0, 0, 70, 0.8);
+    // Air moving down over a level aircraft is a large negative AoA: the lift
+    // model breaks on |alpha|, so the stall flag must fire on this side too.
+    p.wind = [0, -40, 0];
+    p.update(0.02, {});
+    expect(p.alpha).toBeLessThan(-AOACRIT);
     expect(p.isStalled()).toBe(true);
   });
 
