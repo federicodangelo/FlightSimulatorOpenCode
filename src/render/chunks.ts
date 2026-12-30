@@ -196,10 +196,6 @@ export type ChunkStoreEntry<V> = ChunkCoord & {
   value: V;
 };
 
-// Pure (no WebGL) residency core for world-fixed per-chunk caches: signed key
-// packing, wanted-cell disk around a camera, eviction and the near->far
-// missing queue. Terrain chunks (and their tree payloads) use this; water
-// keeps its own lattice but the same key packing.
 // Round-robin cursor for the rolling shadow rebake. Walking store.entries() by
 // position meant the cursor pointed at a different chunk every time an entry was
 // inserted or evicted — which happens on every frame the camera moves — so the
@@ -228,6 +224,10 @@ export function nextRebakeEntry<V>(
   return next ?? first;
 }
 
+// Pure (no WebGL) residency core for world-fixed per-chunk caches: signed key
+// packing, wanted-cell disk around a camera, eviction and the near->far
+// missing queue. Terrain chunks (and their tree payloads) use this; water
+// keeps its own lattice but the same key packing.
 export class ChunkStore<V> {
   private cell: number;
   private map = new Map<number, ChunkStoreEntry<V>>();
