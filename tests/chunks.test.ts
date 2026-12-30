@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { TerrainFieldFbm } from '../src/core/terrain.ts';
 import type { Vec3 } from '../src/core/types.ts';
-import { bakeChunk, CHUNK_CELL } from '../src/render/chunks.ts';
+import {
+  bakeChunk,
+  CHUNK_CELL,
+  ChunkStore,
+  type ChunkStoreEntry,
+  nextRebakeEntry,
+} from '../src/render/chunks.ts';
 
 function lcg(seed: number): () => number {
   let s = seed >>> 0;
@@ -159,5 +165,53 @@ describe('bakeChunk', () => {
         }
       }
     }
+  });
+});
+
+describe('nextRebakeEntry', () => {
+  type E = ChunkStoreEntry<number>;
+  const at = (cx: number, cz: number): E => ({ cx, cz, value: 0 });
+  const keyOf = (e: E | null): string | null => (e === null ? null : `${e.cx},${e.cz}`);
+
+  test('empty store yields nothing', () => {
+    expect(nextRebakeEntry([], -1)).toBeNull();
+  });
+
+  test('walks every cell once before wrapping', () => {
+    const cells = [at(0, 0), at(4, -2), at(-3, 5), at(1, 1)];
+    const seen: string[] = [];
+    let key = -1;
+    for (let i = 0; i < cells.length; i++) {
+      const e = nextRebakeEntry(cells, key);
+      expect(e).not.toBeNull();
+      seen.push(keyOf(e) as string);
+      key = ChunkStore.key((e as E).cx, (e as E).cz);
+    }
+    expect(new Set(seen).size).toBe(cells.length);
+    // The cursor wrapped back to the lowest key instead of stalling.
+    expect(nextRebakeEntry(cells, key)).toEqual(cells.reduce((a, b) => (a.cx < b.cx ? a : b)));
+  });
+
+  test('survives an entry inserted ahead of the cursor', () => {
+    // The old positional cursor pointed at a different cell whenever the store
+    // changed shape, so the same chunk got rebaked while others never did.
+    const cells = [at(2, 0), at(3, 0), at(4, 0)];
+    const first = nextRebakeEntry(cells, -1) as E;
+    const k1 = ChunkStore.key(first.cx, first.cz);
+    const second = nextRebakeEntry(cells, k1) as E;
+    const k2 = ChunkStore.key(second.cx, second.cz);
+    // A cell now resident behind the cursor must not pull it backwards.
+    const withNew = [at(1, 0), ...cells, at(9, 9)];
+    const third = nextRebakeEntry(withNew, k2) as E;
+    expect(ChunkStore.key(third.cx, third.cz)).toBeGreaterThan(k2);
+    expect([third.cx, third.cz]).not.toEqual([first.cx, first.cz]);
+    expect([third.cx, third.cz]).not.toEqual([second.cx, second.cz]);
+  });
+
+  test('the cell the cursor just visited is skipped even if re-added', () => {
+    const a = at(0, 0);
+    const b = at(0, 1);
+    const k = ChunkStore.key(a.cx, a.cz);
+    expect(keyOf(nextRebakeEntry([b, a], k))).toBe('0,1');
   });
 });

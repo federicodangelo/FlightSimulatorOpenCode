@@ -200,6 +200,34 @@ export type ChunkStoreEntry<V> = ChunkCoord & {
 // packing, wanted-cell disk around a camera, eviction and the near->far
 // missing queue. Terrain chunks (and their tree payloads) use this; water
 // keeps its own lattice but the same key packing.
+// Round-robin cursor for the rolling shadow rebake. Walking store.entries() by
+// position meant the cursor pointed at a different chunk every time an entry was
+// inserted or evicted — which happens on every frame the camera moves — so the
+// same chunks got rebaked over and over while others never saw a shadow update.
+// Keying the cursor on the store key instead makes it advance monotonically
+// through the sorted key space and wrap.
+export function nextRebakeEntry<V>(
+  entries: Iterable<ChunkStoreEntry<V>>,
+  after: number,
+): ChunkStoreEntry<V> | null {
+  let next: ChunkStoreEntry<V> | null = null;
+  let nextKey = 0;
+  let first: ChunkStoreEntry<V> | null = null;
+  let firstKey = 0;
+  for (const e of entries) {
+    const k = ChunkStore.key(e.cx, e.cz);
+    if (k > after && (next === null || k < nextKey)) {
+      next = e;
+      nextKey = k;
+    }
+    if (first === null || k < firstKey) {
+      first = e;
+      firstKey = k;
+    }
+  }
+  return next ?? first;
+}
+
 export class ChunkStore<V> {
   private cell: number;
   private map = new Map<number, ChunkStoreEntry<V>>();
@@ -321,7 +349,7 @@ export class TerrainChunks {
   private terrain: TerrainField;
   private store = new ChunkStore<Chunk>(CHUNK_CELL);
   private gen: number;
-  private rebake = 0;
+  private rebakeKey = -1;
   private lodR0 = LOD_R0;
   private lodR1 = LOD_R1;
   private resR = VIEW + CHUNK_CELL;
@@ -395,7 +423,7 @@ export class TerrainChunks {
   public clear(): void {
     for (const e of this.store.entries()) this.release(e.value);
     this.store.clear();
-    this.rebake = 0;
+    this.rebakeKey = -1;
     this.mainFailed.clear();
   }
 
@@ -455,10 +483,9 @@ export class TerrainChunks {
         budget--;
       }
       if (this.store.size > 0 && budget > 0) {
-        this.rebake = (this.rebake + 1) % this.store.size;
-        let i = 0;
-        for (const e of this.store.entries()) {
-          if (i++ !== this.rebake) continue;
+        const e = nextRebakeEntry(this.store.entries(), this.rebakeKey);
+        if (e) {
+          this.rebakeKey = ChunkStore.key(e.cx, e.cz);
           const raw = this.bakeSafe(e.cx, e.cz, world);
           if (raw) {
             this.release(e.value);
@@ -468,14 +495,15 @@ export class TerrainChunks {
             e.value.minH = ch.minH;
             e.value.maxH = ch.maxH;
           }
-          break;
         }
       }
       return;
     }
     // Cells inside the LOD_R0 radius bake synchronously on main so no hole can
-    // starve under the player; everything else queues on the worker pool.
-    const inner2 = LOD_R0 * LOD_R0; //Original LOD_R0 radius, not scaled by view mult
+    // starve under the player; everything else queues on the worker pool. The
+    // radius has to be the one lodOf() actually uses, or a wide draw distance
+    // leaves the far edge of the fine-LOD ring waiting on a worker.
+    const inner2 = this.lodR0 * this.lodR0;
     const far: ChunkCoord[] = [];
     for (const s of missing) {
       if (s.d2 <= inner2 && budget > 0) {
@@ -490,12 +518,10 @@ export class TerrainChunks {
     // Rolling shadow rebake now goes through the pool too; the pending set
     // dedupes, so enqueueing an already-in-flight cell is free.
     if (this.store.size > 0 && missing.length === 0) {
-      this.rebake = (this.rebake + 1) % this.store.size;
-      let i = 0;
-      for (const e of this.store.entries()) {
-        if (i++ !== this.rebake) continue;
+      const e = nextRebakeEntry(this.store.entries(), this.rebakeKey);
+      if (e) {
+        this.rebakeKey = ChunkStore.key(e.cx, e.cz);
         this.scheduler.enqueue([{ cx: e.cx, cz: e.cz }]);
-        break;
       }
     }
   }

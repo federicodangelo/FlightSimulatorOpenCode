@@ -13,7 +13,7 @@ CODE REVIEW FIXES (in progress, one commit per item)
   [x] Plane: |alpha| stall check + place() clears integrated body rates
   [x] Sim: one shared run-state reset for start / startDemo / toMenu
   [x] Game: drain stale events on state change; survive a render throw
-  [ ] Chunks: stable rebake cursor; scale the sync inner ring with view mult
+  [x] Chunks: stable rebake cursor; scale the sync inner ring with view mult
   [ ] Chunk pool: answer unknown bake jobs, count slots only on real results
   [ ] Worker boot: revoke the blob URL after the worker has read it
   [ ] Water: guard highp in the fragment shader
