@@ -96,4 +96,26 @@ describe('chunk worker parity', () => {
     expect(hashFails).toEqual([]);
     worker.terminate();
   });
+
+  test('a bake posted before any state is answered, not left in flight', async () => {
+    // Silence here would keep the scheduler's in-flight slot busy forever and
+    // starve every chunk queued behind it.
+    const worker = new Worker(workerPath);
+    const reply: Promise<FromWorkerMsg> = new Promise((res, rej) => {
+      const timer = setTimeout(() => rej(new Error('worker stayed silent')), 10000);
+      worker.onmessage = (e: MessageEvent) => {
+        clearTimeout(timer);
+        res(e.data as FromWorkerMsg);
+      };
+    });
+    worker.postMessage({ t: 'bake', gen: 0, cx: 1, cz: 2 });
+    const m = await reply;
+    expect(m.t).toBe('jobfail');
+    if (m.t === 'jobfail') {
+      expect(m.cx).toBe(1);
+      expect(m.cz).toBe(2);
+      expect(m.error).toContain('state');
+    }
+    worker.terminate();
+  });
 });

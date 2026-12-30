@@ -230,14 +230,20 @@ export class ChunkScheduler {
     const key = ChunkScheduler.key(msg.cx, msg.cz);
     if (port >= 0 && port < this.portJobs.length) {
       const jobs = this.portJobs[port];
+      let found = false;
       for (let i = 0; i < jobs.length; i++) {
         if (ChunkScheduler.key(jobs[i].cx, jobs[i].cz) === key) {
           jobs[i] = jobs[jobs.length - 1];
           jobs.pop();
+          found = true;
           break;
         }
       }
-      this.inflight[port] = Math.max(0, this.inflight[port] - 1);
+      // Only a job this port was actually given frees a slot. A stray result
+      // (a duplicate, or one from a world generation already replaced) must not
+      // spend a slot belonging to a job still running, or the port is handed
+      // more work than it can answer for.
+      if (found) this.inflight[port] = Math.max(0, this.inflight[port] - 1);
     }
     const pg = this.pending.get(key);
     if (msg.t === 'jobfail') {

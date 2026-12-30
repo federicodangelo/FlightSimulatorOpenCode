@@ -73,6 +73,26 @@ describe('ChunkScheduler', () => {
     expect(p0.jobs()[1].gen).toBe(0);
   });
 
+  test('a result for a cell this port never got does not free its slot', () => {
+    // Duplicate or stale-generation results used to spend the slot of a job
+    // still running, so the port was handed more work than it could answer for.
+    const p0 = new FakePort();
+    const done: [number, number][] = [];
+    const sched = new ChunkScheduler([p0], 1, (cx, cz) => done.push([cx, cz]));
+    sched.setState(flatState(0), mw, 0, 0);
+    sched.enqueue([{ cx: 0, cz: 0 }]);
+    expect(sched.inFlight).toBe(1);
+    sched.handle(fakeResult(0, 9, 9), 0);
+    expect(sched.inFlight).toBe(1);
+    sched.enqueue([{ cx: 1, cz: 0 }]);
+    expect(p0.jobs().length).toBe(1);
+    expect(sched.queued).toBe(1);
+    // The real job still lands, and only then does the slot open up.
+    sched.handle(fakeResult(0, 0, 0), 0);
+    expect(done).toEqual([[0, 0]]);
+    expect(p0.jobs().length).toBe(2);
+  });
+
   test('enqueues each cell only once while pending', () => {
     const p0 = new FakePort();
     const sched = new ChunkScheduler([p0], 1, () => {});

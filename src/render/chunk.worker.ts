@@ -41,7 +41,20 @@ function run(msg: ToWorkerMsg): FromWorkerMsg | undefined {
         }
       }
     }
-  } else if (terrain && weather && msg.t === 'bake') {
+  } else if (msg.t === 'bake') {
+    // A bake that arrives before 'state' still has to be answered: silence
+    // leaves the scheduler's in-flight slot occupied forever and starves every
+    // chunk behind it. Reporting the failure frees the slot and lets the
+    // main-thread fallback bake the cell.
+    if (!terrain || !weather) {
+      return {
+        t: 'jobfail',
+        gen: msg.gen,
+        cx: msg.cx,
+        cz: msg.cz,
+        error: 'bake requested before terrain state was sent',
+      };
+    }
     const t = terrain;
     const w = weather;
     const x0 = msg.cx * CHUNK_CELL;
