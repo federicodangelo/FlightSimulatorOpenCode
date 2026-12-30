@@ -34,7 +34,13 @@ const VS_WATER = [
 ].join('\n');
 
 const FS_WATER = [
+  // 'highp' is not a legal fragment precision on every WebGL 1 implementation;
+  // declaring it unconditionally fails the compile on those drivers.
+  '#ifdef GL_FRAGMENT_PRECISION_HIGH',
   'precision highp float;',
+  '#else',
+  'precision mediump float;',
+  '#endif',
   'varying highp vec3 vWP;',
   'varying mediump float vSh;',
   'varying mediump float vDepth;',
