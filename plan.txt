@@ -18,4 +18,4 @@ CODE REVIEW FIXES (in progress, one commit per item)
   [x] Worker boot: revoke the blob URL after the worker has read it
   [x] Water: guard highp in the fragment shader
   [x] Env: stop aliasing the shared TOD palette arrays
-  [ ] Touch: drop the dead preventDefault gate
+  [x] Touch: drop the dead preventDefault gate

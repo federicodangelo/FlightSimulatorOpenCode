@@ -52,7 +52,9 @@ export class TouchInput {
   }
 
   private handle(e: TouchEvent): void {
-    e.preventDefault();
+    // The caller decides whether a touch is swallowed: with a menu up the
+    // capture() gate at attach time leaves the event to the browser, and an
+    // unconditional preventDefault here would undo that every time.
     const w = window.innerWidth;
     const h = window.innerHeight;
     const s = this.state;
