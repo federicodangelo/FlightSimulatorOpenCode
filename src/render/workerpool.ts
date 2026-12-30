@@ -6,7 +6,10 @@ import type { ChunkPool, FromWorkerMsg, WorkerPort } from './chunkjobs.ts';
 export function createChunkWorker(): Worker {
   const url = URL.createObjectURL(new Blob([genText], { type: 'application/javascript' }));
   const worker = new Worker(url);
-  URL.revokeObjectURL(url);
+  // Revoking on the same tick races the worker's own fetch of the blob URL:
+  // some browsers have not started it yet, and the worker dies on a 404 with no
+  // synchronous error here. A later macrotask is after the boot has begun.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
   return worker;
 }
 
